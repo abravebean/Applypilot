@@ -69,3 +69,56 @@ export function readSpanish(text: string): string | null {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/**
+ * What application forms ask, in English as they say it, and what it means. Explained only: what to answer is the
+ * person's, and nothing here is legal advice.
+ */
+export const FORM_WORDS: Array<{ title: string; rows: Array<[english: string, spanish: string]> }> = [
+  {
+    title: 'Tus datos',
+    rows: [
+      ['First name / Last name', 'Nombre / Apellidos'],
+      ['Legal name', 'Tu nombre como está en tus documentos oficiales'],
+      ['Street address, ZIP code', 'Calle y número, código postal'],
+      ['Phone number, Area code', 'Teléfono; el “area code” son los tres primeros números'],
+      ['Emergency contact', 'A quién llamar si te pasa algo'],
+      ['How did you hear about us?', '¿Cómo te enteraste de este trabajo?'],
+    ],
+  },
+  {
+    title: 'Horario y pago',
+    rows: [
+      ['When can you start?', '¿Cuándo puedes empezar?'],
+      ['Availability', 'Los días y las horas en que puedes trabajar'],
+      ['Shift: day, night, overnight', 'Turno: de día, de noche, de madrugada'],
+      ['Full-time / Part-time', 'Tiempo completo / Medio tiempo'],
+      ['Desired pay, Salary expectations', 'Cuánto quieres ganar'],
+      ['Overtime', 'Horas extra'],
+      ['Reliable transportation', 'Una forma segura de llegar al trabajo, propia o no'],
+    ],
+  },
+  {
+    title: 'Tu experiencia',
+    rows: [
+      ['Resume, Cover letter', 'Currículum, carta de presentación'],
+      ['Work history, Previous employer', 'Trabajos anteriores, empresa anterior'],
+      ['Reason for leaving', 'Por qué dejaste ese trabajo'],
+      ['May we contact this employer?', '¿Podemos llamar a esa empresa?'],
+      ['References', 'Personas que pueden hablar de tu trabajo'],
+      ['High school diploma or GED', 'Diploma de secundaria o su equivalente'],
+    ],
+  },
+  {
+    title: 'Preguntas legales',
+    rows: [
+      ['Are you legally authorized to work in the United States?', '¿Tienes permiso legal para trabajar en Estados Unidos?'],
+      ['Will you now or in the future require sponsorship?', '¿Necesitas, o vas a necesitar, que la empresa te patrocine una visa?'],
+      ['Are you at least 18 years old?', '¿Tienes 18 años o más?'],
+      ['Background check', 'Revisión de antecedentes'],
+      ['Drug screen, Drug test', 'Prueba de drogas'],
+      ['Voluntary self-identification', 'Preguntas sobre raza, sexo, discapacidad o servicio militar. Son voluntarias'],
+      ['Signature, I certify', 'Tu firma: dices que todo lo que escribiste es verdad'],
+    ],
+  },
+];

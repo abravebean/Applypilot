@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Cook</title></head><body>
+<!-- Long lists opened by a button: one draws only the rows on screen, one loads more at its end, one has no answer in it. -->
+<form id="job-application-form" novalidate>
+<div><label for="firstName">First Name<span> *</span></label><input id="firstName"></div>
+<div><label for="lastName">Last Name<span> *</span></label><input id="lastName"></div>
+<div><label for="email">Email<span> *</span></label><input id="email" type="email"></div>
+<div class="f" data-kind="rows"><div id="l1">State<span> *</span></div><button type="button" data-menu-id="m1" aria-expanded="false" aria-haspopup="listbox" aria-labelledby="l1"><span class="v">–Select–</span></button></div>
+<div class="f" data-kind="loads"><div id="l2">Country<span> *</span></div><button type="button" data-menu-id="m2" aria-expanded="false" aria-haspopup="listbox" aria-labelledby="l2"><span class="v">–Select–</span></button></div>
+<div class="f" data-kind="colors"><div id="l3">Favorite Color<span> *</span></div><button type="button" data-menu-id="m3" aria-expanded="false" aria-haspopup="listbox" aria-labelledby="l3"><span class="v">–Select–</span></button></div>
+<button type="submit">Submit Application</button></form>
+<script>
+const STATES = 'Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Texas|Utah|West Virginia'.split('|');
+const COUNTRIES = [...Array.from({ length: 50 }, (_, i) => `Country ${i + 1}`), 'United Kingdom', 'United States', 'Zambia'];
+const COLORS = Array.from({ length: 40 }, (_, i) => `Shade ${i + 1}`);
+const ROW = 30, SHOWN = 4;
+for (const f of document.querySelectorAll('.f')) {
+  const b = f.querySelector('button');
+  b.onclick = () => {
+    const open = document.getElementById(b.dataset.menuId);
+    if (open) return open.remove();
+    const kind = f.dataset.kind;
+    const all = kind === 'rows' ? STATES : kind === 'loads' ? COUNTRIES : COLORS;
+    const list = Object.assign(document.createElement('div'), { id: b.dataset.menuId });
+    list.setAttribute('role', 'listbox');
+    list.style.cssText = `height:${ROW * SHOWN}px;overflow-y:auto;position:relative`;
+    list.onkeydown = (e) => { if (e.key === 'Escape') list.remove(); };
+    const row = (t) => {
+      const o = document.createElement('div');
+      o.setAttribute('role', 'option');
+      o.style.height = `${ROW}px`;
+      o.textContent = t;
+      o.onclick = () => { f.querySelector('.v').textContent = t; list.remove(); };
+      return o;
+    };
+    if (kind === 'loads') {
+      let have = 0, busy = false;
+      const more = () => { list.append(...all.slice(have, have + 20).map(row)); have += 20; busy = false; };
+      more();
+      list.onscroll = () => { if (!busy && have < all.length && list.scrollTop + list.clientHeight >= list.scrollHeight - 5) { busy = true; setTimeout(more, 120); } };
+    } else {
+      const space = document.createElement('div');
+      space.style.cssText = `height:${all.length * ROW}px;position:relative`;
+      list.append(space);
+      const draw = () => {
+        const from = Math.floor(list.scrollTop / ROW);
+        space.replaceChildren(...all.slice(from, from + SHOWN + 1).map((t, i) => { const o = row(t); o.style.cssText += `;position:absolute;top:${(from + i) * ROW}px`; return o; }));
+      };
+      draw();
+      list.onscroll = draw;
+    }
+    document.body.append(list);
+  };
+}
+</script><script src="_guard.js"></script></body></html>

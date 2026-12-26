@@ -180,6 +180,30 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('puts a phone number and a start date asked for in three boxes in all three, and leaves an old job’s date', async () => {
+    const able = structuredClone(ready);
+    Object.assign((able.config.answers as unknown as { availability: object }).availability, { notice_period_weeks: 2 });
+    const page = await open('split-boxes.html', able);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
+    const digits = able.config.profile.contact.phone!.replace(/\D/g, '').slice(-10);
+    expect(await page.$$eval('#ph input', (els) => els.map((e) => (e as HTMLInputElement).value).join('-'))).toBe(`${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`);
+    const start = await page.$$eval('#start select', (els) => els.map((e) => (e as HTMLSelectElement).value));
+    expect(start.every(Boolean)).toBe(true);
+    expect(await page.$$eval('#old select', (els) => els.map((e) => (e as HTMLSelectElement).value))).toEqual(['', '', '']);
+    await page.close();
+  });
+
+  it('reads a long list to its end when it draws only the rows on screen, or loads more on scrolling', async () => {
+    const page = await open('long-lists.html', ready);
+    await fillButton(page).click();
+    await page.getByText('Ready for your review').waitFor({ timeout: 20_000 });
+    // Colorado is the 6th state, off screen at first; the United States comes with the last of three loads.
+    expect(await page.$$eval('.f .v', (els) => els.map((e) => e.textContent))).toEqual(['Colorado', 'United States', '–Select–']);
+    expect(await page.locator('[role=listbox]').count()).toBe(0);
+    await page.close();
+  });
+
   it('fills a Workday step: lists, names kept on leaving the box, and each job from her resume', async () => {
     const page = await open('workday-steps.html', ready);
     await fillButton(page).click();

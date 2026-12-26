@@ -243,7 +243,15 @@ export function scanForm(): ScannedField[] {
   const requiredWords = (group: Element): boolean =>
     group.getAttribute('aria-required') === 'true' || (group.getAttribute('aria-labelledby') ?? '').split(/\s+/).some((id) => id && /--required(\s|$)/.test((group.getRootNode() as Document).getElementById?.(id)?.className ?? ''));
 
-  const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; menu?: boolean; group?: boolean }> = [];
+  const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; menu?: boolean; group?: boolean; section?: string; maxLength?: number }> = [];
+  /** One answer is sometimes asked for in several small boxes (split-boxes.ts): their heading, and how much fits. */
+  const smallBox = (el: HTMLElement, label: string): { section?: string; maxLength?: number } => {
+    const most = el instanceof HTMLInputElement && (el.type === 'text' || el.type === 'tel') && el.maxLength > 0 && el.maxLength <= 4 ? el.maxLength : 0;
+    if (!most && !/^(month|day|year|mm|dd|yyyy)$/i.test(label)) return {};
+    const group = el.closest('fieldset, [role="group"]');
+    const section = group ? clean(textOf(group.querySelector('legend')) || byIds(group, group.getAttribute('aria-labelledby') ?? '') || (group.getAttribute('aria-label') ?? '')) : '';
+    return { ...(section ? { section } : {}), ...(most ? { maxLength: most } : {}) };
+  };
   const seenGroups = new Set<string>();
   let n = 0;
   // Tags of an earlier look: a page that moved to its next step may have kept some of the boxes.
@@ -414,6 +422,7 @@ export function scanForm(): ScannedField[] {
         el instanceof HTMLSelectElement
           ? [...el.options].filter((o) => o.value !== '' && !/^(please )?select|^--|^[–—]|^choose|^no answer$/i.test(o.text.trim())).map((o) => o.text.trim())
           : undefined,
+      ...smallBox(el, clean(rawLabel)),
     });
   }
   return fields as ScannedField[];

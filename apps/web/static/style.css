@@ -1053,6 +1053,10 @@ details.report[open] { display: block; flex: 1 1 100%; }
 .more summary { padding: 14px 0; cursor: pointer; }
 .more summary h2 { display: inline; margin: 0; font-size: 16px; }
 .more p { margin: 0 0 16px; }
+.form-words { margin: 0 0 16px; }
+.form-words div { padding: 6px 0; }
+.form-words dt { font-weight: 600; }
+.form-words dd { margin: 2px 0 0; }
 
 /* Links between a landing page and its cities or roles: one line that wraps, not columns */
 p.browse-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; font-size: 14px; }

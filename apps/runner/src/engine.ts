@@ -1,3 +1,4 @@
+import { markSplit } from '@applypilot/core/apply/split-boxes.ts';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
@@ -187,7 +188,7 @@ async function pickFromCombo(page: Page, field: DiscoveredField, search: string,
 export { cityOptionMatcher, looksLikeApplication, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
 
 async function scanFields(page: Page): Promise<DiscoveredField[]> {
-  return page.evaluate(scanForm);
+  return markSplit(await page.evaluate(scanForm));
 }
 
 /**

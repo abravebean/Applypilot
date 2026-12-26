@@ -23,6 +23,7 @@ import { nameCompanies, NO_NAME, notPublic } from '@applypilot/crawler/src/compa
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
+import { FORM_WORDS } from './spanish.ts';
 import { PAST_NAMES, ROWS, starterFile, starterKeys, starterLists, starterRows, type StarterKey } from './starters.ts';
 import { PASTS } from '@applypilot/core/discovery/starters.ts';
 import { isPlainSearch, landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
@@ -850,6 +851,9 @@ write(
 <h2>Cómo funciona</h2>
 <ol><li>Busca con tus propias palabras. Por ejemplo: “limpieza en Dallas”.</li><li>Abre un trabajo y mira qué piden y cuánto pagan.</li><li>Presiona “Apply” para solicitarlo en la página de la empresa.</li></ol>
 <p>Casi todos los anuncios, y el resto de este sitio, están en inglés.</p>
+<h2 id="solicitud">Qué preguntan las solicitudes</h2>
+<p>Las solicitudes también están en inglés. Toca un tema para ver qué significa cada pregunta.</p>
+${FORM_WORDS.map((g) => `<details class="more"><summary>${esc(g.title)}</summary><dl class="form-words">${g.rows.map(([en, es]) => `<div><dt lang="en">${esc(en)}</dt><dd>${esc(es)}</dd></div>`).join('')}</dl></details>`).join('\n')}
 <p class="trust-line"><strong>Cuidado con las estafas.</strong> Una empresa de verdad nunca te pide dinero para darte trabajo.</p></section>`,
   }),
 );

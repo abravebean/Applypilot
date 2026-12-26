@@ -241,6 +241,11 @@ describe('Spanish page', () => {
       expect(await listReady(w.page), href).toBe(Number(n!.replace(/,/g, '')));
     }
     await w.page.goto(`${base()}/es/`);
+    // What English forms ask, folded by topic, in both languages.
+    const topic = w.page.locator('details', { hasText: 'Preguntas legales' });
+    await topic.locator('summary').click();
+    await topic.getByText('Revisión de antecedentes').waitFor();
+    expect(await topic.locator('dt').first().getAttribute('lang')).toBe('en');
     await w.page.fill('#es-q', 'almacén');
     await w.page.click('main button[type=submit]');
     await w.page.waitForURL(/q=almac/);

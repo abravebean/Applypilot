@@ -8,7 +8,10 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
     day: '2026-12-26',
     things: [
       { title: 'Night and weekend jobs', text: 'About 370 more security jobs now show that they are at night or on weekends.', link: '?q=security+officer' },
+      { title: 'Job forms explained in Spanish', text: 'The Spanish page now says what the questions on English application forms mean.', link: 'es/#solicitud' },
+      { title: 'Phone numbers in three boxes', text: 'Fill on a phone now handles forms that split your phone number or start date into three boxes.', link: 'phone/' },
       { title: 'Two offers?', text: 'My jobs puts them side by side: pay for the year, less insurance and getting to work.', link: 'saved/' },
+      { title: 'Long lists on forms', text: 'Fill on a phone now finds your state or country in lists that load as you scroll.', link: 'phone/' },
       { title: 'What pay do you want?', text: 'Your apply kit has a sentence to copy, from the posting’s own pay or what similar jobs list.' },
       { title: 'Two more notes', text: 'After an interview, My jobs can also ask someone to be your reference, or politely step out.', link: 'saved/' },
       { title: 'Filter by benefits', text: 'Show only jobs that offer health insurance, or a 401(k) or pension.', link: '?offers=health' },
