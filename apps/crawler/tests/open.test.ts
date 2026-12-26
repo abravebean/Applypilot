@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { handsOnPlaces, remoteByText, settleWorkplace } from '../src/classify.ts';
-import { deadlineOf, deadlinePassed, eventOver, ownStudentsOnly, staffOnly, saysNotOpen, seasonOver, startedLongAgo } from '../src/open.ts';
+import { deadlineOf, deadlinePassed } from '@applypilot/core/discovery/deadline.ts';
+import { eventOver, ownStudentsOnly, staffOnly, saysNotOpen, seasonOver, startedLongAgo } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
 
 const TODAY = '2026-12-24';

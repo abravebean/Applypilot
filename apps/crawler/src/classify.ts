@@ -492,6 +492,8 @@ const WHOLE_TITLE: Array<[Field, RegExp]> = [
   // Found by reading 150 jobs picked at random.
   ['software', /^(?!.*\b(?:pre-?sales|sales|data|security|partnerships?)\b).*(?:\b(?:serverless|aws|azure|gcp|cloud) architect\b|\barchitect\b.*\b(?:aws|azure|serverless|kubernetes)\b)/i],
   ['healthcare', /\banimal medicine\b|^(?!.*\b(?:sales|maintenance|cook|chef|dining|server|dishwasher|housekeep\w*|concierge|leasing|marketing|driver|receptionist|director|manager)\b).*\bindependent living\b/i],
+  // The people who help someone wash, cook and get by: "Daily Living Specialist", "Early Intervention Service Coordinator".
+  ['healthcare', /\b(?:daily|residential|supportive|supported|community|assisted) living (?:specialist|assistant|coach|counselor|associate|staff|worker|aide?)\b|\blife skills (?:specialist|coach|counselor|assistant|worker|trainer|instructor)\b|\bearly intervention\b.*\bservices? coordinator\b/i],
   ['legal', /\bAGC\b.*\b(?:legal|counsel|public sector|litigation)\b|\b(?:associate|assistant|deputy) general counsel\b/i],
   ['support', /^(?!.*\b(?:patient|medical|nurse|sales|clinical)\b).*(?:\b(?:support|contact|call) center (?:representative|agent|associate|specialist)\b|\brepresentative, (?:support|contact|call) center\b)/i],
   ['finance', /\bclaims? (?:representative|examiner|handler)s?\b(?!.*\b(?:medical billing|patient)\b)/i],

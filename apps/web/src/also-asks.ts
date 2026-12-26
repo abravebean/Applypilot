@@ -1,7 +1,9 @@
 /**
- * What a posting asks for besides work and school, in a line people often reach only after filling in the form: a car
- * or tools of one's own, no tobacco, or the employer's own faith. Said only where the posting makes it a condition.
+ * What a posting asks for besides work and school, in a line people often reach only after filling in the form: a
+ * driver's license, an age over 18, heavy lifting, another language, a car or tools of one's own, no tobacco, or the
+ * employer's own faith. Said only where the posting makes it a condition.
  */
+import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 
 const linesOf = (text: string) => text.split(/(?<=[.!?])\s+|\n+/);
 
@@ -58,22 +60,153 @@ const SAME_FAITH = new RegExp(
 /** What the place does for others, or for everyone: "help students grow in a personal relationship with Christ", "people of all faiths". */
 const FOR_OTHERS = /\b(?:help\w*|lead(?:ing)? (?:others|people|students)|students?['’]? (?:to|grow|in)|every (?:person|child|student)|people (?:to|find|grow|of)|others (?:to|in)|children to|kids|guests|all faiths|any faith|faiths|disciple\w*|invit\w+|teach\w*|encourag\w+|regardless|without regard|read (?:our|the)|click|review)\b/i;
 
-export type Ask = 'car' | 'tools' | 'nicotine' | 'faith';
-export const ASK_LABELS: Record<Ask, string> = {
+const LICENCE = String.raw`(?:(?:drivers?['’]?s?|driving|operator['’]?s?|chauffeur['’]?s?|cdl)(?: ?\((?:dl|cdl)\))? licen[sc]es?|cdl(?![- ]*(?:class )?(?:[ab]\b)?[- ]*(?:drivers?|jobs?|positions?|training|holders?|schools?|routes?|teams?|trucks?|owner|experience|local|regional|otr|students?|graduates?|recent)\b))`;
+/** Words that only say which license: "a current, valid, unrestricted Class A Texas commercial". */
+const KIND = String.raw`(?:(?:an?|the|your|and|or|&|current|currently|valid|active|unrestricted|unexpired|clean|good|full|state|u\.?s\.?|united|states|american|class|[a-e]|commercial|non-commercial|regular|issued|government|new|north|south|west|york|jersey|mexico|hampshire|carolina|dakota|virginia|\p{L}+)[,/ ]+)`;
+const LICENSE = new RegExp(
+  [
+    // "- Valid driver's license", "Driver's License: required"
+    String.raw`^\W*(?:requirements?:|qualifications?:|required:|licenses?:|other:|certifications?:)?\W*(?:(?:an?|current|currently|valid|active|unrestricted|unexpired|clean|full|in-state|state|class|[a-e]|commercial|and|&|,|/|\p{Lu}\p{L}+)[,/ ]+){0,7}${LICENCE}`,
+    String.raw`\b(?:must|required?|requires|requirements?|need|needs|have|has|having|possess\w*|hold|holds|holding|maintain\w*)\b[^.;]{0,90}\b${LICENCE}`,
+    String.raw`\b${LICENCE}\b[^.;]{0,60}\b(?:required|is a must|mandatory|necessary)\b`,
+    // "Reliable transportation and a valid driver's license"
+    String.raw`^\W*(?:reliable|dependable|own|clean|good|auto|proof|high school|at least|minimum|ability to)\b[^.;]{0,90}\bvalid ${KIND}{0,4}${LICENCE}`,
+  ].join('|'),
+  'iu',
+);
+/** Not asked of everyone who applies, or not about the applicant's own license. */
+const LICENSE_MAYBE = /\b(?:if|when|whenever|where(?! (?:employed|you live))|unless(?! otherwise)|may|might|preferred|prefer|preferably|a plus|either|ideally|recommended|helpful|desired|desirable|encouraged|optional|bonus|some|certain|depending|only|obtain|able to get|training|trainees?|protection|numbers?|copy|photo|passport or|social security|identification|identity|proof of identity|screening|checks?|verif\w+|i-9|uk|clients?|customers?|patients?|residents?|visitors?|students?|issu(?:e|es|ing)|appl(?:y|ies|ications?) for|suspended licen|expedite|upload|bring|radiation|forklift operator|(?:systems?|plant|treatment|water|crane|equipment) operators?|dependent|track(?:s|ing)?|document|expir\w+|equipment|medical eligibility|conclusion|willing to|additional comp\w+|preferable|eligible to drive|quebec)\b|\bwithin [^.;]{1,25}\b(?:days|months)\b|\blicen[sc]es?,?(?: \([^)]*\),?)? (?:(?:and\/)?or (?!cdl|commercial)|forklift)|\b(?:no|not|without|non)\b[^.;,]{0,25}\b(?:licen[sc]e|cdl\b)|\b(?:licen[sc]e|cdl)\b[^.;,]{0,20}\b(?:not|isn['’]t)\b/i;
+const FOR_TRUCKS = /\b(?<!licen[sc]e or (?:a )?)(?:cdl|commercial (?:motor )?(?:vehicle )?(?:drivers?|driving(?= licen)|operator)|class (?:a|b)\b(?! (?:or|and|\/) (?:class )?c\b))/i;
+
+const YEARS_OLD = String.raw`(?:\s?\+)?\s?(?:\(\d\d\+?\)\s?)?(?:(?:years?|yrs?)['’]?(?: \+| or more)?\s(?:of age|old)|(?:(?:years?|yrs?)['’]?\s(?:of age |old )?)?(?:or|and) (?:older|over|above)|(?:years?|yrs?)?(?=\s*(?:$|[.,;]|and\b)))`;
+const AN_AGE = String.raw`\(?(19|2[0-9]|twenty[- ]one)\)?`;
+const LEAST = String.raw`(?:at least |a minimum(?: age)? of |the minimum age of |minimum(?: age)?(?: of)? |a minimum |over |the age of |no younger than |not less than )*`;
+const AGE = new RegExp(
+  [
+    String.raw`\b(?:must|shall|required to|requires (?:applicants?|you|employees) to|you(?:['’]ll| will)? need to) (?:all )?(?:be|have reached) ${LEAST}${AN_AGE}${YEARS_OLD}`,
+    String.raw`^\W*(?:(?:requirements?|qualifications?|age)\b[^:]{0,20}: ?)?(?:you are |you['’]re |are |be )?(?:at least |a minimum of |minimum(?: age)?(?: of)?:? |age |over |not less than )${LEAST}${AN_AGE}${YEARS_OLD}`,
+    String.raw`^\W*(?:you are |you['’]re |are |be )?${AN_AGE}\s?\+?\s?(?:years?|yrs?) (?:of age|old)(?: (?:or|and) (?:older|over|above)| minimum| required|\W*$)`,
+    // "Minimum age requirement is 21."
+    String.raw`\bminimum age(?: requirement)?(?: is| of|:)+ ${LEAST}${AN_AGE}\b(?!\s*(?:%|days|hours|months))`,
+    String.raw`\b(?:license|licence|record|background check|diploma|ged|insurance)[, ]+(?:and )?(?:(?:must )?be )?(?:at least |a minimum of )${AN_AGE}${YEARS_OLD}`,
+  ].join('|'),
+  'i',
+);
+/** "To operate a company vehicle", "for armed roles", "for any position that serves alcohol": some of the work, not the job. */
+const AGE_MAYBE = /\b(?:if|when|whenever|where|unless|may|might|preferred(?! (?:qualif|cert))|^\W*preferred|preferably|a plus|ideally|some|certain|applicable positions|staff person|any (?:position|role)|depending|(?:in order )?to (?:operate|drive|serve|sell|pour|handle|work|rent|participate|enroll|enrol)|for (?:armed|driving|overnight|bar)|interstate|federal law|401\w*|benefits?|guests?|customers?|residents?|clients (?:must|are|who)|patients|visitors|players|participants|members|contestants|passengers|drivers? must|individuals who|adults|children|commercial (?:motor )?vehicle|employees who|anyone who|in lieu|(?:years?|yrs?) (?:of )?(?:\w+ ){0,3}experience in)\b/i;
+
+const HEAVY = 50;
+const LIFTS = /\b(?:lift(?:s|ing|ed)?|carry(?:ing)?|carries)\b/i;
+const WEIGHT = /(?<![\d,.$])(\d{2,3})\s?\+?\s?(?:(?:-|–|—|to|and)\s?(\d{2,3})\s?\+?\s?)?(?:lbs?|pounds?|#)(?![a-z])/gi;
+const LIFT_MAYBE = /<|\b(?:if|when(?! needed| necessary)|whenever|where|unless|may|might|not|no|never|preferred|a plus|optional|some positions|certain|depending|assist(?:ed|ance|ing)|team[- ]?lift\w*|two[- ]person|less than|under|below|force|equipment to|devices?|hoists?|cranes?|forklifts?|capacity|using)\b/i;
+/** Said of everyone, and no condition: "with or without reasonable accommodation", "without assistance", "or more if required". */
+const LIFT_ASIDES = /\(?\b(?:(?:with (?:or|and\/or) without|with|without)(?: (?:a|any))? (?:reasonable )?accommodations?|(?:with (?:or|and\/or) )?without assistance)\b\)?|(?:,|;|\band\b|\()[^,;()]{0,40}\d ?(?:lbs?\.?|pounds),? with (?:\w+ )?assist[^,;)]*\)?|\bor more if (?:required|needed)\b|\b(?:as|if|when) (?:needed|necessary|required)\b/gi;
+
+const TONGUES = 'Spanish|Mandarin|Cantonese|Chinese|Vietnamese|Korean|Russian|Portuguese|French|Haitian Creole|Creole|Arabic|Tagalog|Japanese|German|Italian|Polish|Ukrainian|Hindi|Punjabi|Farsi|Somali|Hmong|Burmese|Swahili|Nepali|Armenian|Hebrew|Yiddish|Greek|Turkish|Thai|Urdu|Bengali|Gujarati|Dari|Pashto|Kinyarwanda|American Sign Language|ASL';
+const TONGUE = new RegExp(String.raw`\b(?:${TONGUES})\b`, 'g');
+const T = String.raw`(?:${TONGUES}|SPANISH|spanish)`;
+const A_TONGUE = new RegExp(T);
+const SPEAKS = String.raw`(?:[Bb]i-?\s?[Ll]ingual|BILINGUAL|[Ff]luent|[Ff]luency|FLUENT|[Pp]roficien\w+|[Nn]ative|[Cc]onversational)`;
+const SPEAK = new RegExp(
+  [
+    // "- Bilingual (English/Spanish)", "- Fully fluent in Spanish and English", "- Spanish fluency", "- Spanish (required)"
+    String.raw`^\W*(?:(?:[Mm]ust|[Aa]re you|[Yy]ou are|[Yy]ou['’]re|[Bb]e|[Ff]ully|[Hh]ave|[Bb]oth|[Rr]equired|[Ll]anguages?|[Qq]ualifications|[Rr]equirements)\b[:, ]*)*${SPEAKS}\b[^.;]{0,60}\b${T}\b`,
+    String.raw`^\W*(?:English(?: ?(?:/|and|&) ?))?${T}(?: ?(?:/|and|&) ?English)?(?: language)? (?:${SPEAKS}|\(?required|speak(?:er|ing) (?:is )?required)`,
+    String.raw`\b(?:[Mm]ust|MUST|[Nn]eeds? to|[Rr]equire[sd]?|[Cc]an|[Aa]ble to|[Aa]bility to)\b[^.;]{0,50}\b(?:${SPEAKS}|speak|read|write|communicate)\b[^.;]{0,50}\b${T}\b`,
+    String.raw`\b(?:${SPEAKS}|[Ss]peak\w*|language)\b[^.;]{0,60}\b${T}\b[^.;]{0,50}\b(?:required|mandatory|essential|a must)\b`,
+    String.raw`\b${T}\b[^.;]{0,40}\b(?:${SPEAKS}|[Ss]peak\w*|language)\b[^.;]{0,30}\b(?:required|mandatory|essential|a must)\b`,
+    String.raw`\b[Dd]o you speak (?:both |fluent )?(?:English and )?${T}\b`,
+  ].join('|'),
+);
+const SPEAK_MAYBE = /\b(?:if|when|where|unless|may|might|not|no|never|plus|preferred|prefer|preferably|preference|ideally|recommended|helpful|desired|desirable|desirably|nice|encouraged|optional|bonus|advantage\w*|asset|beneficial|valued?|welcome|either|some|certain|additional|extra|premium|incentives?|differential|stipend|compensat\w+|lessons?|classes|learn|teach\w*|poster|quebec|accommodat\w+|interpreters?|other languages?|another language|second language|one of|or more|cuisine|food|cars|vehicles|imports|pastry|cooking|agency|open to|growing)\b|\+(?!\w)/i;
+
+export type Ask = 'license' | 'cdl' | `age ${number}` | `lift ${number}` | `speak ${string}` | 'car' | 'tools' | 'nicotine' | 'faith';
+const LABELS: Record<string, string> = {
+  license: 'A driver’s license',
+  cdl: 'A commercial driver’s license (CDL)',
   car: 'Your own car',
   tools: 'Your own tools',
   nicotine: 'No tobacco or nicotine',
   faith: 'Sharing the employer’s faith',
 };
+export function askLabel(ask: Ask): string {
+  const [kind, ...rest] = ask.split(' ');
+  const what = rest.join(' ');
+  return LABELS[kind!] ?? (kind === 'age' ? `Being ${what} or older` : kind === 'lift' ? `Lifting ${what} lbs` : `Speaking ${what}`);
+}
 
-export function alsoAsks(text: string): Ask[] {
-  const out = new Set<Ask>();
-  for (const line of linesOf(text)) {
-    if (line.length > 600) continue;
-    if (/\b(?:vehicle|car|truck|van|suv|automobile)s?\b/i.test(line) && !NO_MUST.test(line) && !THEIR_CAR.test(line) && OWN_CAR.test(line)) out.add('car');
-    if (/\btools?\b/i.test(line) && !NO_MUST.test(line) && OWN_TOOLS.test(line)) out.add('tools');
-    if (/\b(?:non-?)?(?:tobacco|nicotine|cotinine|smok)/i.test(line) && !/\bnot (?:included|required|part)\b/i.test(line) && NO_NICOTINE.test(line)) out.add('nicotine');
-    if (/\b(?:faith|beliefs?|temple|church|christ|christians?|jesus|catholics?|god|jews?|muslims?)\b/i.test(line) && !/\b(?:preferred|preference|not required|not be required|not necessary|need not|needn['’]t|embody|role model|character traits|intellectual tradition|(?:or|and) (?:one who|someone|be )|a plus|regardless)\b/i.test(line) && !FOR_OTHERS.test(line) && SAME_FAITH.test(line)) out.add('faith');
+/** The languages other than English a line names, "Spanish" or "Spanish or Portuguese"; nothing when it leaves a longer choice. */
+function tongues(line: string): string {
+  const all = [...new Set((line.replace(/\b(?:SPANISH|spanish)\b/g, 'Spanish').match(TONGUE) ?? []).map((t) => (t === 'ASL' ? 'American Sign Language' : t)))];
+  const named = all.filter((t) => !(t === 'Chinese' && all.some((x) => x === 'Mandarin' || x === 'Cantonese')) && !(t === 'Creole' && all.includes('Haitian Creole')));
+  if (named.length === 1) return named[0]!;
+  return named.length === 2 && new RegExp(String.raw`${named[0]}\W*(?:or|/|and/or)\W*${named[1]}`).test(line) ? named.join(' or ') : '';
+}
+
+/** The weight to lift, and whether only now and then. */
+function weight(line: string): { lbs: number; seldom: boolean } | null {
+  const said = line.replace(LIFT_ASIDES, ' ');
+  if (LIFT_MAYBE.test(said) || !LIFTS.test(said)) return null;
+  let best: { lbs: number; seldom: boolean } | null = null;
+  for (const m of said.matchAll(WEIGHT)) {
+    const before = said.slice(0, m.index);
+    // "Lift 25 lbs and push carts of 300 lbs": only what comes after "lift" or "carry" is lifted.
+    const verb = before.match(/\b(?:lift|carr|push|pull|drag|roll|weigh(?:s|ed)? (?:between|at least|over)|ladder|body|climb)\w*/gi)?.at(-1);
+    if (!verb || !(/^(?:lift|carr)/i.test(verb) || (/^(?:push|pull)/i.test(verb) && /\b(?:lift|carry)\w*(?:[,/ ]+(?:and|or|carry|move|push|pull|lift|drag|and\/or)\w*)*[,/ ]+(?:and |or )?(?:push|pull)\w*[^;\d]*$/i.test(before)))) continue;
+    const lbs = Math.max(Number(m[1]), Number(m[2] ?? 0));
+    if (lbs < HEAVY || lbs > 150) continue;
+    const seldom = /\boccasional(?:ly)?\b[^,;]*$/i.test(before);
+    if (!best || (best.seldom && !seldom) || (best.seldom === seldom && lbs > best.lbs)) best = { lbs, seldom };
   }
-  return (Object.keys(ASK_LABELS) as Ask[]).filter((a) => out.has(a));
+  return best;
+}
+
+/** "Assistant Store Manager, 21+", "Bartender (must be 21 or older)". */
+const AGE_IN_TITLE = /(?:^|[\s(,–-])(19|21)(?:\s?\+(?=\s*(?:$|[),–-]))| (?:years? )?(?:and|or) (?:older|over|up)\b| years of age\b)/i;
+
+export function alsoAsks(text: string, title = ''): Ask[] {
+  const out = new Set<Ask>();
+  let age = Number(AGE_IN_TITLE.exec(title)?.[1] ?? 0);
+  let lift: ReturnType<typeof weight> = null;
+  const speaks = new Set<string>();
+  // A line under "Preferred qualifications" is a wish, even when it doesn't say so itself.
+  const under = new Map(classifyLines(text).map((l) => [l.text, l.ownPlus ? 'other' : l.context]));
+  for (const whole of text.split('\n')) {
+    const context = under.get(whole.trim());
+    const wish = context === 'preferred';
+    for (const line of linesOf(whole)) {
+      if (line.length > 600) continue;
+      // Nobody lifts by preference, but the list of wishes often runs on into the physical side of the work.
+      if (/\d ?\+? ?(?:lb|pound|#)/i.test(line)) {
+        const w = weight(line);
+        if (w && (!lift || (lift.seldom && !w.seldom) || (lift.seldom === w.seldom && w.lbs > lift.lbs))) lift = w;
+      }
+      if (wish && !/\b(?:must|required)\b/i.test(line)) continue;
+      if (/\b(?:vehicle|car|truck|van|suv|automobile)s?\b/i.test(line) && !NO_MUST.test(line) && !THEIR_CAR.test(line) && OWN_CAR.test(line)) out.add('car');
+      if (/\btools?\b/i.test(line) && !NO_MUST.test(line) && OWN_TOOLS.test(line)) out.add('tools');
+      if (/\b(?:non-?)?(?:tobacco|nicotine|cotinine|smok)/i.test(line) && !/\bnot (?:included|required|part)\b/i.test(line) && NO_NICOTINE.test(line)) out.add('nicotine');
+      if (/\b(?:faith|beliefs?|temple|church|christ|christians?|jesus|catholics?|god|jews?|muslims?)\b/i.test(line) && !/\b(?:preferred|preference|not required|not be required|not necessary|need not|needn['’]t|embody|role model|character traits|intellectual tradition|(?:or|and) (?:one who|someone|be )|a plus|regardless)\b/i.test(line) && !FOR_OTHERS.test(line) && SAME_FAITH.test(line)) out.add('faith');
+      if (/licen[sc]e|\bcdl\b/i.test(line) && !LICENSE_MAYBE.test(line) && LICENSE.test(line)) out.add(FOR_TRUCKS.test(line) ? 'cdl' : 'license');
+      if (context !== 'ignore' && /\b(?:19|2\d|twenty)/i.test(line) && !AGE_MAYBE.test(line)) {
+        const said = AGE.exec(line)?.slice(1).find(Boolean);
+        if (said) age = Math.max(age, Number(said) || 21);
+      }
+      if (A_TONGUE.test(line) && !SPEAK_MAYBE.test(line) && SPEAK.test(line)) {
+        const said = tongues(line);
+        if (said) speaks.add(said);
+      }
+    }
+  }
+  const has = (a: Ask) => (out.has(a) ? [a] : []);
+  return [
+    ...(out.has('cdl') ? has('cdl') : has('license')),
+    ...has('car'),
+    ...has('tools'),
+    ...(age ? [`age ${age}` as const] : []),
+    ...(lift ? [`lift ${lift.lbs}` as const] : []),
+    // Two lines that name different languages leave it open which one is meant.
+    ...(speaks.size === 1 ? [`speak ${[...speaks][0]!}` as const] : []),
+    ...has('nicotine'),
+    ...has('faith'),
+  ];
 }

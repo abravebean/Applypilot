@@ -213,6 +213,21 @@ describe('job page', () => {
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.facts').textContent()).toContain('Also askedYour own car · Your own tools');
+    over = { description: 'Fix trucks.\n- Must be 21 or older\n- Valid driver’s license\n- Lift up to 75 lbs\n- Bilingual (English/Spanish)\n- French a plus', pay: null };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.facts').textContent()).toContain('Also askedA driver’s license · Being 21 or older · Lifting 75 lbs · Speaking Spanish');
+    const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    over = { description: `Fix trucks.\nApplication deadline: ${inDays(5)}`, pay: null };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.facts').textContent()).toContain('Apply by');
+    expect(await page.locator('.job-summary').textContent()).toContain('Apply by');
+    over = { description: `Fix trucks.\nApplication deadline: ${inDays(40)}`, pay: null };
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.facts').textContent()).toContain('Apply by');
+    expect(await page.locator('.job-summary').textContent()).not.toContain('Apply by');
     await clean();
   });
 

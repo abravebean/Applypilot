@@ -191,6 +191,8 @@ function readPay(text: string): Pay | null {
     .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3}), (\d{3})\b/g, '$1,$2')
     .replace(/(\$\s?\d{2,3})\.000(?=\s*(?:-|–|—|to)\s*\$?\s?\d{2,3},\d{3}\b)/g, '$1,000')
     .replace(/(\$\s?\d{2,3},\d{3}\s*(?:-|–|—|to)\s*\$?\s?\d{2,3})\.000\b/g, '$1,000')
+    // Truck drivers' "Average Annualized= $73, 056, Top Annualized= $103,607": the average, not the best year.
+    .replace(/\b(?:average|avg\.?) annualized ?[=:] ?(\$\d{2,3}), ?(\d{3})\b(?!,\d)(?:,? ?top annualized ?[=:] ?\$\d{2,3}, ?\d{3}\b)?/gi, 'Average pay: $1,$2 per year')
     // "$85,000 - $95,000 DOQ/DOE"; "$70,000 - $110,000 USD/CAD" is the US range.
     .replace(/\bDO[EQ]\s?\/\s?DO[EQ]\b/g, 'DOE')
     .replace(/\bUSD\s?\/\s?CAD\b/g, 'USD')

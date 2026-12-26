@@ -481,7 +481,7 @@ describe('titles read in everyday searches and among the ones with no category',
 it('titles found misfiled in a random sample of 150 jobs', () => {
   const cases: Array<[string, string]> = [
     ['Senior Serverless Architect (AWS)', 'software'], ['Azure Data Architect', 'data'], ['Sales Engineer - Cloud Architect Partnerships', 'sales'],
-    ['Director, Exotic Animal Medicine', 'healthcare'], ['Youth Independent Living Overnight Support Specialist', 'healthcare'], ['Cook - Independent Living', 'hospitality'],
+    ['Director, Exotic Animal Medicine', 'healthcare'], ['Daily Living Specialist', 'healthcare'], ['Life Skills Coach', 'healthcare'], ['Life Skills Teacher', 'education'], ['Early Intervention Service Coordinator', 'healthcare'], ['Service Coordinator', 'admin'], ['Youth Independent Living Overnight Support Specialist', 'healthcare'], ['Cook - Independent Living', 'hospitality'],
     ['Director & AGC, U.S. Public Sector', 'legal'], ['Representative, Support Center Inbound', 'support'], ['Patient Access Call Center Agent', 'healthcare'],
     ["Workers' Compensation Claim Representative", 'finance'], ['Field Truck Technician', 'trades'], ['Delivery Assistant', 'trades'],
     ['IT & OT Technician', 'it'], ['Tier 1 Production Support Analyst', 'it'],
