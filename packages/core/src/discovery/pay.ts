@@ -78,7 +78,7 @@ const ENDS_IN_BRACKETS = /(\$\s?\d[\d,.]*)\s*\(min(?:imum)?\)(?:[\s,;–—-]|\b
 /** What an employer says of one end of its range, right after it: "$34.89 (Step 1) per hour to $42.08 (Step 10)", "$140,000 in our lowest geographic market to". */
 const SAID_OF_END = /(\$\s?\d[\d,.]*\d(?:\s?\/\s?(?:hr|hour|yr|year))?|\b\d{5,6})\s*(?:\((?:step\s\d+|l\d\s(?:start|full)|(?:highly\s|non[\s_-]?)?experienced|entry[\s-]level)\)|in\s+(?:our|the)\s+(?:lowest|highest)\s+(?:geographic|cost)\s+(?:market|area|region)s?)/gi;
 /** "Min $105k - Max $120k", "Low: $17.50/hour and High: $22.50/hour". */
-const NAMED_ENDS = /\b(?:min(?:imum)?|low)\s*[:–-]?\s*(\$\s?\d[\d,.]*\d\s?k?(?:\s?\/\s?(?:hr|hour|yr|year))?)\s*(?:[-–—,;|]|\bto\b|\band\b)?\s*(?:max(?:imum)?|high)\s*[:–-]?\s*(?=\$)/gi;
+const NAMED_ENDS = /\b(?:min(?:imum)?|low)\s*[:–-]?\s*(\$\s?\d[\d,.]*\d\s?k?(?:\s?\/\s?(?:hr|hour|yr|year))?)\s*(?:[-–—,;|l]|\bto\b|\band\b)?\s*(?:max(?:imum)?|high)\s*[:–-]?\s*(?=\$)/gi;
 /** A salary field with no dollar sign: "Salary Description 65,000-75,000". Followed by a currency, it is that one. */
 const BARE_RANGE = /\b((?:salary|pay|compensation)(?:\s+(?:description|range))?\s*:?\s*)(\d{2,3},\d{3})\s*(?:-|–|—|to)\s*(\d{2,3},\d{3})\b(?!\s*(?:[€£¥₹]|kr\b|(?!USD)[A-Z]{3}\b))/gi;
 
@@ -90,7 +90,7 @@ const BARE_RANGE = /\b((?:salary|pay|compensation)(?:\s+(?:description|range))?\
 const NO_UNIT = { lo: 10, whole: 45, cents: 90, exact: 150 };
 const PAY_NAMED = String.raw`\b(?:pay|salary|compensation|wages?|(?:base|hourly|starting|pay)\s+(?:rate|range))\b`;
 const RANGE_LABEL = new RegExp(String.raw`${PAY_NAMED}[^.$]{0,45}$`, 'i');
-const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|description|starting|for this (?:role|position|job)))*\s*(?:is|of|at|starts at|starting at|[:–-](?:\s*(?:starts|starting)(?:\s+(?:at|from))?)?)?\s*$`, 'i');
+const SINGLE_LABEL = new RegExp(String.raw`${PAY_NAMED}(?:\s+(?:rate|range|scale|description|starting|for this (?:role|position|job)))*\s*(?:is|of|at|starts at|starting at|[:–-](?:\s*start(?:s|ing)?(?:\s+(?:at|from))?)?)?\s*$`, 'i');
 const SAYS_HOURLY = /\b(?:hourly|per hour|an hour|non-?exempt)\b/i;
 const GREENHOUSE_FIELD = /^\$\d+(?:\.\d+)?—\$\d+(?:\.\d+)?$/;
 const NOT_AN_HOUR = /^\s?\d{3}\b|^\s*\+?\s*(?:million|billion|trillion|[mbt]\b|[mb]m\b|%|[\/x×]|USD\/|one[- ]time|gift|card|out of pocket|(?:half|full)[- ]day)|^[^.$\d]{0,25}(?:\b(?:per|each|every)\b|\ba\s+(?:visit|day|week|month|session|shift|class|unit|point))/i;
@@ -201,6 +201,11 @@ function readPay(text: string): Pay | null {
     .replace(/(\$\s?\d[\d,]*\d(?:\.\d\d)?)\.(?=\s*[-–—]\s*\$\s?\d)/g, '$1')
     .replace(/(\$\s?\d[\d,]*\d)\/-(?!\s?\d)/g, '$1')
     .replace(/(\d\s?\/\s?hour)ly\b/gi, '$1')
+    // "$36.30 ++ per hour", "$20-27 salary/per hour", "$73,268.14-$115,000,00", "$35.39 plus a shift differential".
+    .replace(/(\$\s?\d[\d,.]*\d) ?\+\+(?= (?:per|an) hour)/gi, '$1')
+    .replace(/(\d) salary ?\/ ?(?=per hour)/gi, '$1 ')
+    .replace(/(\$\d{2,3},\d{3}),00(?![\d,])/g, '$1')
+    .replace(/(\$\s?\d[\d.]*\d) plus an? (?=(?:\w+ )?shift differential)/gi, '$1 plus ')
     // "$30.54 /$45.87 hour".
     .replace(/(?<!\/ ?)(\$\d\d\.\d\d) ?\/ ?(?=\$\d\d\.\d\d(?! ?\/ ?\$))/g, '$1 - ')
     // Hilton's "$140K/USD/Salary", "$160,000/USD/Salaried".

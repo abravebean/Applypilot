@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **"Hybrid" that isn't**: about 130 jobs that ask for five days a week in the office now say on-site, whatever the job board calls them.
+- **Two towns, both shown**: when a posting names a town more than 50 miles from the one its job board gives, the job shows both. The town in the title comes first.
 - **Years that were only a wish**: "1-2 years of experience preferred but not required" no longer shows as years asked, on about 190 jobs.
 - **Work only for people outside the US**: about 125 freelance listings that say so left the US list.
 - **Duties on Sam's Club and Walmart pages**: about 75 postings write all duties as one endless line, and their pages showed little or nothing of it. Now it is a list.

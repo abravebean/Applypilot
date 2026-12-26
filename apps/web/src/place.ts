@@ -482,6 +482,8 @@ const AROUND = /\brelocat|\b(?:metro|area|region|territory|near|surrounding|outs
 /** "Northern Colorado & Cheyenne, WY", "Toledo, OH or nearby": one of several. */
 const ONE_OF_SEVERAL = /(?:&|\/|\band\b|\bor\b)\s*\p{Lu}[^|(–—]*, [A-Z]{2}\b|, [A-Z]{2}\s*(?:&|\/|\band\b|\bor\b)/u;
 const LOCATION_LINE = /^\W*(?:(?:job|work|position|office|primary) )?location\s*:\s*([^\n]{4,60}?)\s*$/gim;
+/** Miles between two towns nobody would call one place to work. */
+const APART = 50;
 const letters = (text: string): string => text.toLowerCase().replace(/[^a-z]/g, '');
 const nameOf = (town: string): string => letters(town.split(',')[0]!);
 
@@ -493,7 +495,7 @@ const nameOf = (town: string): string => letters(town.split(',')[0]!);
 export function asPosted(listed: string[], title: string, text: string): string[] {
   const towns = new Set(listed.flatMap(citiesIn));
   const named = AROUND.test(title) || title.split(/\s-\s|[|(–—]/).some((part) => ONE_OF_SEVERAL.test(part)) ? [] : townsNamed(title);
-  const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(m[1]!)));
+  const lines = [...text.matchAll(LOCATION_LINE)].flatMap((m) => (AROUND.test(m[1]!) ? [''] : townsNamed(inCodes(m[1]!))));
   const told = named.length === 1 ? named[0]! : new Set(lines).size === 1 && listed.length === 1 ? lines[0]! : '';
   if (!told) return listed;
   // "Samet Raleigh, North Carolina" is an office in Raleigh.
@@ -508,8 +510,14 @@ export function asPosted(listed: string[], title: string, text: string): string[
   const others = listed.filter((l) => !citiesIn(l).some((c) => nameOf(c) === name) && !(stateNamed(l) === state && letters(l).includes(name)));
   if (named.length === 1 || others.length < listed.length) return [told, ...others];
   if (listed.some((l) => citiesIn(l).some((c) => title.toLowerCase().includes(c.split(',')[0]!.toLowerCase())))) return listed;
-  // Only the text says so: both are shown when they are in different states, with the board's own first.
-  return [...towns].some((c) => c.slice(-2) === told.slice(-2)) || named.length ? listed : [...listed, told];
+  if (named.length) return listed;
+  // "Grand Junction, CO" for "Direct Support Professional - Grand Junction", which the board has in Fort Collins.
+  const at = spotOf(CITIES, told);
+  const miles = [...towns].map((c) => { const from = spotOf(CITIES, c); return at && from ? milesBetween(at, from) : 0; });
+  const apart = miles.length > 0 && Math.min(...miles) >= APART;
+  if (apart && letters(title).includes(name)) return [told, ...listed];
+  // Only the text says so: both are shown when they are in different states or too far apart to drive, with the board's own first.
+  return [...towns].some((c) => c.slice(-2) === told.slice(-2)) && !apart ? listed : [...listed, told];
 }
 
 /** One item of a list of places, a pay range, a sales area or the employer's own seat: not where this job is done. */
