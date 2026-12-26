@@ -14,6 +14,7 @@ What changed for people using ApplyPilot, newest first.
 - **300 more jobs in the right group**: accounting analysts stand with finance, Azure and phone system engineers with IT, hospital unit technicians with healthcare.
 - **Near me finds more**: jobs at 180 air bases, townships and misspelled towns ("Peterson AFB", "Quicy, MA") now show up in a search by distance. About 35 jobs shown in their employer's home town now show the town in their title.
 - **Fewer filled jobs**: 13 of the biggest employers (Dollar General, Macy's, Kroger, AutoZone) list more jobs than one night reads, so a filled job there could stay up to ten days. Each one that drops off the list is now asked about, and closed ones leave.
+- **Pay on 370 more jobs**: "Pay Starts At: $15.60" at Kohl's, "Starting At: $53,610.04" at Nashville's schools, "Weekly Pay: $1,400-1600" and ranges with a slip like "$75, 000" are now read.
 - **Smoother searches on phones**: a search made a slow phone stand still for almost a second, twice. The longest pause is now less than half that.
 - **Weekends off**: a new filter for jobs that say Monday to Friday or no weekends. Typing "no weekends" used to show weekend jobs, and "not remote" remote ones; both now do what they say.
 - **More first jobs**: "Barista + Tips", "Cashier @ Store 1965" and the like count as entry level.

@@ -24,6 +24,8 @@ const AMOUNT = String.raw`\$\s?(\d[\d,]*(?:\.\d\d?)?)`;
 /** "$20.71/hour. A Class A license" is no pay by the class. */
 const UNIT = String.raw`(?:\s*(?:USD|gross|net|DOE))?\s*(?:(?:\/\s?|per\s+|an?\s+|each\s+)(week|wk|month|mo|day|diem|visit|session|class(?! ?[ABC]\b))\b|\/?(weekly|monthly|daily)\b)`;
 const SAID = new RegExp(String.raw`${AMOUNT}(?:\s*(?:\/\s?|per\s+)?(?:week|wk|day|month)?\s*(?:-|–|—|to)\s*\$?\s?(\d[\d,]*(?:\.\d\d?)?))?\+?${UNIT}`, 'gi');
+/** The unit said first: "Hiring Range (Monthly Pay): $7,599 - $8,750", "Average weekly pay is $1,400". */
+const UNIT_FIRST = new RegExp(String.raw`(?<!\b(?:bi|semi)[- ]?)\b(weekly|monthly)\s+(?:(?:base|gross|starting|hiring)\s+)?(?:pay|salary|wages?|compensation|rate|earnings)(?:\s+(?:range|rate|scale))?[\s):–-]{1,4}(?:(?:is|of|from|between)\s+)?${AMOUNT}(?:\s*(?:-|–|—|to|and)\s*\$?\s?(\d[\d,]*(?:\.\d\d?)?))?\+?(?!\s*(?:\/|per\b|an?\b|each\b|hour|annual|year|sign))`, 'gi');
 const PERIODS: Record<string, OtherPeriod> = { week: 'week', wk: 'week', weekly: 'week', month: 'month', mo: 'month', monthly: 'month', day: 'day', diem: 'day', daily: 'day', visit: 'visit', session: 'session', class: 'class' };
 
 /** The words right before the amount say it is what the job pays. */
@@ -52,6 +54,13 @@ export function otherPay(title: string, text: string): OtherPay | null {
       if (!m[2] && /\bpotential\b/i.test(before)) continue;
       const period = PERIODS[(m[3] ?? m[4])!.toLowerCase()]!;
       const [min, max] = [num(m[1]!), num(m[2] ?? m[1]!)];
+      const [lo, hi] = BOUNDS[period];
+      if (min >= lo && max <= hi && max >= min && max <= min * 4) return { min, max, period };
+    }
+    for (const m of line.matchAll(UNIT_FIRST)) {
+      if (NOT_AFTER.test(line.slice(m.index + m[0].length, m.index + m[0].length + 40))) continue;
+      const period = PERIODS[m[1]!.toLowerCase()]!;
+      const [min, max] = [num(m[2]!), num(m[3] ?? m[2]!)];
       const [lo, hi] = BOUNDS[period];
       if (min >= lo && max <= hi && max >= min && max <= min * 4) return { min, max, period };
     }
