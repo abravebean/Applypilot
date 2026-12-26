@@ -46,13 +46,29 @@ const NO_DEGREE = new RegExp(
   'i',
 );
 
+/** "No weekends", "weekends off", "Monday to Friday". */
+const WEEKENDS_OFF = new RegExp(
+  [
+    String.raw` (?:with )?(?:no|without) (?:(?:nights?|evenings?)(?: (?:or|and|&) | ))?weekends?(?: (?:work|shifts?))?(?= )`,
+    String.raw` (?:with )?weekends (?:off|free)(?= )`,
+    String.raw` (?:mon(?:day)?(?: ?- ?| to | through | thru )fri(?:day)?|m ?- ?f|weekdays?(?: only)?(?= (?:jobs? |work )?$))(?= )`,
+  ].join('|'),
+  'i',
+);
+/** "Not remote", "no hybrid": the other two. */
+const NOT_THERE = / (?:no|not|non|isn't|aren't)[- ](?:fully |a |in )?(remote|work(?:ing)? from home|wfh|hybrid|on-?site|in[- ]person)(?= )/i;
+/** "No nights", "not part time": no filter leaves those out, and the one for them would show just what the person doesn't want. */
+const REFUSED = /(?:^| )(?:no|not|non|never|without|except|isn't|don't want)(?: (?:a|an|any|the))?$/i;
+
 /** What a sentence asks for, or null when it holds nothing but search words. `places` are the site's cities, busiest first. */
 export function readPlain(text: string, places: readonly string[]): Plain | null {
   let t = ` ${(readSpanish(text) ?? text).replace(/[’]/g, "'").replace(/\s+/g, ' ').trim()} `;
   const out: Plain = { q: '' };
+  let refused = false;
   /** Takes a phrase out of the text; true when it was there. */
   const take = (re: RegExp): RegExpExecArray | null => {
     const m = re.exec(t);
+    if (m && REFUSED.test(t.slice(0, m.index))) refused = true;
     if (m) t = `${t.slice(0, m.index)} ${t.slice(m.index + m[0].length)}`.replace(/\s+/g, ' ');
     return m;
   };
@@ -69,7 +85,9 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   // "High paying jobs" with no number: $100k and up, shown as a filter the person can change.
   if (!out.payMin && take(/ (?:high(?:est|er)?|well|good|best)[- ](?:pay(?:ing)?|paid)(?= )/i)) out.payMin = 100_000;
 
-  if (take(/ (?:fully |100% )?(?:remote(?:ly)?|work(?:ing)? from home|wfh)(?= )/i)) out.workplaces = ['remote'];
+  const notThere = take(NOT_THERE);
+  if (notThere) out.workplaces = (['remote', 'hybrid', 'onsite'] as const).filter((x) => x !== (/^h/i.test(notThere[1]!) ? 'hybrid' : /^(?:o|i)/i.test(notThere[1]!) ? 'onsite' : 'remote'));
+  else if (take(/ (?:fully |100% )?(?:remote(?:ly)?|work(?:ing)? from home|wfh)(?= )/i)) out.workplaces = ['remote'];
   else if (take(/ hybrid(?= )/i)) out.workplaces = ['hybrid'];
   else if (take(/ (?:on-?site|in[- ]person)(?= )/i)) out.workplaces = ['onsite'];
 
@@ -80,6 +98,7 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   if (take(/ (?:(?:that |who |we )?will train|with (?:paid |on[- ]the[- ]job )?training|(?:paid|on[- ]the[- ]job) training|training (?:provided|included))(?= )/i)) out.willTrain = true;
   const offers = (
     [
+      ['weekendsoff', WEEKENDS_OFF],
       ['health', / (?:with |offering )?(?:health|medical)(?: insurance| benefits)(?= (?:$|jobs? |and |in |near ))/i],
       ['retirement', / (?:with )?(?:a )?(?:401 ?\(?k\)?|pension)(?: match(?:ing)?| plan)?(?= (?:$|jobs? |and |in |near ))/i],
       ['record', / (?:(?:felons?|felony|background|record)[- ]friendly|(?:(?:that |who )?(?:hire |hiring |for )?(?:ex[- ])?felons?)|(?:second|fair)[- ]chance(?: employers?| hiring)?|with (?:a )?(?:criminal )?(?:record|felony))(?= )/i],
@@ -129,6 +148,7 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
     }
   }
 
+  if (refused) return null;
   // "Jobs hiring immediately" and nothing else: the ones that say so.
   if (Object.keys(out).length === 1 && HIRING_NOW.test(t) && !searchWords(t.replace(HIRING_NOW, ' '))) return { q: '', hiringNow: true };
   if (Object.keys(out).length === 1) return null;

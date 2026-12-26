@@ -83,6 +83,9 @@ function tokens(text: string): Set<string> {
   );
 }
 
+/** What a federal resume says of a job for the government alone: its pay, hours, grade and a supervisor's phone. */
+const FORM_LINE = /^(?:salary|hours(?: worked)? per week|series|pay plan|supervisor(?: name| phone)?(?: \([^)]*\))?)\s*:\s*\S|^(?:ok|okay|may (?:we|i)) (?:to )?contact\b.*\b(?:supervisor|employer)\b/i;
+
 /** The same lines with none right after another that opens with the same word, where another line can go between. */
 export function spreadLeads(bullets: Bullet[]): Bullet[] {
   const left = [...bullets];
@@ -241,7 +244,7 @@ export function selectResume(master: MasterResume, job: JobText, opts: SelectOpt
     end: e.end,
     ...(e.dates ? { dates: e.dates } : {}),
     ...(e.detail ? { detail: e.detail } : {}),
-    bullets: pick(e.id, e.bullets, (opts.coreRole ?? isCoreRole)(e.title) ? opts.maxBulletsPerRole : 1),
+    bullets: pick(e.id, e.bullets.filter((b) => !FORM_LINE.test(b.text)), (opts.coreRole ?? isCoreRole)(e.title) ? opts.maxBulletsPerRole : 1),
   }));
   // Jobs held at the same time have no newer or older one: the one that shows more of what the posting asks for leads
   // (research before the coffee shop, for a data internship). Every other job keeps the resume's order.

@@ -98,6 +98,7 @@ const PHONE_ASKED = new RegExp(
   [
     String.raw`^\W*(?:(?:what is|what's|please|enter|provide|list|add|your|the|best|primary|preferred|main|personal|home|work|day(?:time)?|evening|alternate|secondary|other|contact|current|applicant|candidate|us|number|or|and|a|valid)\W+)*${PHONE_WORD}(?:\W+(?:or |and )?${PHONE_WORD})*(?:\W+contact)?\s*(?:$|[*:()?,/|]|-\s)`,
     String.raw`\b${PHONE_WORD}(?:\W+(?:or |and )?${PHONE_WORD})*[\s_-]*(?:numbers?\b|no\b|num\b|#)`,
+    String.raw`^\W*(?:(?:your|the|best|primary|preferred|main|personal)\W+)*contact (?:number|no\.?|#)\s*(?:$|[*:(])|^\W*(?:what is |what's )?(?:the |your )?best number to (?:reach|call|contact) you(?: at| on)?\W*$`,
     String.raw`\breach you\b.*\b${PHONE_WORD}\b|\b${PHONE_WORD}\b.*\breach you\b`,
   ].join('|'),
   'i',
@@ -144,7 +145,7 @@ export function parseRange(option: string): [number, number] | null {
 }
 
 /** Hourly/monthly pay, or what they earn or earned: not their yearly expected salary. */
-const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)/i;
+const SALARY_OTHER_PERIOD_OR_PAST = /hour|monthly|per month|weekly|daily|current|present|previous|last (salary|job|position)|\bprior\b|\bvariable (pay|comp)|\b(?:salary|pay|compensation|wage) history\b|\b(?:ending|final)\b|^\W*(?:beginning|starting) (?:salary|pay|compensation)\W*$/i;
 /** What they earn or earned. */
 const PAST_PAY = /current|present|previous|last (salary|job|position)|\bprior\b|\b(starting|ending)\b/i;
 /** A text box asking for a range or a minimum/maximum: one number would not answer it. */
@@ -352,6 +353,10 @@ type Rule = { key: string; test: RegExp; answer: (f: FormField, ctx: AnswerConte
 /** Signing away a right to sue, a promise of secrecy, or what an employer may do later: more than a privacy policy. */
 const MORE_THAN_PRIVACY = /\barbitrat|\b(confidentiality|non-?disclosure) agreement|\bdismiss(al|ed)\b|\bterminat(ed|ion)\b|\bat[- ]will\b/i;
 
+/** The degree the resume shows, as a step on this ladder; -1 when it shows none. */
+const LEVELS_UP = ['ged', 'high school', 'associate', 'bachelor', 'master'];
+const levelHeld = (c: AnswerContext) => LEVELS_UP.findIndex((level) => answersOf(c.config).education?.degree?.toLowerCase().startsWith(level));
+
 const RULES: Rule[] = [
   // "If yes, give their name": about an answer to another question, never about the person's own details
   { key: 'follow_up', test: /^\W*(required )?if (you )?(answered |selected |chose )?['"]?(yes|no|so|not|other)\b/i, answer: (f) => (f.required ? { kind: 'unknown', reason: 'depends on the question before it', key: 'follow_up' } : { kind: 'skip', reason: 'depends on the question before it', key: 'follow_up' }) },
@@ -425,7 +430,7 @@ const RULES: Rule[] = [
   {
     key: 'how_did_you_hear',
     // Before the contact rules: "How did you hear about us? (LinkedIn, our website, a friend…)" is not asking for their LinkedIn.
-    test: /how did you (first )?(hear|find out|find (us|this|the|our)|learn (about|of))|where did you (first )?(hear|find|learn) |referral source|^source$/i,
+    test: /how did you (first )?(hear|find out|find (us|this|the|our)|learn (about|of))|where did you (first )?(hear|find|learn|see) |referral source|^source$/i,
     answer: (f, c) => {
       const h = answersOf(c.config).how_did_you_hear;
       const bucket = c.source === 'google_jobs' ? 'google_jobs' : c.source === 'gmail_alert' ? 'linkedin_alert' : c.source === 'manual' ? 'default' : 'ats_board';
@@ -466,7 +471,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'full_name',
-    test: /^\s*(full |legal )?name\b(?! of (?!(the )?(applicant|candidate)\b))|your name|full (legal )?name|legal name/i,
+    test: /^\s*(full |legal )?name\b(?! of (?!(the )?(applicant|candidate)\b))|your name|full (legal )?name|legal name|^\W*(?:applicant|candidate)(?:['’]?s)? name\W*$|^\W*print(?:ed)? (?:your )?name\W*$/i,
     answer: (f, c) => text(`${c.config.profile.contact.legal_first_name} ${c.config.profile.contact.legal_last_name}`, 'full_name', f),
   },
   { key: 'email', test: /e-?mail/i, answer: (f, c) => text(c.config.profile.contact.email, 'email', f) },
@@ -476,7 +481,7 @@ const RULES: Rule[] = [
   { key: 'website', test: /portfolio|personal (web)?site|website/i, answer: (f, c) => text(c.config.profile.contact.portfolio_url ?? c.config.profile.contact.github_url, 'website', f) },
   {
     key: 'position_applied',
-    test: /(what|which) (full[- ]time )?(job|position|role)\(?s?\)? (are you|you are) applying|position applied for|job title applying/i,
+    test: /(what|which) (full[- ]time )?(job|position|role)\(?s?\)? (are you|you are) applying|^(?!.*\b(?:previous|prior|past|last|other)).*\bposition(?:\(s\)|s)? applied for|job title applying|^\W*(?:the )?(?:(?:title of|name of) )?(?:the )?(?:job|position|role)(?: title)?(?:\(s\))? (?:(?:that )?(?:you are|you're|i am) )?(?:applying for|desired|sought|of interest)\W*$|^(?:what|which) (?:job|position|role) (?:are you|you are) interested in\W*$/i,
     answer: (f, c) => text(c.jobTitle, 'position_applied', f),
   },
   {
@@ -625,7 +630,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'over_18',
-    test: /18 years|\b18 (or|and) (older|over|above)\b|age of 18|at least 18|over 18|are you (under|younger than) 18|\bage eighteen\b/i,
+    test: /18 years|^are you 18\W*$|\b18 (or|and) (older|over|above)\b|age of 18|at least 18|over 18|are you (under|younger than) 18|\bage eighteen\b/i,
     answer: (f, c) => {
       const over = answersOf(c.config).legal?.over_18;
       // "Are you under 18?" asks the opposite, unless the label also asks the usual way (help text about minors).
@@ -681,7 +686,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'previously_applied',
-    test: /(previously|ever) applied|\bhave you applied (to|at|with) .{1,40} (before|previously|in the past)\s*\??$/i,
+    test: /(previously|ever) applied|\bhave you applied (?:here|(to|at|with) .{1,40}) (before|previously|in the past)\s*\??$/i,
     answer: (f, c) => yesNo(f, answersOf(c.config).legal?.previously_applied_to_company, 'previously_applied'),
   },
   {
@@ -700,7 +705,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'salary',
-    test: /salary|compensation|pay (expectation|range|requirement)|desired( annual| hourly)? (pay|wage|rate)|expected (pay|wage)|desired hourly|^hourly rate$/i,
+    test: /salary|compensation|pay (expectation|range|requirement)|desired( annual| hourly)? (pay|wage|rate)|expected (hourly )?(pay|wage)|desired hourly|^hourly rate$|^(?:(?:pay|wages?|hourly (?:rate|pay|wage)|rate of pay)(?: rate)? (?:desired|expected|requested|wanted)|(?:what (?:is the )?)?(?:hourly )?(?:rate|pay|wage)s? (?:are you|you are) (?:looking for|seeking|expecting))\s*\??$/i,
     answer: (f, c) => {
       const comp = answersOf(c.config).compensation;
       const value = comp?.expected_annual_salary_usd;
@@ -723,7 +728,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'start_date',
-    test: /^(?!.*\b(month|year)\b)(date available( to (start|work)| for (work|employment))?\W*$|.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks'?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can|are) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)|a new (role|job|position)))?\s*\??$|(soonest|earliest) (joining |possible )?date|date you (can|could|are (available|able) to) start|how soon .{0,30}\b(start|begin|join)\b|time ?frame to start|earliest joining))/i,
+    test: /^(?!.*\b(month|year)\b)(date available( to (start|work)| for (work|employment))?\W*$|.*(start date|when can you start|available to start|availability|notice period|how (much|many weeks'?)( of)? notice|when (is the earliest (date )?(that )?you|(would|could|will|can|are) you)( \w+){0,4} start( work(ing)?)?( (with us|this (role|job|position)|a new (role|job|position)))?\s*\??$|(soonest|earliest) (joining |possible )?date|date you (can|could|are (available|able) to) start|how soon .{0,30}\b(start|begin|join)\b|(?:on )?(?:what|which) (?:date|day) (?:can|could|will|would) you (?:be (?:able|available) to )?(?:start|begin)(?: work(?:ing)?)?\s*\??$|when (?:can|could|will|would) you (?:be (?:able|available) to )?begin(?: work(?:ing)?)?\s*\??$|(?:what is |what's )?the (?:earliest|soonest) (?:that )?you (?:can|could) (?:start|begin)(?: work(?:ing)?)?\s*\??$|time ?frame to start|earliest joining))/i,
     answer: (f, c) => {
       const a = answersOf(c.config).availability;
       const weeks = a?.notice_period_weeks;
@@ -769,10 +774,22 @@ const RULES: Rule[] = [
   {
     // Only a Yes the resume shows; a No is theirs to say.
     key: 'has_degree',
-    test: /^do you (currently )?have an? (bachelor|master|associate)(['s]*)( of (arts|science))?( degree)?( or (higher|equivalent|above))?\s*\??$/i,
+    test: /^(?:do you (?:currently )?(?:have|hold|possess)|have you (?:earned|completed|obtained|received)) an? (bachelor|master|associate)(['’s]*)( of (arts|science))?( degree)?( or (higher|equivalent|above|greater|more))?\s*\??$/i,
     answer: (f, c) => {
-      const asked = /bachelor|master|associate/i.exec(f.label)![0].toLowerCase();
-      return yesNo(f, answersOf(c.config).education?.degree?.toLowerCase().startsWith(asked) || undefined, 'has_degree');
+      const asked = LEVELS_UP.findIndex((level) => new RegExp(level, 'i').test(f.label));
+      const has = levelHeld(c);
+      return yesNo(f, has === asked || (/\bor (?:higher|above|greater|more)\b/i.test(f.label) && has > asked) || undefined, 'has_degree');
+    },
+  },
+  {
+    // "High school diploma or equivalent": a GED is one, and so is any degree after it. Without those words, only a diploma is.
+    key: 'has_diploma',
+    test: /^(?:(?:do you (?:currently )?(?:have|hold|possess)|have you (?:earned|completed|obtained|received)|did you (?:complete|receive|earn|obtain|finish)) (?:an? |your |at least an? )?(?:(?:high ?school|h\.?s\.?)(?: (?:diploma|degree|education))?|ged|g\.e\.d\.)|are you an? high ?school graduate|did you graduate (?:from )?high ?school)(?:[\s,\/(]*(?:or|and\/or|an?|its|the|e\.?g\.?,?|i\.?e\.?,?|ged|g\.e\.d\.|hiset|equivalen(?:t|cy)|international|certifi(?:cate|cation)|high ?school|diploma|degree|obtain(?:ed)?|earn(?:ed)?|higher|above|greater)\b[.)]*)*[\s)]*\??$/i,
+    answer: (f, c) => {
+      const has = levelHeld(c);
+      const orLike = /\b(?:ged|hiset|equivalen(?:t|cy)|higher|above|greater)\b|g\.e\.d/i.test(f.label);
+      const asksDiploma = /high ?school|\bh\.?s\b/i.test(f.label);
+      return yesNo(f, (has === 1 && asksDiploma) || (has >= 0 && asksDiploma && orLike) || (has === 0 && !asksDiploma) || undefined, 'has_diploma');
     },
   },
   { key: 'discipline', test: /^(discipline|major|field of study|area of study)$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.discipline, 'discipline') },
@@ -876,6 +893,10 @@ const ASKS_SOMETHING_ELSE: Record<string, RegExp> = {
   start_date: /\blicens\w*|\b(18|eighteen)\b|\bend date\b|\b(start date|started)\b.{0,30}\b(current|previous|last|most recent)\b|\b(current|previous|last|most recent)\b.{0,30}\bstart date\b|\binterview|\b(shifts?|weekends?|evenings?|nights?|overtime|holidays?|hours|schedule|travel)\b|\bschool\b|\bdegree\b/i,
 };
 
+const ASKS_A_DETAIL = /\b(?:number|no\.|state(?! of\b)|state of issu\w*|dates?|expir\w*|type|level|class|names?|reason|department|location|which|days|percent\w*|list|describe|explain|relationship)(?!\w)|#/i;
+/** Words a question answered with Yes or No opens with, here or after a comma ("If hired, will you…"). */
+const YES_NO_OPENING = /(?:^|[,.;:!?]\s*)\W*(?:are|is|do|does|did|have|has|had|can|could|will|would|may|were|was|i|we)\b/i;
+
 /** "I have never been employed by…", "I do not require…": the usual answer would say the opposite. Only about the person ("we do not sponsor" is fine). */
 const NEGATED =
   /\bnever\b|\bi (am|do|have|will|would|can) ?not\b|\b(are|do|have|will|would|can) you not\b|\bi (don|won|can|haven|wouldn)['’]t\b|\b(aren|don|won|haven|can|couldn|wouldn)['’]t you\b/i;
@@ -907,7 +928,7 @@ const ASKS_YES_OR_NO = /^\W*(is|are|was|were|do|does|did|has|have|can|could|may|
 const OWN_WORDS = new Set(['email', 'phone', 'phone_and_email', 'full_name', 'first_name', 'last_name', 'salary']);
 const YES_NO_RULES = new Set([
   'plan_remote', 'work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'over_18', 'background_check', 'drug_screen', 'non_compete',
-  'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied', 'over_18_and_authorized', 'referred', 'has_degree', 'essential_duties', 'transportation',
+  'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied', 'over_18_and_authorized', 'referred', 'has_degree', 'has_diploma', 'essential_duties', 'transportation',
 ]);
 // "Are you prohibited from working here by an agreement?" is what the non-compete answer is about.
 const TURNABLE = new Set([...[...YES_NO_RULES].filter((k) => k !== 'non_compete'), 'consent', 'text_messages', 'marketing_opt_in', 'start_date']);
@@ -1035,7 +1056,9 @@ export function answerField(asked: FormField, ctx: AnswerContext): Answer {
   }
   const reversed = TURNABLE.has(rule.key) && (TURNED_AROUND.test(asking(label)) || YES_IS_TROUBLE.test(asking(label)) || (rule.key === 'work_authorization' && AUTHORIZATION_LIMITED.test(asking(label))) || (rule.key === 'sponsorship' && FINE_WITHOUT_SPONSOR.test(asking(label))));
   const yesOrNo = OWN_WORDS.has(rule.key) && ASKS_YES_OR_NO.test(label);
-  if (ASKS_SOMETHING_ELSE[rule.key]?.test(label) || (YES_NO_RULES.has(rule.key) && NEGATED.test(label)) || reversed || yesOrNo) {
+  // "Driver's license number", "Name of relative employed here": a box to write in, for more than a Yes.
+  const detail = label.length <= 90 && YES_NO_RULES.has(rule.key) && !pickable(field) && field.type !== 'checkbox' && ASKS_A_DETAIL.test(label) && !YES_NO_OPENING.test(label);
+  if (detail || ASKS_SOMETHING_ELSE[rule.key]?.test(label) || (YES_NO_RULES.has(rule.key) && NEGATED.test(label)) || reversed || yesOrNo) {
     const reason = 'uses familiar words but asks something else';
     return field.required ? { kind: 'unknown', reason, key: rule.key } : { kind: 'skip', reason, key: rule.key };
   }
