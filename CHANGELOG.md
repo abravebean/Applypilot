@@ -4,6 +4,7 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **One odd place can't stop the site**: a job whose place is only "( )" would have stopped new versions of the site from going up. It now counts as no place, and any other posting our rules can't read is listed with less instead.
 - **Preferred is not asked, again**: under "Preferred qualifications", a line like "Experience: at least 1 year" still showed as "1+ years asked", on about 100 Marriott jobs and 190 others. Those years are no longer shown as asked.
 - **Fitness classes in one place**: yoga, pilates and group fitness instructors were under Education while personal trainers were under Retail, food & hospitality. They are now together. Material coordinators moved from office work to Operations.
 - **Room for more jobs**: the benefits and notices an employer repeats under all its jobs, which no page showed, are left out of the job files.
