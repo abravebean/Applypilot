@@ -1,4 +1,4 @@
-# 462: Six buttons above the jobs
+# 464: Six buttons above the jobs
 
 Kevin (Dec 26 2026), about someone back with a resume and a last search: "still too much filters and buttons", "all the
 fonts are different sizes and there are too much texts". This tightens decision 448.
