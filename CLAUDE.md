@@ -40,7 +40,7 @@ changes made at the same time don't conflict). `DEPLOY.md` explains the Pages wo
 4. Extension: `chrome.storage` (`src/store.ts`). It gets a job from the site (`site-fill.ts`), fills the form and never submits.
 5. Runner: `~/.applypilot` (profile, signed approvals, ledger, evidence).
 
-Outside services: the job systems' public APIs, USAJOBS (with a free key, `USAJOBS_KEY` and `USAJOBS_EMAIL` in the repo's secrets), Common Crawl, FormSubmit (feedback), optional Google sign-in. No paid API and no AI service.
+Outside services: the job systems' public APIs, USAJOBS (with a free key, `USAJOBS_KEY` and `USAJOBS_EMAIL` in the repo's secrets), Common Crawl, FormSubmit (feedback), optional Google sign-in, Google's Indexing API (`tell-google.ts`: addresses of new and closed job pages, after each publish; secret `GOOGLE_INDEXING_KEY`). No paid API and no AI service.
 
 ## Commands
 
@@ -65,7 +65,7 @@ then `node apps/web/src/build.ts --state /tmp/state --out /tmp/dist`.
   main push, push the thread branch and open a PR for Kevin.
 - CI: `crawl.yml` (asked every two hours because GitHub starts scheduled runs hours late; crawls when the last one was saved 6 hours ago, so about twice a day, up to 300 minutes each; saves the crawl state, then starts the site's build; merging meanwhile is fine),
   `jobs-site.yml` (on every push and after a crawl: `test` and `build` side by side, then `publish`, one run at a time and never
-  an older run over a newer one, then `check-live`; a run that says a newer one publishes its change is fine),
+  an older run over a newer one, then `check-live` and `tell-google`; a run that says a newer one publishes its change is fine),
   `extension.yml`, `runner.yml`. Each runs only when its paths change. `check.yml` runs `npm run check` on every push and pull request, beside a
   scan of dependencies and one for secrets in the whole history (`.gitleaks.toml` lists what is public on purpose). A failed run on main opens an issue labeled `run-failed` (`run-failed.yml`).
 - After pushing, watch the run instead of guessing:
