@@ -753,6 +753,8 @@ const AGENCIES: Record<string, string> = {
 const isEmployer = (j: Pick<Job, 'company'>, query: Query): boolean => (query.employer !== '' && (employerKey(j.company) === query.employer || AGENCIES[query.employer] === j.company)) || (query.public?.(j.company) ?? false);
 /** Employers of the listed jobs marked FEDERAL. */
 export const FEDERAL_EMPLOYERS = new Set<string>();
+/** For jobs that didn't come through `decodeIndex`. */
+export const knowFederal = (jobs: readonly Job[]): void => jobs.forEach((j) => void ((j.offers ?? 0) & FEDERAL && FEDERAL_EMPLOYERS.add(j.company)));
 /** "Government jobs", "federal jobs", "city jobs", "county jobs": the employer is meant, not a word in the title. */
 const PUBLIC_SEARCH = /^(?:(?:local|state|public)[ -]+)?(usajobs|federal(?: (?:government|govt?))?|u\.?s\.? (?:government|govt?)|government|govt?|public sector|municipal|city|county)(?:[ -]+(?:government[ -]+)?(?:jobs?|work|careers?|employment|positions?))?$/i;
 const CITY = /^(?:the )?(?:city|town|township|village|borough) of (?!.*\b(?:foundation|ymca|church|hope)\b)/i;

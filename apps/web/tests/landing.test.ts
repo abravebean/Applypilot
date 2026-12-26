@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { landingQuery, landings, landingTitle, slug, THEME_SLUGS, themePages } from '../src/landing.ts';
-import { FLAG, filtersFromQuery, matches, type Job } from '../src/shared.ts';
+import { FEDERAL, FEDERAL_EMPLOYERS, knowFederal, FLAG, filtersFromQuery, matches, type Job } from '../src/shared.ts';
 
 let n = 0;
 const job = (title: string, place: string, extra: Partial<Job> = {}): Job => ({
@@ -87,6 +87,15 @@ describe('landing pages', () => {
     const page = themePages(some, '2026-12-23').find((l) => l.path === '/jobs/night-shift/')!;
     expect(page.jobs).toHaveLength(12);
     expect(landingQuery(page)).toContain('shift=night');
+  });
+
+  it('federal government jobs go by the employer, not by the word', () => {
+    const some = [...Array.from({ length: 12 }, () => job('Park Ranger', 'Dallas, TX', { company: 'National Park Service', offers: FEDERAL })), ...Array.from({ length: 12 }, () => job('Federal Sales Director', 'Dallas, TX', { company: 'Acme' }))];
+    knowFederal(some);
+    const page = themePages(some, '2026-12-23').find((l) => l.path === '/jobs/federal-government/dallas-tx/')!;
+    FEDERAL_EMPLOYERS.clear();
+    expect(page.jobs.map((j) => j.company)).toEqual(Array(12).fill('National Park Service'));
+    expect(landingTitle(page)).toBe('Federal government jobs in Dallas, TX');
   });
 
   it('every popular search keeps all its titles in its link', () => {

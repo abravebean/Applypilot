@@ -62,6 +62,13 @@ describe('job words', () => {
       expect(words(text), text).toEqual([]);
   });
 
+  it('explains what a federal announcement says, and only there', () => {
+    expect(words('Grade: GS 9\nSchedule: Intermittent')).toEqual(['GS', 'Intermittent']);
+    expect(words('One year of specialized experience equivalent to the GS-5 level')).toEqual(['specialized experience', 'GS']);
+    expect(words('Applicants must meet time-in-grade. EDRP is authorized.')).toEqual(['time-in-grade', 'EDRP']);
+    expect(words('Our GS team needs specialized experience in tile. Intermittent travel.')).toEqual([]);
+  });
+
   it('are short and explain one thing each', () => {
     expect(new Set(JOB_WORDS.map((x) => x.means)).size).toBe(JOB_WORDS.length);
     for (const x of JOB_WORDS) expect(x.means.split(' ').length, x.means).toBeLessThanOrEqual(26);

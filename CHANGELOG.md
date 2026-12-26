@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Employers under the name you know**: 22 employers stood under a buyer's name or a web address ("IPP Buyer Acquisition LLC", "Withclutch"); they now have the name their postings use.
+- **Federal government jobs by city**: pages such as "Federal government jobs in San Diego, CA" that search engines can find, and a tap explains words like GS, time-in-grade and Selective Service.
 - **Federal government jobs**: about 6,300 open jobs from USAJOBS, the ones anyone may apply for, with pay, grade, town and deadline. Search "federal jobs", "government jobs", "tsa" or "national park service". The button opens the official announcement.
 - **Years asked, right on about 2,200 more jobs**: "At least 2 years, strongly preferred", "Prefer 1 year" and "6 months to 1 year" no longer show as asked, and "three-year food serving experience" and "a track record of 10+ years" now do.
 - **Night and weekend security jobs**: about 200 night and 170 weekend jobs list their days as "Mon10:00 PM - 06:00 AM" and had no note about it. They now turn up under Nights and Weekends.

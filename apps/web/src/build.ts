@@ -59,6 +59,7 @@ import {
   SHIFT_LABELS,
   SHORT_FORM,
   kindsOf,
+  knowFederal,
   LEVEL_LABELS,
   siteOf,
   TERM_LABELS,
@@ -143,6 +144,7 @@ const before = beforeDir ? loadLines(beforeDir, reader) : undefined;
 const knew = new Map(before);
 const places = new Map<string, string[]>();
 const asShown = await toJobs(postings, today, undefined, { before, places });
+knowFederal(asShown);
 if (before) {
   const again = [...before].filter(([id, line]) => knew.get(id) !== line).length;
   console.log(`postings read: ${again} of ${postings.length}, the rest as the last build read them`);
