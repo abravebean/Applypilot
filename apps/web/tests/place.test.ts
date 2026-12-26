@@ -334,3 +334,8 @@ describe('a town in the text that is far from the board’s own', () => {
     ['Cleveland, OH', 'Behavior Technician - Cleveland, OH', 'Columbus, Ohio', ['Cleveland, OH']],
   ])('%s, "%s", text: %s', (board, title, line, want) => expect(at(board, title, line)).toEqual(want));
 });
+
+it('puts a town the board has in a wrong state in the one the title says', () => {
+  expect(asPosted(['Charlotte, IA', 'Houston, TX'], 'Sales Representative | Charlotte, NC / Houston, TX Inventory', 'About us')).toEqual(['Charlotte, NC', 'Houston, TX']);
+  expect(asPosted(['Springfield, IL'], 'Driver - Springfield, IL or Springfield, MO', 'About us')).toEqual(['Springfield, IL']);
+});

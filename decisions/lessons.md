@@ -22,3 +22,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A company stood as the job title, because every test resume wrapped its points and a real one didn't. Vary what a layout leaves out (wraps, marks, indents), not only what it has. (#348)
 - 3,700 jobs were missing "near me" for an unknown town, and 2,000 texts showed "&middot;". Count what a reader can't read, not only what it gets wrong. (#333)
 - Two thousand old jobs came up as new, because employers put a new date on them. Check what a board says about a job against what we saw ourselves. (#363)
+- Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)

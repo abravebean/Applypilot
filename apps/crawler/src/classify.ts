@@ -1137,12 +1137,12 @@ const titleRemote = (title: string) =>
 const TITLE_PARTLY = /\b(?:mostly|largely|partly|partially|[1-9]\d ?%) (?:remote|wfh|work[- ]from[- ]home)\b|\b[1-4] days? (?:remote|wfh|work[- ]from[- ]home)\b|\bremote [1-4] days?\b/i;
 /** "(Hybrid Waltham, MA)", "- Hybrid in Lee County, FL", "Hybrid BCBA", "Legal Assistant Hybrid". Not "Hybrid Cloud Analyst", nor "Forklift Operator/Driver Hybrid", which is two jobs in one. */
 const TITLE_HYBRID_TOO =
-  /\bhybrid (?:in|based in|w\/in|within)\b|\(hybrid [^()]*(?:\boffice|[, ][A-Z]{2})\)|^(?:flex\/)?hybrid (?:BCBA|board certified|mental health|psych\w+|therapist|LCSW|LMFT|clinical assessor)\b/i;
+  /\bhybrid (?:in|based in|w\/in|within)\b|\(hybrid [^()]*(?:\boffice|[, ][A-Z]{2})\)|[-–—|]\s*US hybrid\b|^(?:flex\/)?hybrid (?:BCBA|board certified|mental health|psych\w+|therapist|LCSW|LMFT|clinical assessor)\b/i;
 const HYBRID_LAST = /^[^/]*[^/\s,(|–—-],? hybrid\)?\s*$/i;
 const TWO_JOBS = /\b(?:driver|operator|mechanic\w*|maintenance|warehouse|veterinary|receptionist|technician|nurse|nursing|RN|cook|server|cashier|coach)\b/i;
 const titleHybrid = (title: string) => /hybrid/i.test(title) && (TITLE_HYBRID.test(title) || TITLE_HYBRID_TOO.test(title) || (HYBRID_LAST.test(title.replace(/\bL[PV]N\/L[PV]N\b/i, 'LPN')) && !TWO_JOBS.test(title)));
 /** "Network Tech - Onsite", "Project Coordinator (In-Person)", "Call Center Agent - In Office". */
-const TITLE_ONSITE = /[-–—|(,\]]\s*(?:local )?on-?site(?: only)?(?=\s*(?:$|[()[\]|,–—:-]))|[-–—|(,\]]\s*in[- ](?:office|person)\)?\s*$|\b[^\s-]+ in[- ]person\s*$/i;
+const TITLE_ONSITE = /\b100% on-?site\b|[-–—|(,\]]\s*(?:local )?on-?site(?: only)?(?=\s*(?:$|[()[\]|,–—:-]))|[-–—|(,\]]\s*in[- ](?:office|person)\)?\s*$|\b[^\s-]+ in[- ]person\s*$/i;
 const N = '(\\d|one|two|three|four|five)';
 const IN_OFFICE = "\\bin[- ](?:the |our |an? )?(?:[A-Z][\\w.]* ){0,3}office\\b";
 /** "3 days per week in the office", "in our Dallas office 2-3 days a week". */

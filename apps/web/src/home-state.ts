@@ -133,6 +133,9 @@ const US_SYSTEMS: ReadonlySet<string> = new Set(['paylocity', 'isolved', 'hireol
 
 interface Home { states: Map<string, number>; towns: Map<string, Set<string>>; placed: number; abroad: boolean; learned: boolean }
 
+/** "Federal Services Division", "Fire Department": a part of the employer, with people in many towns. */
+const A_TEAM = /\b(?:division|department|dept|business unit)$/i;
+
 const townOf = (location: string): string => location.replace(/\s*\([^)]*\)/g, '').split(/,|\s[-\u2013\u2014]\s/)[0]!.trim();
 const inUs = (code: string): string => `${STATE_NAMES[code]!}, United States`;
 
@@ -157,7 +160,7 @@ export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title
       for (const s of at) states.add(s);
       if (at.length !== 1) continue;
       const town = townOf(l).toLowerCase();
-      home.towns.set(town, (home.towns.get(town) ?? new Set()).add(at[0]!));
+      if (!A_TEAM.test(town)) home.towns.set(town, (home.towns.get(town) ?? new Set()).add(at[0]!));
     }
     if (states.size) {
       home.placed++;

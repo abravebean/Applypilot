@@ -15,9 +15,9 @@ const SUN = String.raw`sun(?:day)?s?`;
 /** "Sat & Sun", "Fri-Sun", "Saturday through Monday", "Saturdays only". Not "Monday to Saturday" or "Sunday - Thursday": a work week. */
 const WEEKEND_DAYS = String.raw`${SAT}\s*(?:&|and|\/|,|-|–|—)\s*${SUN}\b(?!\s*(?:-|–|—|to|thru|through)\s*(?:tue|wed|thu|fri))|\bfri(?:day)?s?\s*(?:-|–|—|to|thru|through|&|\/)\s*(?:${SAT}|${SUN}|mon(?:day)?)|\b${SAT}\s*(?:-|–|—|to|thru|through)\s*(?:${SUN}|mon(?:day)?)\b|\b${SUN}\s*(?:&|and|\/)\s*${SAT}|\b(?:${SAT}|${SUN})\s*only`;
 
-const NIGHT_TITLE = /\b(?:nights?|over-?nights?|noc|graves|graveyard|3rd shift|third shift|(?:2nd|second) (?:and|&|or) 3rd|1st,? (?:&|and|or|2nd,? (?:&|and|or)?) ?3rd)\b/i;
+const NIGHT_TITLE = /\b(?:nights?|over[- ]?nights?|noc|graves|graveyard|3rd shift|third shift|(?:2nd|second) (?:and|&|or) 3rd|1st,? (?:&|and|or|2nd,? (?:&|and|or)?) ?3rd)\b/i;
 /** A network operations center, a camp, a bar's Friday night, a trip. */
-const NOT_NIGHT_TITLE = /\bNOC (?:engineer|analyst|operator|manager|lead|specialist|support|supervisor|administrator)|\b(?:network|engineer\w*|analyst|tier \d)\b[^()]{0,30}\bNOC\b(?! shift)|\bNOC\b.*\bnetwork|\bnetwork operations\b|\b(?:night ?life|night ?clubs?|fright nights?|night market|night school|game nights?|overnight (?:\w+ )?camps?|overnight (?:travel|trips?))\b|\bhome (?:every |most )?nights?\b|\bhome nightly\b/i;
+const NOT_NIGHT_TITLE = /\bNOC (?:engineer|analyst|operator|manager|lead|specialist|support|supervisor|administrator)|\b(?:network|engineer\w*|analyst|tier \d)\b[^()]{0,30}\bNOC\b(?! shift)|\bNOC\b.*\bnetwork|\bnetwork operations\b|\b(?:night ?life|night ?clubs?|fright nights?|night market|night school|game nights?|overnight (?:\w+ )?camps?|overnight (?:travel|trips?))\b|(?<!\bin[- ])\bhome (?:every |most )?nights?\b|\bhome nightly\b/i;
 const WEEKEND_TITLE = new RegExp(String.raw`\b${WEEKEND_WORD}\b|\b(?:${WEEKEND_DAYS})`, 'i');
 /** "Saturday Receptionist", "Team Member (Sundays 2p-6p)": a weekend day and no other. */
 const ONE_WEEKEND_DAY = /\b(?:saturdays?|sundays?)\b/i;

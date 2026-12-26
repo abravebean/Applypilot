@@ -31,6 +31,8 @@ async function settle(page: import('playwright').Page, path: string) {
   if (path === '/') await listReady(page);
   if (path.startsWith('/job/')) await page.waitForSelector('.job-actions');
   if (path === '/resume/') await page.waitForSelector('#resume-root > *');
+  // Its heading comes with the company's own file.
+  if (path.startsWith('/company/')) await page.waitForSelector('#company h1');
 }
 
 describe('every page', () => {

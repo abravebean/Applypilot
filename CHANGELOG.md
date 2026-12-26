@@ -4,6 +4,8 @@ What changed for people using ApplyPilot, newest first.
 
 ## Unreleased
 
+- **Security jobs in their own town**: court security officer jobs in Syracuse, Fort Smith, Minneapolis and other towns stood in Washington, DC. Each is in the town its title names again.
+- **In-home night nurses** now show as night jobs.
 - **"Hybrid" that isn't**: about 130 jobs that ask for five days a week in the office now say on-site, whatever the job board calls them.
 - **Two towns, both shown**: when a posting names a town more than 50 miles from the one its job board gives, the job shows both. The town in the title comes first.
 - **Years that were only a wish**: "1-2 years of experience preferred but not required" no longer shows as years asked, on about 190 jobs.

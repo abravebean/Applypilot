@@ -13,6 +13,7 @@ describe('night and weekend jobs', () => {
     ['Caregiver (NOC Shift)', 'night'],
     ['Medication Technician - NOC', 'night'],
     ['Night Auditor - Part Time', 'night'],
+    ['In-Home Night Nurse (RN/LVN) - Over Night Shifts', 'night'],
     ['Security Officer - Weekend Nights', 'night+weekend'],
     ['Cashier - Weekends', 'weekend'],
     ['Assembly Tech - 3x12 (Fri - Sun)', 'weekend'],
