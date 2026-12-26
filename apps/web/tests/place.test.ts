@@ -322,3 +322,15 @@ describe('the town in the text of a job whose board names only a state', () => {
     ['Licensed Clinician (Ontario Area)', 'Hybrid.', [], ''],
   ])('%s: %s', (title, text, states, town) => expect(townToldIn(title, text, states)).toBe(town));
 });
+
+describe('a town in the text that is far from the board’s own', () => {
+  const at = (board: string, title: string, line: string) => asPosted([board], title, `About us\n\nLocation: ${line}\nWhat you will do`);
+  it.each([
+    ['Fort Collins, CO', 'Direct Support Professional - Grand Junction', 'Grand Junction, CO', ['Grand Junction, CO', 'Fort Collins, CO']],
+    ['Vancouver, WA', 'Behavior Technician / ABA Para, Bellingham, WA (Direct Care)', 'Bellingham, WA (in home)', ['Bellingham, WA', 'Vancouver, WA']],
+    ['Atlanta, GA', 'Generator Technician', 'Savannah, GA', ['Atlanta, GA', 'Savannah, GA']],
+    ['Manchester, CT', 'Crew Member', '20771 N Rand Road, Kildeer, Illinois 60047', ['Manchester, CT', 'Kildeer, IL']],
+    ['Orange, CA', 'Security Officer', 'Irvine, CA', ['Orange, CA']],
+    ['Cleveland, OH', 'Behavior Technician - Cleveland, OH', 'Columbus, Ohio', ['Cleveland, OH']],
+  ])('%s, "%s", text: %s', (board, title, line, want) => expect(at(board, title, line)).toEqual(want));
+});

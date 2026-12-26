@@ -553,3 +553,12 @@ describe('an employer’s blank template, put online by mistake', () => {
   it.each(['Security Officer - TEMPLATE', 'TEMPLATE Full-Time Parts Driver', 'Service Coordinator Template', 'Sales Supervisor, Full Time - Template'])('%s is no job', (title) => expect(saysNotOpen(title, 'We are hiring.')).toBe(true));
   it.each(['Process & Template Specialist - Onsite', 'Template Designer', 'Temple Security Officer'])('%s is one', (title) => expect(saysNotOpen(title, 'We are hiring.')).toBe(false));
 });
+
+describe('five days a week in the office is not hybrid', () => {
+  it.each(['This role is 5 days a week in office in San Francisco.', 'On-site, five days a week, in the room with the team', '5 DAYS A WEEK IN THE OFFICE, NO REMOTE', 'Location: Corporate Office (Full-Time) 5 days in office'])(
+    '%s', (line) => expect(settleWorkplace('Accountant', `About us\n\n${line}\nWhat you will do`, 'hybrid')).toBe('onsite'));
+  it.each([
+    'In-office expectation: 4-5 days per week', 'In office 5 days a week for the first 90 day training period', 'Some roles are required to be 5 days in the office', 'You will come on-site up to 5 days per month',
+    'In-office catered lunches 5 days per week', 'Hybrid workweek, typically 4 days onsite (initially 5 days onsite)', 'You can work in our office. Five days of paid leave to volunteer',
+  ])('not: %s', (line) => expect(settleWorkplace('Accountant', `About us\n\n${line}\nWhat you will do`, 'hybrid')).toBe('hybrid'));
+});

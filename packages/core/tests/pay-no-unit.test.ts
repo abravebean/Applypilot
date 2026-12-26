@@ -97,3 +97,10 @@ describe('the line that names the pay, read by itself', () => {
   it('is left alone under another country', () => expect(pay('Salary Range: $85,000-$100,000/K', 'Canada')).toBe(''));
   it('"From" is the least', () => expect(payEdge('Compensation: From $27.04', { min: 27.04, max: 27.04 })).toBe('least'));
 });
+
+describe('more ways of writing an hour’s pay', () => {
+  it.each([
+    ['Pay: Starting at $35.39 plus a shift differential if working the 7-p-7a shift', 'hour', 35.39, 35.39], ['Pay: Start at $21.00 depends on experience', 'hour', 21, 21], ['Pay: $36.30 ++ per hour, depending on experience', 'hour', 36.3, 36.3],
+    ['Pay: $20-27 salary/per hour, depending on experience', 'hour', 20, 27], ['Pay Range: Min $25.67 l Max $25.67', 'hour', 25.67, 25.67], ['Salary: $73,268.14-$115,000,00', 'year', 73268.14, 115000],
+  ])('%s', (line, period, min, max) => expect(parsePay(`About us\n${line}\nWhat you do`)).toMatchObject({ period, min, max }));
+});
