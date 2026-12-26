@@ -17,6 +17,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'Fewer filled jobs', text: 'Jobs at the biggest chains, like Kroger and Macy’s, now leave the list the day after they are filled.' },
+      { title: 'Benefits you would really get', text: 'Part-time jobs no longer show under “health insurance” when only full-time staff get it.' },
       { title: 'Skills that fit the job', text: 'A supermarket’s “front end” is no longer listed as a web skill, nor patching a wall as computer work.' },
       { title: 'Pay for the right place', text: 'When a posting lists pay per state or city, its job now shows the pay for where it is.' },
       { title: 'Pay on more jobs', text: 'About 370 jobs that showed no pay, at Kohl’s, WM and Nashville schools, now show what the posting says.' },
