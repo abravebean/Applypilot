@@ -79,11 +79,15 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
 
 const VAGUE_LEFT = 5;
 const MOSTLY = 0.8;
+/** The front desk of a doctor's office, unless it is the one of its gym or of a home for older people. */
+const DESK = /\bfront desk\b(?!.*\b(?:fitness|concierge|hotel|gym|spa)\b)/i;
+const CLINIC_DESK = 0.7;
 /**
  * "Team Leader" at a drive-in, "Supervisor" at a home for people with disabilities: a title that names no kind of work
- * takes the one its employer nearly always hires for (four in five of at least five other jobs).
+ * takes the one its employer nearly always hires for (four in five of at least five other jobs). "Front Desk" is a hotel's
+ * until its employer turns out to be a clinic.
  */
-export function fieldByEmployer<T extends { company: string; field: Field; flags?: number | undefined }>(jobs: readonly T[], unnamed: number): Map<T, Field> {
+export function fieldByEmployer<T extends { company: string; title: string; field: Field; flags?: number | undefined }>(jobs: readonly T[], unnamed: number): Map<T, Field> {
   const hires = new Map<string, Map<Field, number>>();
   for (const j of jobs) {
     if (j.field === 'other' || ((j.flags ?? 0) & unnamed) !== 0) continue;
@@ -93,11 +97,12 @@ export function fieldByEmployer<T extends { company: string; field: Field; flags
   }
   const found = new Map<T, Field>();
   for (const j of jobs) {
-    const kinds = j.field === 'other' ? hires.get(j.company) : undefined;
+    const desk = j.field === 'hospitality' && DESK.test(j.title);
+    const kinds = j.field === 'other' || desk ? hires.get(j.company) : undefined;
     if (!kinds) continue;
     const all = [...kinds.values()].reduce((sum, n) => sum + n, 0);
     const [field, most] = [...kinds].reduce((a, b) => (b[1] > a[1] ? b : a));
-    if (all >= VAGUE_LEFT && most / all >= MOSTLY) found.set(j, field);
+    if (desk ? field === 'healthcare' && all >= VAGUE_LEFT && most / all >= CLINIC_DESK : all >= VAGUE_LEFT && most / all >= MOSTLY) found.set(j, field);
   }
   return found;
 }

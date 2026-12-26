@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
-import { FileStore, liveJobs } from '@applypilot/crawler/src/store.ts';
+import { FileStore, isLive } from '@applypilot/crawler/src/store.ts';
 import { Robots } from '@applypilot/core/discovery/robots.ts';
 
 export interface LogoEntry {
@@ -44,6 +44,19 @@ export function sniff(b: Buffer): string | undefined {
   if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp';
   if (b.subarray(0, 4).toString('latin1') === 'GIF8') return 'gif';
   return undefined;
+}
+
+/**
+ * One board with a logo page for each company with a job on the site. A board at a time: keeping every job's text at
+ * once took over 4 GB and ended the step.
+ */
+export async function boardOfCompany(store: FileStore, today: string): Promise<Map<string, string>> {
+  const boards = new Map<string, string>();
+  for await (const b of store.boards()) {
+    if (!boardPage(b.key)) continue;
+    for (const j of b.jobs) if (!boards.has(j.company) && isLive(j, today)) boards.set(j.company, j.board);
+  }
+  return boards;
 }
 
 /** The board page that shows the company's logo, or null for systems without one. */
@@ -88,10 +101,8 @@ async function main() {
   const indexPath = join(dir, 'logos.json');
   const known: Record<string, LogoEntry> = existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, 'utf8')) : {};
 
-  // One board per company.
-  const boards = new Map<string, string>();
   const store = new FileStore(stateDir);
-  for (const j of await liveJobs(store, today)) if (boardPage(j.board) && !boards.has(j.company)) boards.set(j.company, j.board);
+  const boards = await boardOfCompany(store, today);
   const todo = [...boards].filter(([c]) => !known[c] || (!known[c]!.file && daysBetween(known[c]!.checked, today) >= RETRY_DAYS));
   console.log(`logos: ${Object.values(known).filter((e) => e.file).length} saved, ${todo.length} to look up`);
 

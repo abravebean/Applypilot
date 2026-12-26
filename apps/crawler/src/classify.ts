@@ -1193,6 +1193,8 @@ function lineSaysHere(text: string): Workplace | null {
   return lines.some((l) => LINE_ONSITE.test(l) && !NOT_SETTLED.test(l)) ? 'onsite' : null;
 }
 
+/** "All work is on-site. This is not a hybrid or remote position", from an employer whose board calls the job hybrid. */
+const NEITHER = /\b(?:this|it|(?:position|role|job)) (?:is not|isn['’]t) (?:eligible for |open to |an? )?(?:hybrid (?:or|nor|\/) (?:an? )?(?:fully )?remote|(?:fully )?remote (?:or|nor|\/) (?:an? )?hybrid)\b|\bnot a hybrid (?:position|role|job)\b|\bno (?:remote or hybrid|hybrid or remote) (?:work|option|schedule|arrangement)s?\b/i;
 /**
  * What a title or a plain sentence settles about where the work is done, over what the board's fields suggested:
  * "(Hybrid)" in the title, "3 days per week in our office", or "This is a 100% onsite role" under a remote location.
@@ -1203,6 +1205,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (TITLE_HYBRID.test(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
   // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.
   if (workplace === 'hybrid' && (isHandsOn(title, text) || (ON_THE_SPOT.test(title) && !NOT_HANDS_ON.test(title))) && !SOME_FROM_HOME.test(text)) return 'onsite';
+  if (workplace === 'hybrid' && NEITHER.test(text)) return 'onsite';
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));

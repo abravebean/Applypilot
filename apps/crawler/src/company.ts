@@ -29,7 +29,7 @@ const ONLY_BOARD = new RegExp(String.raw`^(?:${AFTER_MARK}|careers?|site|home pa
 /** What a visitor reads when neither the board, its address nor (in `employer-names.ts`) its postings say who is hiring. */
 export const NO_NAME = 'Employer not named';
 /** An employer the rules can't name from what is left of its board's name. */
-const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic', '-ASG': 'ASG', 'Palm Springs Surf Club Hiring': 'Palm Springs Surf Club', 'The Talent Project Com': 'The Talent Project', 'Hear.com US': 'hear.com', 'S&L Corporate Office': 'S&L', 'KAEKO offers much more than just a ‘job’. We offer': 'KAEKO' };
+const FULL_NAME: Record<string, string> = { Mayo: 'Mayo Clinic', Nevada: 'Venture Forthe', Colorado: 'Venture Forthe', '-ASG': 'ASG', 'Palm Springs Surf Club Hiring': 'Palm Springs Surf Club', 'The Talent Project Com': 'The Talent Project', 'Hear.com US': 'hear.com', 'S&L Corporate Office': 'S&L', 'KAEKO offers much more than just a ‘job’. We offer': 'KAEKO' };
 
 const ENTITY: Record<string, string> = { amp: '&', quot: '"', apos: "'", '#39': "'", reg: '', trade: '', nbsp: ' ' };
 

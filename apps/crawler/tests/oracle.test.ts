@@ -41,6 +41,35 @@ describe('oracle careers sites', () => {
     expect(mergeSeeds(found, [{ ats: 'oracle', slug: SLUG, sites: ['CX_1', 'CX_2'], name: 'Acme' }])).toEqual([{ ats: 'oracle', slug: SLUG, sites: ['cx_1', 'jobsearch', 'CX_2'], name: 'Acme' }]);
   });
 
+  it('takes the town from the building when the list names only the country or a state', () => {
+    const at = (TownOrCity: string, more: object = {}) => ({ LocationName: 'Main', TownOrCity, Region2: 'OH', PostalCode: '45219', Country: 'US', ...more });
+    const country = { PrimaryLocation: 'United States' };
+    const { postings } = parseOracle(
+      list(9,
+        item('1', { ...country, workLocation: [at('Cincinnati')] }),
+        item('2', { ...country, WorkplaceType: 'Hybrid', workLocation: [at('Reno', { Region2: 'Nevada' })], otherWorkLocations: [at('Reno', { Region2: 'NV' }), at('Florence', { Region2: null, PostalCode: '41042' })] }),
+        // Its own town stands, a remote job has none, and an office nobody goes to is no place of work.
+        item('3', { workLocation: [at('Cincinnati')] }),
+        item('4', { ...country, WorkplaceType: 'Remote', workLocation: [at('Cincinnati')] }),
+        item('5', { ...country, workLocation: [at('Denver', { LocationName: 'At Home, US' })] }),
+        item('6', { ...country, workLocation: [at('', {}), at('Springfield', { Region2: null, PostalCode: null }), at('Toronto', { Country: 'CA' })] }),
+        item('7', { PrimaryLocation: 'Ohio, United States', workLocation: [at('Cincinnati')] }),
+        item('8', { PrimaryLocation: 'Texas, United States', workLocation: [at('Cincinnati')] }),
+        item('9', { ...country, workLocation: null }),
+      ), SLUG, 'CX_1');
+    expect(postings.map((p) => p.locations)).toEqual([
+      ['Cincinnati, OH, United States'],
+      ['Reno, NV, United States (hybrid)', 'Florence, KY, United States (hybrid)'],
+      ['Tampa, FL, United States'],
+      ['Remote (United States)'],
+      ['United States'],
+      ['United States'],
+      ['Cincinnati, OH, United States'],
+      ['Texas, United States'],
+      ['United States'],
+    ]);
+  });
+
   it('reads the list: US places only, remote, hybrid, and a link to the posting itself', () => {
     const { postings } = parseOracle(
       list(5,

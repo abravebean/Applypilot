@@ -318,7 +318,7 @@ const FOR_NO_DEGREE = /\b(?:in lieu|in place|instead) of (?:an? |the )?[^.;\n]{0
 /** "Completed at least 2 years of relevant coursework", "two years of accredited college education": school, not work. */
 const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|leadership|in|with)\b)[\w-]+ ){0,4}?(?:course ?work|classes|schooling|(?:college|university|higher|undergraduate|post-?secondary)(?:[- ]level)? (?:education|course ?work|stud(?:y|ies)|credits?))\b(?!(?: (?!(?:or|and)\b)[\w-]+){1,5} experience\b)/i;
 /** "Valid driver's license with at least 5 years of driving experience": how long they have driven, unless driving trucks is the work. */
-const LICENSE_HELD = /\blicen[sc]e\b[^.;\n]{0,20}\b(?:with|and|for) (?:at least |a minimum of |over )?$/i;
+const LICENSE_HELD = /\blicen[sc]e\b(?:[^.;\n]{0,20}\b(?:with|and|for) |, (?:and )?)(?:at least |a minimum of |over )?$/i;
 /** "3 years of licensed driving experience": an insurer's rule for anyone who drives a company car, and no ask where driving is the work. */
 const LICENSED_DRIVING = /^\W*(?:\w+ )?\(?\w*\)?\s*\+?\s*(?:years?|yrs?\.?)['’]? (?:of )?(?:licensed |verifiable |personal )?driving experience/i;
 const DRIVES_FOR_WORK = /\b(?:cdl|commercial driv\w+|trucks?|tractor|trailer|delivery|deliver|chauffeur|courier|bus|shuttle|forklift|route|haul\w*|tow|equipment operator)\b/i;

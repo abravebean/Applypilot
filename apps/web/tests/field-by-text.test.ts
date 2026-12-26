@@ -58,13 +58,22 @@ describe('people who keep a building running, and people who admit patients', ()
 });
 
 it('a title that names no kind of work takes what its employer nearly always hires for', () => {
-  const at = (company: string, field: 'other' | 'hospitality' | 'trades', n: number, flags = 0) => Array.from({ length: n }, () => ({ company, field, flags }));
+  const at = (company: string, field: 'other' | 'hospitality' | 'trades', n: number, flags = 0) => Array.from({ length: n }, () => ({ company, title: 'Team Leader', field, flags }));
   const [diner] = at('Acme Diner', 'other', 1);
   const [mixed] = at('Acme Group', 'other', 1);
   const [small] = at('Tiny Cafe', 'other', 1);
   const [agency] = at('Acme Staffing', 'other', 1, 4);
   const jobs = [diner!, mixed!, small!, agency!, ...at('Acme Diner', 'hospitality', 9), ...at('Acme Diner', 'trades', 1), ...at('Acme Group', 'hospitality', 5), ...at('Acme Group', 'trades', 5), ...at('Tiny Cafe', 'hospitality', 4), ...at('Acme Staffing', 'trades', 9, 4)];
   expect([...fieldByEmployer(jobs, 4)]).toEqual([[diner, 'hospitality']]);
+});
+
+it('the front desk of an employer that is a clinic is healthcare, a hotel’s is not', () => {
+  const job = (company: string, title: string, field: 'hospitality' | 'healthcare') => ({ company, title, field });
+  const desk = job('Acme Eye Doctors', 'Front Desk Coordinator', 'hospitality');
+  const gym = job('Acme Eye Doctors', 'Front Desk Representative - Fitness Center', 'hospitality');
+  const hotel = job('Acme Inn', 'Front Desk Agent', 'hospitality');
+  const many = (company: string, field: 'hospitality' | 'healthcare') => Array.from({ length: 9 }, () => job(company, 'Assistant', field));
+  expect([...fieldByEmployer([desk, gym, hotel, ...many('Acme Eye Doctors', 'healthcare'), ...many('Acme Inn', 'hospitality')], 4)]).toEqual([[desk, 'healthcare']]);
 });
 
 it('a title that names no kind of work takes the one whose jobs ask for the same skills', () => {

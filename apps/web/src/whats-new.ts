@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'More jobs near you', text: 'About 600 hospital, school and hotel jobs that showed only “United States” now show their town.' },
       { title: 'Remote, not in California', text: 'About 270 remote jobs don’t hire in some states. The list now says which, before you open the job.', link: '?workplace=remote' },
       { title: 'Hybrid means hybrid', text: 'About 380 jobs that say “hybrid” in their text no longer show as on-site.', link: '?workplace=hybrid' },
     ],

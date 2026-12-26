@@ -253,6 +253,7 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ["Requirements:\n- At least 3 years of relevant experience, plus a Bachelor's degree (or 7 years of relevant experience in lieu of a degree)", 3],
     ['Requirements:\n- Three (3) years of experience in software development. Seven (7) years of experience in software development may be substituted in lieu of a degree.', 3],
     ["Requirements:\n- Valid driver's license with at least 5 years of driving experience", null],
+    ["Requirements:\n- Manage your own route. Must have a valid Florida driver's license, at least 5 years of driving experience, and a clean driving record.", null],
     ['Requirements:\n- CDL license with 2 years of driving experience', 2],
     ['Requirements:\n- Completed at least 2 years of relevant coursework', null],
     ['Requirements:\n- Minimum 2 years of ABET-accredited college education completed', null],
