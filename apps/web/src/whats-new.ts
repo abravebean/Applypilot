@@ -8,6 +8,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
     day: '2026-12-26',
     things: [
       { title: 'Remote, but from which states?', text: 'About 430 more remote jobs now name the states you have to live in.', link: '?workplace=remote' },
+      { title: 'What else they ask for', text: 'Job pages now point out when a posting also wants a cover letter, an email or a code word.' },
       { title: 'More of your testing skills count', text: 'Matching now reads lists such as “functional, API and performance testing”, and bugs you logged.', link: 'resume/' },
       { title: 'Years for the level you want', text: 'A job open to junior and senior people now says the years its lowest level asks.' },
       { title: 'Security clearance, read better', text: 'Job pages catch more jobs that need a clearance or US citizenship, and warn less when one is only mentioned.' },

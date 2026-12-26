@@ -7,6 +7,7 @@
  * Each list shows what the rules could NOT read, or read in a way worth checking by eye, most common first.
  * A line that is wrong becomes a row in tests/places.test.ts, labeled.test.ts or core's wording tests.
  */
+import { howToApply } from '@applypilot/core/discovery/how-to-apply.ts';
 import { extractYearsRequired, needsNoExperience } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { NO_SPONSORSHIP, requiredDegree, visaSponsorship } from '@applypilot/core/ranking/blockers.ts';
@@ -87,6 +88,8 @@ const noExperienceUnread = new Quotes(60);
 const workplaces = new Tally();
 const noVisa = new Quotes();
 const degreeUnread = new Quotes();
+const asksMore = new Map<string, string>();
+let asksMoreJobs = 0;
 let withText = 0;
 let withPay = 0;
 
@@ -162,6 +165,11 @@ for (const j of await liveJobs(new FileStore(stateDir), today)) {
   const named = /\b(bachelor|master['’]s|degree(?! of))\b/i.exec(text);
   if (degree === null && named && !/preferred|equivalent|experience|plus|desired/i.test(text.slice(named.index - 80, named.index + 120))) degreeUnread.add(j.company, text, named.index);
 
+  const asks = howToApply(text);
+  if (asks) {
+    asksMoreJobs++;
+    if (!asksMore.has(j.company)) asksMore.set(j.company, asks.replace(/\S+@\S+/g, '[email]'));
+  }
   const visa = visaSponsorship(text) === 'no' ? NO_SPONSORSHIP.exec(text.replace(/\bU\.\s?S\.(?:\s?A\.)?/g, 'US').replace(/\s+/g, ' ')) : null;
   if (visa) noVisa.add(j.company, text.replace(/\bU\.\s?S\.(?:\s?A\.)?/g, 'US').replace(/\s+/g, ' '), visa.index);
 }
@@ -191,3 +199,4 @@ for (const [key, t] of relevel) t.print(`Level changed by the posting: ${key}`);
 workplaces.print('Workplace');
 degreeUnread.print('A degree is named, but none read');
 noVisa.print('Read as not sponsoring visas');
+console.log(`\n## Asked for beyond the form (${asksMoreJobs} jobs, one a company)\n${[...asksMore].filter((_, i) => i % Math.ceil(asksMore.size / 150) === 0).map(([c, s]) => `${c}: ${s}`).join('\n') || 'none'}`);
