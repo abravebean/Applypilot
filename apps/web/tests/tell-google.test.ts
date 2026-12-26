@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { sitemapFiles } from '../src/search-pages.ts';
-import { A_DAY, googleClock, liveJobs, roomNow, signIn, tellGoogle, toTell, type Told } from '../src/tell-google.ts';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { A_DAY, googleClock, liveJobs, proveOwner, roomNow, signIn, tellGoogle, toTell, type Told } from '../src/tell-google.ts';
 
 const SITE = 'https://site.test';
 const NOW = new Date('2026-12-26T20:00:00Z'); // noon in California
@@ -66,8 +68,8 @@ describe('telling Google about job pages', () => {
     const pages = Object.fromEntries(listed.map((l) => [l.url, PAGE]));
     const stop = async (status: number, message = '') => (await tellGoogle({ listed, told: none, token: 't', now: NOW, get: world(pages, () => Response.json({ error: { message } }, { status })).get })).stop;
     expect(await stop(429)).toMatchObject({ broken: false });
-    expect(await stop(403, 'Permission denied. Failed to verify the URL ownership.')).toMatchObject({ broken: true, why: expect.stringContaining('Owner') });
-    expect(await stop(403, 'Web Search Indexing API has not been used in project 1 before or it is disabled.')).toMatchObject({ broken: true, why: expect.stringContaining('not turned on') });
+    expect(await stop(403, 'Permission denied. Failed to verify the URL ownership.')).toMatchObject({ broken: true, notOwner: true, why: expect.stringContaining('Owner') });
+    expect(await stop(403, 'Web Search Indexing API has not been used in project 1 before or it is disabled.')).toMatchObject({ broken: true, notOwner: false, why: expect.stringContaining('not turned on') });
     expect(await stop(500)).toMatchObject({ broken: true });
   });
 
@@ -77,6 +79,17 @@ describe('telling Google about job pages', () => {
     expect(await liveJobs(SITE, get)).toEqual([{ url: url('a'), posted: '2026-12-26' }, { url: url("b&c'"), posted: '2026-12-25' }]);
     await expect(liveJobs(SITE, async () => new Response('', { status: 503 }))).rejects.toThrow('503');
     await expect(liveJobs(SITE, async () => new Response('<html>busy</html>'))).rejects.toThrow('no job pages');
+  });
+
+  it('proves it owns the site, with a file the site really has', async () => {
+    let asked: { url: string; body: string } | undefined;
+    const ok = await proveOwner(SITE, 't', async (url, init) => ((asked = { url, body: init!.body as string }), Response.json({})));
+    expect([ok, new URL(asked!.url).searchParams.get('verificationMethod'), JSON.parse(asked!.body)]).toEqual([true, 'FILE', { site: { type: 'SITE', identifier: `${SITE}/` } }]);
+    expect(await proveOwner(SITE, 't', async () => new Response('', { status: 400 }))).toBe(false);
+    const dir = join(import.meta.dirname, '../static');
+    const proofs = readdirSync(dir).filter((f) => /^google[0-9a-f]{16}\.html$/.test(f));
+    expect(proofs).toHaveLength(1);
+    expect(readFileSync(join(dir, proofs[0]!), 'utf8').trim()).toBe(`google-site-verification: ${proofs[0]}`);
   });
 
   it("signs in with GitHub's word for the run, and never repeats an answer in the public log", async () => {

@@ -55,8 +55,9 @@ them. The `tell-google` job of each *Jobs site* run says how many pages it sent,
 
 1. In [Google Cloud Shell](https://shell.cloud.google.com/?show=terminal), run `scripts/google-setup.sh`. It makes the project
    "ApplyPilot-Jobs" and prints two settings, which stand in `jobs-site.yml`.
-2. In Cloud Shell, run `scripts/google-owner.sh`: it makes that account an Owner of the site, which Google asks for. The file it
-   names is `apps/web/static/google….html` and has to stay there. (Search Console itself says "email not found" to such accounts.)
+2. Google asks that this account is an Owner of the site. Search Console can't add such accounts ("email not found"), so the job
+   proves it itself with `apps/web/static/google….html`: that file has to stay. For a new account, `scripts/google-owner.sh`
+   in Cloud Shell prints the file it needs.
 
 ## How many people use it
 
