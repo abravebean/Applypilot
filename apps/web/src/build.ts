@@ -6,8 +6,7 @@
  * Env: SITE_URL (public address, for the sitemap and canonical links), BASE_PATH ("/" or "/repo/" on
  * GitHub Pages project sites), CONTACT_EMAIL (for removal requests and questions), REPO_URL.
  */
-import { promisify } from 'node:util';
-import { gzip, gzipSync } from 'node:zlib';
+import { gzipSync } from 'node:zlib';
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { MINILM_INT8_SHA256, MINILM_VOCAB_SHA256, NLI_SHA256, type ModelCard, type NliCard } from './lab/embed/card.ts';
 import { reminderFile } from './alerts.ts';
@@ -42,6 +41,7 @@ import { loadLines, readerHash, saveLines } from './read-before.ts';
 import { toJobs } from './to-job.ts';
 import { fieldByEmployer, fieldBySkills } from './field-by-text.ts';
 import { typicalPay } from './typical-pay.ts';
+import { writePacks } from './zip-packs.ts';
 import {
   filtersFromQuery,
   jobsMatching,
@@ -258,22 +258,7 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
   return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl', underAll.get(j.board)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
 };
-let packBytes = 0;
-{
-  // Zipped on the other cores while the next texts are put together here.
-  const zip = promisify(gzip);
-  const zipping = new Set<Promise<void>>();
-  for (const [file, pack] of packs) {
-    const one = zip(`{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`).then((gz) => {
-      packBytes += gz.length;
-      writeFileSync(join(out, file), gz);
-      zipping.delete(one);
-    });
-    zipping.add(one);
-    if (zipping.size >= 16) await Promise.race(zipping);
-  }
-  await Promise.all(zipping);
-}
+const packBytes = await writePacks(out, [...packs].map(([file, pack]) => [file, () => `{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`]));
 lap('job packs');
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest

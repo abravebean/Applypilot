@@ -183,6 +183,12 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
         run: node apps/crawler/src/systems.ts --state "$STATE"
 
+      # Zips the job texts 4% smaller than Node does (zip-packs.ts, which manages without it).
+      - name: Get libdeflate
+        continue-on-error: true
+        timeout-minutes: 2
+        run: sudo apt-get install -y -q libdeflate-tools
+
       - name: Build site
         id: build
         env:
@@ -193,7 +199,7 @@ jobs:
           EXTENSION_URL: ${{ vars.EXTENSION_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
-        run: node --max-old-space-size=10240 apps/web/src/build.ts --state "$STATE" --out apps/web/dist --before .read-before
+        run: node --max-old-space-size=12288 apps/web/src/build.ts --state "$STATE" --out apps/web/dist --before .read-before
 
       - name: Refuse to publish a broken or shrunken site
         env:
