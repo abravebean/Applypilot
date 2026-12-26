@@ -37,6 +37,7 @@ canvas.on{opacity:1}canvas:active{cursor:grabbing}canvas.hit{cursor:pointer}
 #lampkey{left:76px;top:16px;padding:0 16px;border-radius:22px;background:#16121c}#lampkey:not(:focus-visible){opacity:0;pointer-events:none}
 .away #sound,.away #lampkey{display:none}
 #tip{position:absolute;z-index:5;left:0;top:0;padding:4px 10px;border-radius:6px;background:var(--paper);color:var(--ink);font:600 14px var(--mono);pointer-events:none;white-space:nowrap}
+#who{position:absolute;z-index:2;left:16px;right:16px;bottom:50px;margin:0;text-align:center;font-weight:650;font-size:18px;line-height:1.35;text-wrap:balance;text-shadow:0 1px 6px #000,0 0 18px #000;pointer-events:none}.away #who{display:none}
 #hint{left:0;right:0;bottom:12px;justify-content:center;color:#c9bdca;pointer-events:none;transition:opacity .4s}
 #back{left:max(20px,3vw);top:16px;padding:0 18px;border-radius:22px;background:#16121ce0;border:1px solid #ffffff2e}
 #back:hover{background:var(--amber);color:var(--ink)}
@@ -54,6 +55,7 @@ canvas.on{opacity:1}canvas:active{cursor:grabbing}canvas.hit{cursor:pointer}
 .item+.item{margin-top:20px}.item b{display:block;font-size:18px;font-weight:700;line-height:1.3}
 .item p,.note{margin:3px 0 0;color:var(--soft);font-size:16px;line-height:1.45}
 .note{margin-top:20px;font-size:15px}
+.item ul{margin:6px 0 0;padding-left:20px;color:var(--soft);font-size:16px;line-height:1.45}.item li,.flat .item li{margin:4px 0 0}
 .item.small{border-top:1px solid #e3d9c4;padding-top:14px}.item.small b{font-size:16px}.item.small p{font-size:15px}.item.small .go{font-size:15px}
 .go{display:flex;flex-wrap:wrap;gap:0 22px}.go a,.big a{display:inline-flex;align-items:center;min-height:44px}
 .big{display:grid;justify-items:start}.big a{font-size:19px}
@@ -67,8 +69,9 @@ canvas.on{opacity:1}canvas:active{cursor:grabbing}canvas.hit{cursor:pointer}
 .flat .key{margin:0}.lead{margin:0;font-size:20px}.note.first{margin:0 0 12px}.flat .go a{margin-right:22px}.flat .go{gap:0}
 summary{cursor:pointer;font-weight:650;min-height:44px;display:list-item;line-height:44px}.flat ul{margin:0;padding-left:20px;color:var(--soft)}.flat li{margin:6px 0}
 @media(orientation:portrait) and (max-width:900px){#win{inset:auto 12px 12px;top:auto;width:auto;transform:none;max-height:62%}.body{padding:20px}.tag{font-size:14px;padding:0 13px 0 10px}}
+@media(max-height:620px) and (orientation:portrait){#hint{display:none!important}#who{bottom:14px;font-size:16px}}
 @media(max-width:360px){#lite{font-size:13px;right:134px}.cv{padding:0 12px}}
-@media(max-height:480px){#hint{display:none!important}#win{top:auto;bottom:10px;transform:none;max-height:calc(100% - 80px)}.body{padding:16px 20px}}
+@media(max-height:480px){#hint{display:none!important}#who{bottom:10px;font-size:15px}#win{top:auto;bottom:10px;transform:none;max-height:calc(100% - 80px)}.body{padding:16px 20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 html.desk #flat,html:not(.desk) #room{display:none}
 </style>
@@ -94,22 +97,28 @@ html.desk #flat,html:not(.desk) #room{display:none}
 <button type="button" class="bar" id="sound" aria-label="Click sounds" aria-pressed="false" title="Turn click sounds on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
 <button type="button" class="bar" id="lampkey">Turn the lamp off</button>
 <div id="tip" aria-hidden="true" hidden></div>
+<p id="who">2+ years testing banking software. ISTQB certified.</p>
 <div class="bar" id="hint">Pick something on the desk</div>
 <section class="win" id="win" tabindex="-1" hidden></section>
 </main>
 <main id="flat" class="flat"><div>
 <button type="button" class="key" id="desk" hidden>Open the 3D desk</button>
-<h1>Kevin Tran</h1><p class="lead">QA analyst for banking software</p><p class="note">Hi, I'm Kevin. Thanks for stopping by!</p>
+<h1>Kevin Tran</h1><p class="lead">QA analyst. 2+ years testing banking software. ISTQB certified.</p><p class="note">Hi, I'm Kevin. Thanks for stopping by!</p>
 <section data-k="work"><h2>Work</h2><div class="facts">
-<div class="item"><b>QA Analyst, Zoot Enterprises</b><p>Since May 2026. Cut a manual test pass from 1 hour to under 2 minutes with 12 WebdriverIO tests, written with ChatGPT's help. Tested all 18 possible credit tier results with 30 test cases.</p></div>
+<div class="item"><b>Skills</b><p>Manual testing, test planning, WebdriverIO, Playwright, Postman, SQL, JIRA</p></div>
+<div class="item"><b>QA Analyst, Zoot Enterprises</b><p>Since May 2026</p><ul>
+<li>Wrote 14 test plans, deciding what to test and when testing was done.</li>
+<li>Tested all 18 possible credit tier results with 30 test cases.</li>
+<li>Cut a manual test pass from 1 hour to under 2 minutes with 12 WebdriverIO tests, written with ChatGPT's help.</li>
+<li>Cut making a test from over an hour to about 1 minute with a Playwright recording tool, built with AI.</li></ul></div>
 <div class="item"><b>Technology Support, Workforce Opportunity Services</b><p>2025 to 2026. Fixed computer and app issues, and escalated the rest in JIRA.</p></div>
 <div class="item"><b>Associate Software Engineer, KeyBank</b><p>2023 to 2024. Wrote 3 to 5 Postman API tests every sprint, and 30+ Jasmine tests with a senior developer.</p></div>
 <p class="note">ISTQB Certified Tester (CTFL)</p></div></section>
 <section data-k="projects"><h2>Projects</h2><div class="facts">
 <div class="item"><b>ApplyPilot</b><p>A job-search app. I tested it by hand, and AI wrote its 700+ automated tests.</p><div class="go"><a href="https://applypilot.kevinvtran.dev">Try it</a><a href="https://github.com/abravebean/applypilot">Code</a></div></div>
-<div class="item small"><b>Practice bank</b><p>A pretend bank with 20 planted bugs. I tested it by hand, and AI wrote its 450+ automated tests, which caught all 20.</p><div class="go"><a href="https://bank.kevinvtran.dev/showcase/about.html">Try it</a><a href="https://github.com/abravebean/Bank-automation-test-bench">Code</a></div></div>
+<div class="item small"><b>Practice bank</b><p>A pretend bank. I tested it by hand and planted 20 bugs in it on purpose. AI wrote its 450+ automated tests, which caught all 20.</p><div class="go"><a href="https://bank.kevinvtran.dev/showcase/about.html">Try it</a><a href="https://github.com/abravebean/Bank-automation-test-bench">Code</a></div></div>
 <p class="note">AI tools also write much of the code.</p></div></section>
-<section data-k="bugs"><h2>Bugs</h2><p class="note first">20 bugs planted in my practice bank. AI-written tests caught them all.</p><details><summary>See all 20</summary><ul>
+<section data-k="bugs"><h2>Bugs</h2><p class="note first">I tested my practice bank by hand, and planted these 20 bugs in it on purpose. AI-written tests then caught all 20.</p><details><summary>See all 20</summary><ul>
 <li data-want="Two clicks must make one transfer.">A double click pays twice</li>
 <li data-want="$0.29 must move exactly 29 cents.">A transfer loses a cent to rounding</li>
 <li data-want="The third failed try must lock the account.">No lockout after wrong passwords</li>
@@ -132,6 +141,8 @@ html.desk #flat,html:not(.desk) #room{display:none}
 <li data-want="Long or rapid messages must be refused.">Endless chat messages are accepted</li>
 </ul></details></section>
 <section data-k="contact"><h2>Contact</h2><div class="facts"><div class="big"><a href="mailto:kodytran854@gmail.com">kodytran854@gmail.com</a><a href="https://www.linkedin.com/in/kevi-tran">LinkedIn</a><a href="https://github.com/abravebean">GitHub</a></div></div></section>
+<p class="note">This page counts visits with Cloudflare Web Analytics, without cookies.</p>
 </div></main>
 <script src="desk.js" defer></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "1e6a563df179455586980ccb454e742a"}'></script>
 </body></html>
