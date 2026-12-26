@@ -1,4 +1,5 @@
 import { deadlinePassed } from '@applypilot/core/discovery/deadline.ts';
+import { postedInText } from '@applypilot/core/discovery/posted-on.ts';
 import { eventOver, ownStudentsOnly, staffOnly, saysNotOpen, startedLongAgo, seasonOver } from './open.ts';
 import { looksLikeScam, looksLikeSurveyAd, looksUnpaid } from './trust.ts';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -117,12 +118,15 @@ export function isLive(job: IndexedJob, today: string): boolean {
  * A posted date the site can trust, or null: the board's own date when it's sane (not in the future, not
  * before 2015), else the day the job appeared on a board we were already reading. Never "today" just
  * because this is the first time the index looked. A date after the day the job was first seen is a new date on an old
- * job (in December 2026 one employer renewed 748 jobs every few days), so the day it was first seen stands.
+ * job (in December 2026 one employer renewed 748 jobs every few days), so the day it was first seen stands. So does an
+ * earlier day the posting itself names ("Job Posting Date: October 20, 2026").
  */
 export function postedDay(job: IndexedJob, today: string): string | null {
   const p = job.postedAt?.slice(0, 10);
-  if (p && /^\d{4}-\d{2}-\d{2}$/.test(p) && p <= today && p >= '2015-01-01') return p > job.firstSeen ? job.firstSeen : p;
-  return job.firstSeenIsNew ? job.firstSeen : null;
+  const byBoard = p && /^\d{4}-\d{2}-\d{2}$/.test(p) && p <= today && p >= '2015-01-01' ? (p > job.firstSeen ? job.firstSeen : p) : job.firstSeenIsNew ? job.firstSeen : null;
+  const byText = postedInText(job.description, today);
+  // A day or two apart is a time zone or a night's wait, not another day.
+  return byText && (!byBoard || daysSince(byText, byBoard) > 2) ? byText : byBoard;
 }
 
 /** Previously saved exclusions; a missing file means none. */
