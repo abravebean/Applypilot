@@ -50,16 +50,13 @@ request to another host.
 ## Telling Google about new jobs
 
 After each publish, `apps/web/src/tell-google.ts` tells Google which job pages are new and which are gone, through its free
-Indexing API (200 pages a day). It needs one secret, `GOOGLE_INDEXING_KEY`; without it nothing is sent. To make it:
+Indexing API (200 pages a day). There is no key: Google lets in runs of this repository on `main`, because GitHub vouches for
+them. The `tell-google` job of each *Jobs site* run says how many pages it sent, or what is missing. How it was set up:
 
-1. Open [Google Cloud Shell](https://shell.cloud.google.com/?show=terminal) and paste
-   `curl -fsSL https://raw.githubusercontent.com/abravebean/Applypilot/main/scripts/google-key.sh | bash`.
-   It makes a project, turns the API on, and shows an email address and a key.
-2. [Search Console](https://search.google.com/search-console/users) > the site > Settings > Users and permissions > Add user:
-   that email address, permission **Owner**.
-3. [Add the secret](https://github.com/abravebean/Applypilot/settings/secrets/actions/new) `GOOGLE_INDEXING_KEY`: the whole key.
-
-The `tell-google` job of the next *Jobs site* run says how many pages it sent, or what is still missing.
+1. In [Google Cloud Shell](https://shell.cloud.google.com/?show=terminal), run `scripts/google-setup.sh`. It makes the project
+   "ApplyPilot-Jobs" and prints two settings, which stand in `jobs-site.yml`.
+2. In [Search Console](https://search.google.com/search-console/users), the property `https://applypilot.kevinvtran.dev/` >
+   Settings > Users and permissions: the `GOOGLE_ACCOUNT` address as **Owner**.
 
 ## How many people use it
 

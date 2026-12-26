@@ -304,7 +304,7 @@ jobs:
 
   # Google hears of new and closed job pages right away instead of finding them in the sitemap days later (tell-google.ts).
   # After check-live, so the pages it names are up; also when that found a fault elsewhere on the site, because it opens
-  # each page itself. Without the secret it does nothing.
+  # each page itself.
   tell-google:
     needs: [publish, check-live]
     if: ${{ !cancelled() && needs.publish.outputs.published == 'true' }}
@@ -312,6 +312,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      id-token: write # to sign in to Google without a key
     # One at a time: two would tell Google the same things and spend its daily limit twice.
     concurrency:
       group: tell-google
@@ -329,7 +330,9 @@ jobs:
       - name: Tell Google
         env:
           SITE_URL: ${{ vars.SITE_URL }}
-          GOOGLE_INDEXING_KEY: ${{ secrets.GOOGLE_INDEXING_KEY }}
+          # Made by scripts/google-setup.sh. Not secret: Google lets in only runs of this repository on main.
+          GOOGLE_PROVIDER: projects/195406458774/locations/global/workloadIdentityPools/github/providers/applypilot
+          GOOGLE_ACCOUNT: job-pages@applypilot-jobs-dbf757.iam.gserviceaccount.com
         run: node apps/web/src/tell-google.ts --state .told-google
       - if: always() && hashFiles('.told-google/told.json') != ''
         uses: actions/cache/save@v4

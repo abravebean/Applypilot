@@ -1,4 +1,3 @@
-import { createVerify, generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { sitemapFiles } from '../src/search-pages.ts';
 import { A_DAY, googleClock, liveJobs, roomNow, signIn, tellGoogle, toTell, type Told } from '../src/tell-google.ts';
@@ -80,24 +79,28 @@ describe('telling Google about job pages', () => {
     await expect(liveJobs(SITE, async () => new Response('<html>busy</html>'))).rejects.toThrow('no job pages');
   });
 
-  it('signs in with the key, and never repeats a bad one in the public log', async () => {
-    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
-    let jwt = '';
-    const google = async (_: string, init?: RequestInit) => {
-      jwt = (init!.body as URLSearchParams).get('assertion')!;
-      return Response.json({ access_token: 'token' });
+  it("signs in with GitHub's word for the run, and never repeats an answer in the public log", async () => {
+    const pass = { askUrl: 'https://github.test/note?v=1', askToken: 'ask', provider: 'projects/1/locations/global/workloadIdentityPools/github/providers/x', account: 'a@b.test' };
+    const world = (broken = '') => {
+      const asked: { url: string; auth: string | undefined; body: Record<string, unknown> }[] = [];
+      const get = async (url: string, init?: RequestInit) => {
+        asked.push({ url, auth: (init?.headers as Record<string, string> | undefined)?.authorization, body: init?.body ? JSON.parse(init.body as string) : {} });
+        if (broken && url.includes(broken)) return Response.json({ error: 'hush-hush' }, { status: 403 });
+        return Response.json(url.includes('github.test') ? { value: 'note' } : url.includes('sts.') ? { access_token: 'pass' } : { accessToken: 'token' });
+      };
+      return { asked, get };
     };
-    expect(await signIn(JSON.stringify({ client_email: 'a@b.test', private_key: privateKey }), google, NOW.getTime())).toBe('token');
-    const [head, body, signature] = jwt.split('.');
-    expect(createVerify('RSA-SHA256').update(`${head}.${body}`).verify(publicKey, signature!, 'base64url')).toBe(true);
-    expect(JSON.parse(Buffer.from(body!, 'base64url').toString())).toMatchObject({ iss: 'a@b.test', scope: 'https://www.googleapis.com/auth/indexing', aud: 'https://oauth2.googleapis.com/token' });
-    const key = JSON.stringify({ client_email: 'a@b.test', private_key: privateKey }, null, 2);
-    expect(await signIn(key.replace(/(.{80})/g, '$1\n'), google)).toBe('token');
-    for (const bad of ['hush-hush', '{"private_key":"hush-hush"', 'null', '{"client_email":"a@b.test","private_key":"hush-hush"}']) {
-      const error = await signIn(bad, google).then(() => null, (e: Error) => e);
-      expect(error?.message).toMatch(/GOOGLE_INDEXING_KEY/);
+    const w = world();
+    expect(await signIn(pass, w.get)).toBe('token');
+    expect(new URL(w.asked[0]!.url).searchParams.get('audience')).toBe(`https://iam.googleapis.com/${pass.provider}`);
+    expect(w.asked.map((a) => a.auth)).toEqual(['Bearer ask', undefined, 'Bearer pass']);
+    expect(w.asked[1]!.body).toMatchObject({ audience: `//iam.googleapis.com/${pass.provider}`, subjectToken: 'note' });
+    expect(w.asked[2]!.url).toContain('/a@b.test:generateAccessToken');
+    expect(w.asked[2]!.body).toEqual({ scope: ['https://www.googleapis.com/auth/indexing'] });
+    for (const broken of ['github.test', 'sts.', 'iamcredentials.']) {
+      const error = await signIn(pass, world(broken).get).then(() => null, (e: Error) => e);
+      expect(error?.message).toMatch(/failed.*403/);
       expect(error?.message).not.toContain('hush');
     }
-    await expect(signIn(JSON.stringify({ client_email: 'a@b.test', private_key: privateKey }), async () => Response.json({ error: 'invalid_grant' }, { status: 400 }))).rejects.toThrow('invalid_grant');
   });
 });

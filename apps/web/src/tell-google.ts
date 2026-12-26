@@ -6,10 +6,9 @@
  * have closed go first (people shouldn't land on them), then the newest jobs. What is sent is read from the live site,
  * and each page is opened first, so Google never hears of a page that isn't there, or of a closed one that still is.
  *
- * GOOGLE_INDEXING_KEY=<service account key, JSON> SITE_URL=https://… node apps/web/src/tell-google.ts --state <dir>
- * Without the key it does nothing. Set-up: DEPLOY.md. It prints counts only: the log is public.
+ * GOOGLE_PROVIDER=… GOOGLE_ACCOUNT=… SITE_URL=https://… node apps/web/src/tell-google.ts --state <dir>
+ * It works only in a GitHub run on main; without the settings it does nothing. Set-up: DEPLOY.md. It prints counts only: the log is public.
  */
-import { createSign } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +17,6 @@ import { pathToFileURL } from 'node:url';
 export const A_DAY = 200;
 /** Older postings are left to the sitemap. */
 const NEWEST_DAYS = 14;
-const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const PUBLISH_URL = 'https://indexing.googleapis.com/v3/urlNotifications:publish';
 
 export interface Told {
@@ -72,29 +70,39 @@ export async function agrees(n: Notice, get: Fetch): Promise<boolean> {
   return res.ok && text.includes('"@type":"JobPosting"') && /"jobLocation":|"jobLocationType":"TELECOMMUTE"/.test(text);
 }
 
-export async function signIn(keyJson: string, get: Fetch, now = Date.now()): Promise<string> {
-  let key: { client_email?: string; private_key?: string };
-  try {
-    // A key copied from a terminal can have line ends in the middle of its long line; the real ones are written \n.
-    key = JSON.parse(keyJson.replace(/[\r\n]/g, ''));
-  } catch {
-    // The parser's own message can quote the text, and the log is public.
-    throw new Error('GOOGLE_INDEXING_KEY is not a whole JSON key file: paste it again, from the first { to the last }.');
-  }
-  if (!key?.client_email || !key.private_key) throw new Error('GOOGLE_INDEXING_KEY has no client_email or private_key: it must be a service account key.');
-  const part = (x: unknown) => Buffer.from(JSON.stringify(x)).toString('base64url');
-  const iat = Math.floor(now / 1000);
-  const body = `${part({ alg: 'RS256', typ: 'JWT' })}.${part({ iss: key.client_email, scope: 'https://www.googleapis.com/auth/indexing', aud: TOKEN_URL, iat, exp: iat + 3600 })}`;
-  let signature: string;
-  try {
-    signature = createSign('RSA-SHA256').update(body).sign(key.private_key, 'base64url');
-  } catch {
-    throw new Error('The private_key in GOOGLE_INDEXING_KEY is damaged: paste the key file again.');
-  }
-  const res = await get(TOKEN_URL, { method: 'POST', signal: AbortSignal.timeout(20_000), body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${body}.${signature}` }) });
-  const answer = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string };
-  if (!res.ok || !answer.access_token) throw new Error(`Google refused the key (${res.status}${answer.error ? `, ${answer.error}` : ''}).`);
-  return answer.access_token;
+/** What GitHub and Google need to know about each other (scripts/google-setup.sh prints the last two; none is secret). */
+export interface Pass {
+  /** GitHub gives a run these two when its job has `id-token: write`. */
+  askUrl: string;
+  askToken: string;
+  provider: string;
+  account: string;
+}
+
+/**
+ * Signs in without a key: GitHub writes a note that says which repository and branch this run is, Google checks it and
+ * swaps it for a pass, and that pass gets an hour as the service account, for the Indexing API alone.
+ */
+export async function signIn(p: Pass, get: Fetch): Promise<string> {
+  const step = async (what: string, field: string, url: string, init: RequestInit): Promise<string> => {
+    const res = await get(url, { ...init, signal: AbortSignal.timeout(20_000) });
+    const answer = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    const value = answer?.[field];
+    // Never the answer itself: the log is public.
+    if (!res.ok || typeof value !== 'string') throw new Error(`Signing in to Google failed: ${what} (${res.status}).`);
+    return value;
+  };
+  const post = (body: unknown, token?: string): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+  const note = await step('GitHub gave no note about this run', 'value', `${p.askUrl}&audience=${encodeURIComponent(`https://iam.googleapis.com/${p.provider}`)}`, { headers: { authorization: `Bearer ${p.askToken}` } });
+  const pass = await step("Google didn't accept GitHub's note", 'access_token', 'https://sts.googleapis.com/v1/token', post({
+    grantType: 'urn:ietf:params:oauth:grant-type:token-exchange',
+    audience: `//iam.googleapis.com/${p.provider}`,
+    scope: 'https://www.googleapis.com/auth/cloud-platform',
+    requestedTokenType: 'urn:ietf:params:oauth:token-type:access_token',
+    subjectTokenType: 'urn:ietf:params:oauth:token-type:jwt',
+    subjectToken: note,
+  }));
+  return step("this repository may not use the service account", 'accessToken', `https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${p.account}:generateAccessToken`, post({ scope: ['https://www.googleapis.com/auth/indexing'] }, pass));
 }
 
 export interface Result {
@@ -178,19 +186,19 @@ async function readTold(file: string): Promise<Told> {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const key = process.env.GOOGLE_INDEXING_KEY?.trim();
+  const { GOOGLE_PROVIDER: provider, GOOGLE_ACCOUNT: account, ACTIONS_ID_TOKEN_REQUEST_URL: askUrl, ACTIONS_ID_TOKEN_REQUEST_TOKEN: askToken } = process.env;
   const site = process.env.SITE_URL?.replace(/\/$/, '');
   const at = process.argv.indexOf('--state');
   const dir = at > 0 ? process.argv[at + 1]! : '.told-google';
-  if (!key || !site) {
-    console.log('No GOOGLE_INDEXING_KEY or SITE_URL: Google finds new jobs through the sitemap only. Set-up: DEPLOY.md.');
+  if (!provider || !account || !askUrl || !askToken || !site) {
+    console.log('Not set up here: Google finds new jobs through the sitemap only. Set-up: DEPLOY.md.');
   } else {
     try {
       const file = join(dir, 'told.json');
       await mkdir(dir, { recursive: true });
       const told = await readTold(file);
       const listed = await liveJobs(site, fetch);
-      const r = await tellGoogle({ listed, told, token: await signIn(key, fetch), get: fetch, now: new Date(), save: (t) => writeFile(file, JSON.stringify(t)) });
+      const r = await tellGoogle({ listed, told, token: await signIn({ askUrl, askToken, provider, account }, fetch), get: fetch, now: new Date(), save: (t) => writeFile(file, JSON.stringify(t)) });
       console.log(`Told Google: ${r.added} new jobs, ${r.removed} closed ones; ${r.skipped} pages not ready. ${r.told.sent} of ${A_DAY} used today, ${listed.length} job pages live.${r.stop ? ` Stopped: ${r.stop.why}.` : ''}`);
       if (r.stop?.broken) {
         console.log(`::error::Google wasn't told: ${r.stop.why}. See "Telling Google about new jobs" in DEPLOY.md.`);
