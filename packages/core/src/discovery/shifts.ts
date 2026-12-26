@@ -39,7 +39,7 @@ const FIELD = /^\W*(?:(?:job|work|working|primary|scheduled|available|open|curre
 const NEXT_FIELD = /\s+[A-Z][\w/]*(?: [A-Z][\w/]*){0,3}\s*:.*$/;
 
 /** Late evening to morning: "11pm-7am", "7P-7:30A", "22:45-07:15", "10 PM to 6:30 AM". */
-const CLOCK = /\b(?:(?:6|7|8|9|10|11)(?::?[0-5]\d)? ?p\.?m?\.?|12(?::?[0-5]\d)? ?(?:a\.?m?\.?|midnight)|(?:18|19|20|21|22|23):?[0-5]\d) ?(?:-|–|—|to|until|till) ?(?:(?:0?[4-9]|10)(?::?[0-5]\d)? ?a\.?m?\b|0[5-9]:?[0-5]\d\b)/i;
+const CLOCK = /(?:\b|(?<=\b(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day)?))(?:(?:6|7|8|9|10|11)(?::?[0-5]\d)? ?p\.?m?\.?|12(?::?[0-5]\d)? ?(?:a\.?m?\.?|midnight)|(?:18|19|20|21|22|23):?[0-5]\d) ?(?:-|–|—|to|until|till) ?(?:(?:0?[4-9]|10)(?::?[0-5]\d)? ?a\.?m?\b|0[5-9]:?[0-5]\d\b)/i;
 
 const NIGHT_SHIFT = /\b(?:over-?nights?|nights?|noc|graveyard|3rd|third)[- ](?:shifts?|position|schedule)\b|\b(?:days?|evenings?|swings?|2nd|second)(?: shifts?)? ?(?:,|&|and|or|\/)+ ?(?:and |or )?(?:over-?nights?|nights?|3rd|third) shifts?\b|\b(?:over-?nights?|nights?) ?(?:,|&|and|\/)+ ?(?:and |& )?weekends? shifts?\b/gi;
 const WEEKEND_SHIFT = new RegExp(String.raw`\bweekend(?:[- ](?:only|day|night|morning|evening|overnight|double|part[- ]time))*[- ](?:shifts?|position|package|program|warriors?|crew|schedule|option)\b|\b(?:only|just) (?:on )?weekends\b|\bweekends only\b|\bevery weekend\b|\bdouble weekends?\b`, 'gi');
@@ -56,6 +56,8 @@ const around = (line: string, at: number, length: number): { before: string; aft
 });
 /** "Saturday and Sunday, 9:00 AM - 5:00 PM" on a line of its own, under "Schedule:". */
 const WEEKEND_LINE = new RegExp(String.raw`^\W*(?:${SAT}\s*(?:&|and|\/|-|–|—|to)\s*${SUN}|fri(?:day)?s?\s*(?:-|–|—|to|thru|through)\s*${SUN})\b[^a-z]{0,6}(?:\d|flexible|day|evening|night|only|$)`, 'i');
+/** "Sat7:00 AM - 7:00 PM": a security company's list of the days worked, one a line, day and hour run together. */
+const DAY_LINE = /^\W*(mon|tue|wed|thu|fri|sat|sun)[a-z]{0,6}\d{1,2}:\d\d ?[ap]\.?m/i;
 const plainly = (line: string, at: number, length: number): boolean => {
   const { before, after } = around(line, at, length);
   if (/^\W*availability\b/i.test(after) || /\b(?:off|one|a|1|single|every other|\d\w\w|(?:three|four|[34])[- ]day)\s*$/i.test(before)) return false;
@@ -78,6 +80,13 @@ export function shiftsOf(title: string, text: string): Shifts {
   // The title settles the hours it names; what the text lists beside them are the company's other shifts.
   const nightOpen = !night && !OTHER_SHIFT.test(title) && !(OTHER_HOURS.test(title) && /\bshift\b/i.test(title));
   const weekendOpen = !weekend && !WEEKDAYS.test(title) && !NOT_WEEKEND_TITLE.test(title) && !WEEKEND_TITLE.test(title);
+  const days = new Set<string>();
+  for (const line of text.split('\n')) {
+    const day = DAY_LINE.exec(line)?.[1]?.toLowerCase();
+    if (day) days.add(day);
+  }
+  // Only weekend days are on the list.
+  if (weekendOpen && days.size && [...days].every((d) => d === 'sat' || d === 'sun')) out.weekend = true;
   for (const line of text.split('\n')) {
     if (out.night && out.weekend) break;
     const field = FIELD.exec(line)?.[1]?.replace(NEXT_FIELD, '');

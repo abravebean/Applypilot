@@ -498,6 +498,8 @@ const NOT_THIS_JOB = /\b(?:headquarter\w*|hq|administrative office|founded|born|
 const WIDER = /^[\s:-]*(?:-? ?based (?:company|firm)|[Mm]etro\w*|greater|[Rr]egions?|[Aa]reas?|(?:[Pp]ay |[Ss]alary )?[Rr]ange|[Mm]arket|[Hh]eadquarter\w*|HQ|and surrounding|or\b|and (?=\p{Lu})|&|\/|,? (?:and|or) \p{Lu})/u;
 const ROAMS = /\b(?:regional|territor(?:y|ies)|travel(?:ing|ling)?|nationwide|national|district|area (?:sales )?(?:manager|director)|multiple|various|field sales|outside sales|remote)\b/i;
 const LISTED_BEFORE = /(\p{Lu}[\p{L}.'’-]*(?: \p{Lu}[\p{L}.'’-]*){0,3})(?:, [A-Z]{2})?\s*(?:,|&|\/|;|,? and|,? or)\s*$/u;
+/** "Licensed Clinician (Ontario Area)", listed in "California". */
+const TITLE_AREA = /[-–—|(]\s*(?:Greater )?(\p{Lu}[\p{L}.'’]+(?: \p{Lu}[\p{L}.'’]+){0,2}) [Aa]rea\)?\s*$/u;
 /**
  * The town a posting's text gives for a job whose board names only a state or "United States": its "Location:" line, or
  * the one town in the whole text. '' when the text names several, or speaks of an office, a sales area or a pay range.
@@ -508,6 +510,8 @@ export function townToldIn(title: string, text: string, states: readonly string[
   const lines = [...text.matchAll(LOCATION_LINE)].map((m) => m[1]!);
   const inLines = [...new Set(lines.filter((l) => !AROUND.test(l)).flatMap(townsNamed))];
   if (inLines.length) return inLines.length === 1 && lines.length === 1 && !ONE_OF_SEVERAL.test(lines[0]!) && here(inLines[0]!) ? inLines[0]! : '';
+  const area = TITLE_AREA.exec(title)?.[1];
+  if (area && states.length === 1 && !NOT_CITY.test(area) && known(area, states[0]!)) return spelled(area, states[0]!);
   const towns = new Set<string>();
   for (const m of text.matchAll(TOWN_IN_TEXT)) {
     const state = CODE.get(m[2]!.toLowerCase());

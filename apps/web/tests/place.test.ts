@@ -316,5 +316,9 @@ describe('the town in the text of a job whose board names only a state', () => {
     ['Product Specialist', 'As required by New York City, Vermont, Washington State, and Washington DC laws, the pay is below.', [], ''],
     ['Auto Technician', 'Headquartered in our hometown of Rochester, New York, where our founder began. Rochester, NY.', [], ''],
     ['Radar Technician', 'Work is on the Marshall Islands (not Chesapeake, VA).', ['VA'], ''],
+    ['Licensed Clinician LCSW · LMFT (Ontario Area)', 'Hybrid.', ['CA'], 'Ontario, CA'],
+    ['Custodian - Southwest Area', 'Clean schools.', ['CO'], ''],
+    ['Driver (Bay Area)', 'Drive.', ['CA'], ''],
+    ['Licensed Clinician (Ontario Area)', 'Hybrid.', [], ''],
   ])('%s: %s', (title, text, states, town) => expect(townToldIn(title, text, states)).toBe(town));
 });

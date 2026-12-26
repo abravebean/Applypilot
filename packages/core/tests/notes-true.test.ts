@@ -157,6 +157,7 @@ describe('a wish is no demand', () => {
     expect(yes.map(experienceIsAPlus)).toEqual(yes.map(() => true));
     expect(no.map(experienceIsAPlus)).toEqual(no.map(() => false));
     expect(needsNoExperience('Ability to lift heavy objects.\nNo experience requirements.', null)).toBe(true);
+    expect(needsNoExperience('You cannot do this job with no trucking knowledge at all.\nExperience is not required to apply.', null)).toBe(false);
   });
   it('a posting that calls its own job entry level is believed', () => {
     const yes = ['This entry-level position will play an important role in supporting the team.', 'This is an entry level role with a path for advancement.', '- Entry-level position'];

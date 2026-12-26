@@ -263,9 +263,13 @@ const NUMBER_WORDS: Record<string, number> = {
 const YEARS_NUMBER = String.raw`(?<!\d\.)\d{1,2}(?:\.\d)?|zero|one|two|three|four|five|six|seven|eight|nine|ten`;
 /** "24 months of experience", "two (2) full years", "3+ YOE", "5 yrs exp": said the one way the patterns below read. Under a year stays months. */
 const MONTHS_ASKED = /(?<!(?:[-–]|\bto|\bor)\s?)\b(\d{2})\)?\s*(\+?)\s*(?:-|–|to)?\s*(?:\d{2}\+?\s*)?months?['’]?(?=\s+(?:of\s+)?(?:[\w/&-]+\s+){0,5}experience\b)/gi;
+/** "A minimum of three-year food serving experience". Not "a 4-year degree or equivalent experience", nor "our 3-year plan". */
+const YEAR_HYPHEN =
+  /\b(?<!\bengaging )(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[- ]year (?=(?:(?!(?:and|or|a|an|the|with|to|contract|college|degree|school|university|undergraduate|graduate|training|program\w*|internship|residency|fellowship|rotation\w*|apprentice\w*|plan|growth|academic|learning|journey|student|employee|customer|guest)\b)[\w/&-]+ ){0,4}experience\b)/gi;
 export function inYears(text: string): string {
   return text
     .replace(/(\d)\s?--\s?(?=\d{1,2}\+?\s*(?:years?|yrs?)\b)/gi, '$1-') // "1--5 years"
+    .replace(YEAR_HYPHEN, '$1 years ') // "three-year food serving experience"
     .replace(MONTHS_ASKED, (all, n: string, plus: string) => (Number(n) >= 12 && Number(n) <= 60 ? `${Math.floor(Number(n) / 12)}${plus} years` : all))
     .replace(/(\d\)?\s*(?:\+|plus|or more)?\s*)(?:full|consecutive|continuous|calendar|total|solid) (?=years?\b)/gi, '$1')
     .replace(/(\d\s*\+?\s*)(?:Y\.?O\.?E\.?)(?![a-z])/gi, '$1years of experience')
@@ -305,7 +309,7 @@ const YEARS_LISTED = new RegExp(
 );
 const NOT_WORK_YEARS = /^[^.;\n]{0,40}\b(?:driv\w+|driver['’]?s|licen[sc]\w*|ages?|old|high school|college|university|school|education|degree|diploma|coursework|stud(?:y|ies)|violations?|accidents?|record|history|background|ago|in a row|running (?:as|in a row)|consecutive|removed|(?:of|military|with) service|vesting|contract|commitment|term|warranty|retention|resid\w+|citizen\w*|offline|freedom|sober\w*|sobriety|non-?compete|motor vehicle|mvr|references?|certificate|post-?secondary)\b/i;
 /** What comes right before an ask: the start of a line or bracket, a label ("Experience:"), or "you have", "at least". */
-const YEARS_ASKED = /(?:^|[\n(])[\s\-•*·▪●◦–—]*(?:[\w'’&/ -]{1,40}:\s*)?(?:about |approximately |typically |around )?$|\byou(?:['’]ve|r)?\b[^.\n]{0,50}[.!?] $|\b(?:degree|bachelor['’]?s|master['’]?s|B\.?[SA]\.?|M\.?S\.?)(?=[\s,(])[^.\n;]{0,80}\band $|\b(?:typically|usually|generally) $|\b(?:you|you['’]ve(?: spent)?|have|has|having|bring|minimum(?: of)?|min\.?|at least|with|requires?|required|must|tenure|proven|someone)\b[^.\n;]{0,25}$|\bexperience[.:]\s*$/i;
+const YEARS_ASKED = /(?:^|[\n(])[\s\-•*·▪●◦–—]*(?:[\w'’&/ -]{1,40}:\s*)?(?:about |approximately |typically |around )?$|\byou(?:['’]ve|r)?\b[^.\n]{0,50}[.!?] $|\b(?:degree|bachelor['’]?s|master['’]?s|B\.?[SA]\.?|M\.?S\.?)(?=[\s,(])[^.\n;]{0,80}\band $|\b(?:typically|usually|generally) $|\b(?:you|you['’]ve(?: spent)?|have|has|having|bring|minimum(?: of)?|min\.?|at least|with|requires?|required|must|tenure|proven|someone)\b[^.\n;]{0,25}$|\btrack record of (?:over |at least |more than )?$|\bexperience[.:]\s*$/i;
 /** The employer's own years ("our team has 10 years of experience"), or children's ages. */
 const NOT_THE_PERSON = /\bI (?:spent|have|had)\b|\bhas spent\b|\b(?:we|we['’]ve|our)\b(?!.*\b(?:look|search|seek|requir|need|want|ask|expect|hir|you\b|candidate|applicant|someone|join))|\b(?:ages?|aged|children|after|within|next|past|last|every|for (?:over|more than|nearly|almost))\b[^.\n;,]{0,20}$/i;
 /** "Ben Smith brings more than ten years of agency experience": the owner, not the person hired. */
@@ -335,6 +339,8 @@ const PAID_MORE = /\bhigher (?:starting )?(?:pay|rates?|wages?|salary)\b/i;
 const HIGHER_DEGREE = /\b(?:master\S*|MS|M\.S\.|MA|MSc|MBA|JD|J\.D\.|ph\.?\s?d|doctora\w+|(?:advanced|post-?\s?graduate|graduate|higher) degree)(?![a-z])/i;
 /** "3 years of retail experience or 5 years of any": either will do, so the least is asked. */
 const OR_ELSE = /\bor(?: (?:at least|a|an|minimum|min\.?|of|equivalent)){0,4}\s*\(?$/i;
+/** "Six months to one year of related experience": less than a year will do. */
+const MONTHS_TO = /\bmonths?\s*(?:to|-|–|or)\s*(?:an? )?$/i;
 /** A most, not a least: "must have fewer than two years of full-time work". */
 const AT_MOST = /(?<!\bno )(?<!\bnot )\b(?:fewer|less) than\s*(?:\w+ \()?$|\bup to\s*(?:\w+ \()?$|\bno more than\s*$|\bmaximum(?: of)?\s*$|\bnot (?:to )?exceed(?:ing)?\s*$/i;
 /** An aside about something else that is nice to have: "2+ years with HVAC (commercial preferred)". Not "(preferred)" itself. */
@@ -356,6 +362,8 @@ const degreeIn = (text: string) => DEGREES.filter(([, re]) => re.test(text)).at(
  */
 const WISHED_LATER =
   /^(?![^.\n;,]*\b(?:required|must|minimum|at least)\b)(?![^.\n;,]*\bexperience\b[^.\n;,]*\bexperience\b)(?![^.\n;,]*\b(?:and|or|with|plus) (?:an? |the )?(?:[\w'’-]+ ){0,3}(?:degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|knowledge|bilingual|fluen\w+|MBA|CPA|diploma)\b)(?:[^.\n;,]*?\((?:strongly |highly )?(?:preferred|desired)\)|[^.\n;,(]*?\bexperience (?:is |are )?(?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b|[^.\n;,(]*?\b(?:strongly |highly |greatly )?(?:preferred|desired|a plus)\s*\.?\s*(?:\n|$))/i;
+/** "At least 2 years of client service experience in an RIA or Broker/Dealer, strongly preferred." */
+const WISHED_AT_END = /^(?![^.\n;]*\b(?:required|must|including|additional|degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|CPA|MBA|PMP|bilingual)\b)[^.\n;]{0,180}, ?(?:is )?(?:strongly |highly |greatly )?(?:preferred|desired)\s*\.?\s*(?:\n|$)/i;
 /** "One year of experience in health care, spa or customer service is preferred": one wish, though it lists kinds of work. "…in sales, a degree is preferred" isn't. */
 const LISTED_WISH =
   /^[^.\n;,]*?\bexperience (?:in|with|as|of|within)\b(?=[^.\n;]*,)(?=[^.\n;]*\b(?:or|and)\b[^.\n;,]* (?:is|are)\b)(?:(?!\b(?:an?|the|required|must|minimum|degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|bilingual|knowledge|familiar\w*|experience|ability|is|are)\b)[^.\n;]){3,120}\b(?:is|are) (?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b/i;
@@ -393,8 +401,8 @@ export function extractYearsRequired(text: string): number | null {
         const rest = part.slice(m.index + m[0].length, m.index + m[0].length + 60);
         const after = /^[^.\n;,]*/.exec(rest)![0];
         // "1-3 years of professional experience -- ideally in sales" asks for the years; the wish is about the kind.
-        if (ONLY_PREFERRED.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before)) continue;
-        if (WISHED_LATER.test(part.slice(m.index, m.index + 230)) || LISTED_WISH.test(part.slice(m.index, m.index + 230))) continue;
+        if (ONLY_PREFERRED.test(before) || /\bprefers?\b/i.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before) || MONTHS_TO.test(before)) continue;
+        if (WISHED_LATER.test(part.slice(m.index, m.index + 230)) || WISHED_AT_END.test(part.slice(m.index, m.index + 230)) || LISTED_WISH.test(part.slice(m.index, m.index + 230))) continue;
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;
@@ -471,11 +479,15 @@ export const experienceIsAPlus = (text: string): boolean => PLUS_ONLY.test(text)
 const SAID_ENTRY = /\b(?:this|our) (?:is (?:an?|our) )?(?:[\w-]+,? ){0,3}entry[- ]level (?:[\w-]+ ){0,3}(?:position|role|job|opportunity|opening)\b|(?:^|\n)\W*entry[- ]level (?:position|role|job|opportunity)\b/i;
 export const saysEntryLevel = (text: string): boolean => SAID_ENTRY.test(text) && !/\b(?:not|isn['’]t|beyond|than) (?:an? )?entry[- ]level\b/i.test(text);
 
+/** "You cannot do this job with no logistics knowledge at all", below "experience is not required to apply". */
+const NOT_WITHOUT = /\b(?:cannot|can['’]t|can not|won['’]t be able to) do (?:this|the) (?:job|work|role) (?:without|with no|with zero)\b[^.\n]{0,40}\b(?:knowledge|experience|background)\b/i;
+
 /**
  * True when the posting says in its own words that no experience is needed, or asks for "0-2 years". Text that also
  * asks for a year or more, or for proven experience, is not such a job.
  */
 export function needsNoExperience(text: string, yearsMin: number | null): boolean {
+  if (NOT_WITHOUT.test(text)) return false;
   if (yearsMin !== null) return yearsMin === 0;
   const said = [...text.matchAll(NO_EXPERIENCE)].some((m) => !ONE_TOPIC.test(text.slice(Math.max(0, m.index - 100), m.index)));
   return said && !ASKS_ELSEWHERE.test(text);

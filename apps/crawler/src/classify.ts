@@ -1254,12 +1254,26 @@ const NEITHER = /\b(?:this|it|(?:position|role|job)) (?:is not|isn['’]t) (?:el
  * What a title or a plain sentence settles about where the work is done, over what the board's fields suggested:
  * "(Hybrid)" in the title, "3 days per week in our office", or "This is a 100% onsite role" under a remote location.
  */
+/** The title as the posting itself repeats it at its top: "Licensed Clinician – Hybrid, Mostly Telehealth (Ontario Area)". */
+function titleAtTop(title: string, text: string): string {
+  const letters = (s: string) => s.toLowerCase().replace(/[^a-z\d]+/g, '');
+  const head = (s: string) => letters(s.split(/[-–—|(,/·]/)[0]!).slice(0, 40);
+  const [whole, start] = [letters(title), head(title)];
+  if (start.length < 8) return '';
+  return text.split('\n', 6).find((l) => l.length < 160 && !/[.!?]\s*$/.test(l) && (letters(l).startsWith(start) || (head(l).length >= 12 && whole.startsWith(head(l))))) ?? '';
+}
+
 export function settleWorkplace(title: string, text: string, workplace: Workplace): Workplace {
   if (/^\s*on-?site\s*[-–—:|]\s|\(\s*(?:100% |fully )?on-?site(?:\)|\s*[-–—:|]\s)/i.test(title)) return 'onsite';
   if (TITLE_ONSITE.test(title) && !/remote|hybrid|wfh|from home|\bdays?\b.*\boffice\b/i.test(title)) return 'onsite';
   // "(Remote/Hybrid)" offers both: what the board says stands.
   if (titleHybrid(title)) return /\bremote\b/i.test(title) ? workplace : 'hybrid';
   if (TITLE_PARTLY.test(title)) return 'hybrid';
+  const top = workplace === 'hybrid' || /remote|hybrid|on[- ]?site/i.test(title) ? '' : titleAtTop(title, text);
+  if (top && !/\bon-?site\b|\bin[- ](?:office|person)\b/i.test(text.slice(0, 400))) {
+    if (titleHybrid(top)) return /\bremote\b/i.test(top) ? workplace : 'hybrid';
+    if (titleRemote(top)) return 'remote';
+  }
   // The board's field says hybrid, the title says remote, and the text never speaks of an office some days.
   if (workplace === 'hybrid' && titleRemote(title) && !/\bhybrid\b|\bon-?site\b|\bin[- ](?:the |our )?office\b/i.test(text)) return 'remote';
   // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.

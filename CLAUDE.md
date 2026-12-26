@@ -104,8 +104,12 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#PRNUM)
+<<<<<<< HEAD
+- Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
 - 2,500 jobs said "2+ years asked" where the posting only wished for them: "preferred" came later in the sentence, or in the heading above. Read to the end, and back to the heading. (#378)
+=======
+- 3,800 jobs said "2+ years asked" where the posting only wished for them: "preferred" stood at the sentence's end or in the heading above. Read the whole sentence, and its heading. (#395)
+>>>>>>> origin/main
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
 - Two thousand old jobs came up as new, because employers put a new date on them. Check what a board says about a job against what we saw ourselves. (#363)
 - The runner called two kinds of failed sends sent: refused as spam, and pressed while the form was still saving. Know what a site does around the click. (#376)

@@ -292,5 +292,18 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ['Requirements:\n- High school diploma and 3 years of experience in a retail environment OR 5 years of experience in a retail environment.', 3],
     ['Requirements:\n- 1 or more years’ experience as a facilities supervisor or 5 years’ experience in related positions', 1],
     ['Requirements:\n- 5+ years of experience in testing and 2 or more years of Python', 5],
+    ['Requirements:\n- Must have a minimum of three-year food serving experience in a full-service environment.', 3],
+    ['Requirements:\n- Minimum 3-year experience in accounting', 3],
+    ['Requirements:\n- Associate degree from a two-year college or a 4-year degree or equivalent experience', null],
+    ['We are building our 3-year growth plan and value experience.', null],
+    ['Join our office for an engaging two-year experience.', null],
+    ['What you bring\n- A track record of 10+ years in B2B marketing, including 5+ years leading a team that carried a target.', 10],
+    ['Requirements:\n- At least 2 years of client service experience in an RIA or Broker/Dealer, strongly preferred.', null],
+    ['Requirements:\n- Two years of experience as a phlebotomist or one year of experience as a technician, preferred.', null],
+    ['Requirements:\n- Prefer minimum of 1-year clinical experience', null],
+    ['Requirements:\n- High school diploma and two years of experience in finance (Prefer minimum of bachelor’s degree in related field).', 2],
+    ['Requirements:\n- 5+ years of accounting experience, CPA, preferred', 5],
+    ['Requirements:\n- 12+ years in device manufacturing, including significant time at a device maker, preferred', 12],
+    ['Requirements:\n- Six months to one year related experience and/or training', null],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });

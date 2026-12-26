@@ -2,6 +2,7 @@
  * Everything personal lives here, in this browser's localStorage, and nowhere else.
  * Reads and writes are wrapped: storage can be full, disabled, or throw in private windows.
  */
+import { readOffer, type OfferNumbers } from '../offers.ts';
 import type { SavedSearch } from '../alerts.ts';
 import { readStories, type SavedStory } from '@applypilot/core/tailoring/story.ts';
 import { readAnswers, type SavedAnswer } from '../answers.ts';
@@ -188,6 +189,8 @@ export interface Tracked {
   next?: string;
   /** yyyy-mm-dd they followed up, so My jobs stops asking. */
   followed?: string;
+  /** What an offer pays and costs, as they typed it (`offers.ts`). */
+  offer?: OfferNumbers;
 }
 
 /** How many applications a week they aim for; 0 when they set none. */
@@ -350,7 +353,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
           continue;
         }
         const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
-        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied), interviewed: date(t.interviewed), followed: date(t.followed) };
+        ok[id] = { ...t, notes: typeof t.notes === 'string' ? t.notes.slice(0, 2000) : undefined, next: date(t.next), applied: date(t.applied), interviewed: date(t.interviewed), followed: date(t.followed), offer: t.offer ? readOffer(t.offer) : undefined };
         restored++;
       }
     }
