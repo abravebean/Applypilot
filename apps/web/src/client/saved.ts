@@ -4,7 +4,7 @@ import { readHandoff } from '../handoff.ts';
 import { SEND_BUTTON, sendList } from './send-list.ts';
 import { dataUrl, fetchAgain, idsIn, jobsIn, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
-import { dueStep, followUpNote, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, shortDay, stepDone, thankYouNote } from '../follow-up.ts';
+import { dueStep, followUpNote, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, referenceNote, shortDay, stepDone, thankYouNote, withdrawNote } from '../follow-up.ts';
 import { logText, logWeeks, MAX_GOAL, weekLog, weekName, weekOf } from '../search-log.ts';
 import { copyFrom } from './copy.ts';
 import { backupData, boot, getBackupDay, getGoal, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setGoal, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
@@ -48,6 +48,20 @@ function when(t: Tracked): string {
   return `${LABEL[t.state]} ${shortDay(t.day, day)}${t.state === 'applied' && t.followed ? ` · followed up ${shortDay(t.followed, day)}` : ''}${next}`;
 }
 
+/** What each note box can say, the usual one first. */
+const SAY = {
+  follow: { follow: 'Follow up', withdraw: 'Step out' },
+  thanks: { thanks: 'Say thanks', reference: 'Ask for a reference', withdraw: 'Step out' },
+  offer: OFFER_REPLIES,
+} as const;
+type Say = OfferReply | 'follow' | 'thanks' | 'reference' | 'withdraw';
+function noteFor(say: Say, t: Tracked): string {
+  if (say === 'follow') return followUpNote(t.job, t.day, myName());
+  if (say === 'thanks') return thankYouNote(t.job, myName());
+  if (say === 'reference') return referenceNote(t.job, myName());
+  return say === 'withdraw' ? withdrawNote(t.job, myName()) : offerNote(say, t.job, myName());
+}
+
 const followBtn = (id: string, t: Tracked) => `<button class="btn solid sm" data-follow="${esc(id)}" type="button" aria-label="Follow up on ${esc(t.job.title)}">Follow up</button>`;
 
 const TODO_SHOWN = 5;
@@ -80,7 +94,7 @@ function item(id: string, t: Tracked): string {
 <span class="muted small">${esc(when(t))}</span>
 ${t.state === 'saved' && gone.has(id) && isDown(t) ? '<span class="gone small">Its application site is offline right now. Try again in a few days.</span>' : t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
 ${needsFollowUp(t, day) && !t.followed && !dueStep(t, day) ? followBtn(id, t) : ''}
-${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Thank-you note for ${esc(t.job.title)}">Thank-you note</button>` : ''}
+${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Write a note about ${esc(t.job.title)}">Write a note</button>` : ''}
 ${t.state === 'offer' ? `<button class="btn ghost sm" data-offer="${esc(id)}" type="button" aria-label="Reply to the offer for ${esc(t.job.title)}">Reply to the offer</button>` : ''}
 ${t.state === 'closed' ? `<a class="btn ghost sm" href="${esc(similar(t.job.title))}">Similar jobs</a>` : ''}
 ${next ? `<button class="btn ghost sm" data-move="${next[0]}" data-id="${esc(id)}" type="button">${next[1]}</button>` : ''}
@@ -305,25 +319,26 @@ root.addEventListener('click', (e) => {
     if (open) return void open.focus();
     const job = t[noteId]!;
     const kind = el.dataset.thanks !== undefined ? 'thanks' : el.dataset.offer !== undefined ? 'offer' : 'follow';
-    const { text, tip, label } = {
-      thanks: { text: () => thankYouNote(job.job, myName()), tip: 'Send it within a day of the interview. Fill in the line in [brackets], then copy.', label: 'Thank-you note' },
-      follow: { text: () => followUpNote(job.job, job.day, myName()), tip: 'A short note can move you up the pile. Edit, then copy.', label: 'Follow-up note' },
-      offer: { text: () => offerNote('time', job.job, myName()), tip: 'Fill in the parts in [brackets], then copy.', label: 'Reply to the offer' },
+    const { tip, label } = {
+      thanks: { tip: 'Send thanks within a day of the interview. Fill in the line in [brackets], then copy.', label: 'Your note' },
+      follow: { tip: 'A short note can move you up the pile. Edit, then copy.', label: 'Follow-up note' },
+      offer: { tip: 'Fill in the parts in [brackets], then copy.', label: 'Reply to the offer' },
     }[kind];
-    const choose = kind === 'offer' ? `<div class="lengths" role="group" aria-label="What to say">${Object.entries(OFFER_REPLIES).map(([k, v], i) => `<button class="chip" type="button" data-offer-say="${k}" aria-pressed="${i === 0}">${v}</button>`).join('')}</div>` : '';
-    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-job="${esc(noteId)}" data-kind="${kind}"><p class="small">${tip}</p>${choose}<label class="sr" for="f-${esc(noteId)}">${label}</label><textarea id="f-${esc(noteId)}" rows="${kind === 'follow' ? 9 : 12}">${esc(text())}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
+    const says = Object.entries(SAY[kind]);
+    const choose = `<div class="lengths" role="group" aria-label="What to say">${says.map(([k, v], i) => `<button class="chip" type="button" data-say="${k}" aria-pressed="${i === 0}">${v}</button>`).join('')}</div>`;
+    li.insertAdjacentHTML('beforeend', `<div class="follow-box" data-job="${esc(noteId)}" data-kind="${kind}"><p class="small">${tip}</p>${choose}<label class="sr" for="f-${esc(noteId)}">${label}</label><textarea id="f-${esc(noteId)}" rows="${kind === 'follow' ? 9 : 12}">${esc(noteFor(says[0]![0] as Say, job))}</textarea><button class="btn ghost sm" type="button" data-copy-follow>Copy text</button> <span class="muted small" role="status"></span></div>`);
     li.querySelector<HTMLTextAreaElement>('.follow-box textarea')!.focus();
   }
-  const saying = el.dataset.offerSay as OfferReply | undefined;
+  const saying = el.dataset.say as Say | undefined;
   if (saying) {
     const box = el.closest<HTMLElement>('.follow-box')!;
     const job = t[box.dataset.job!];
-    const pressed = box.querySelector<HTMLElement>('[data-offer-say][aria-pressed="true"]')!;
+    const pressed = box.querySelector<HTMLElement>('[data-say][aria-pressed="true"]')!;
     if (!job || pressed === el) return;
     const text = box.querySelector('textarea')!;
     // What they typed for one answer is there again when they come back to it.
     pressed.dataset.draft = text.value;
-    text.value = el.dataset.draft ?? offerNote(saying, job.job, myName());
+    text.value = el.dataset.draft ?? noteFor(saying, job);
     pressed.setAttribute('aria-pressed', 'false');
     el.setAttribute('aria-pressed', 'true');
     return;

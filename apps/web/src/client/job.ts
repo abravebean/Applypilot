@@ -18,7 +18,7 @@ import { boot, resumePicker, useResume, getAnswers, getApplyList, getGoogle, get
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, linkedinRecruitersUrl, standardQuestions } from '../interview.ts';
 import { personsDay, recruiterNote, referralNote } from '../follow-up.ts';
-import { PAY_CHECK_LABELS, payCheck, payNote } from '../pay-check.ts';
+import { PAY_CHECK_LABELS, payAnswer, payCheck, payNote } from '../pay-check.ts';
 import { setupWords } from './words.ts';
 import { proofFor } from '@applypilot/core/tailoring/why-here.ts';
 import { paysOnlyCommission } from '@applypilot/core/discovery/pay.ts';
@@ -79,7 +79,15 @@ function kitBox(d: Detail): string {
 <div class="kit-part"${has ? ' id="tailor-out" aria-live="polite"' : ''}>${has ? '' : `<p class="small"><a href="${base}resume/">Add my resume</a> to get a resume and cover letter made for this job.</p>`}</div>
 <div class="kit-part" id="kit-story"></div>
 <div class="kit-part" id="kit-answers">${answersHtml()}</div>
+${payHelp(d)}
 <p class="kit-go"><a class="btn solid" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Open the application ↗</a></p></section>`;
+}
+
+/** "Pay you want" is the box people stop at: what this job or similar ones say, as a sentence to copy or change. */
+function payHelp(d: Detail): string {
+  const a = payAnswer(d, d.typical);
+  if (!a) return '';
+  return `<div class="kit-part" id="kit-pay"><h3 class="kit-h">If they ask what pay you want</h3><p class="small muted">${d.typical && d.pay ? `Similar jobs pay ${esc(formatPay(d.typical))}. ` : ''}Copy this if it is true for you, or type your own number.</p><ul class="copy-chips"><li><button type="button" class="chip" data-copy-answer="${esc(a)}"><span data-copy-label>${esc(a)}</span></button></li></ul></div>`;
 }
 
 function answersHtml(): string {
