@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
-import { atsScan, canUnpack, closedStates, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, closedStates, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, OFFER, OFFER_LABELS, offersIn, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -507,6 +507,9 @@ function render(d: Detail) {
   const fair = commission || notAllBase || isOwnContractor(d.title, d.description) ? null : payCheck(d, d.typical);
   const m = profile ? (d.description ? fullMatch(d, d.description, profile) : quickMatch(d, profile)) : null;
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
+  // Hourly and yearly side by side, for the person who thinks in the other one.
+  const otherWay = commission || notAllBase ? '' : payTheOtherWay(d);
+  const benefits = offersIn(d).filter((x) => x !== 'record').map((x) => OFFER_LABELS[x]).join(' · ');
   const facts = [
     ...(employerUnnamed(d.title, d.description) ? [['Employer', 'Not named', `${d.company} posted this for another company. Ask who the employer is before you share personal details.`]] : []),
     ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed', ...((d.flags ?? 0) & FLAG.livesThere ? [closedStates(d.states).length ? `The posting says they don’t hire in ${inWords(closedStates(d.states))}.` : `The posting says you have to live in ${inWords(d.states)}.`] : [])],
@@ -515,8 +518,10 @@ function render(d: Detail) {
     ...(shiftsIn(d).length ? [['Shift', shiftsIn(d).map((s) => SHIFT_LABELS[s]).join(' and ')]] : []),
     ['Level', levelSaid(d) || 'Not stated'],
     ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'The posting says they train you']] : []),
+    ...(benefits ? [['Benefits', benefits]] : []),
+    ...((d.offers ?? 0) & OFFER.record ? [['With a record', 'The posting says they consider people with an arrest or conviction record']] : []),
     ['Field', FIELD_LABELS[d.field]],
-    ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : [])],
+    ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : otherWay ? [otherWay] : [])],
     ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical, fair)]] : []),
     ['Posted', postedLabel(d.posted, day)],
     // A row that only says "not stated" tells nothing.

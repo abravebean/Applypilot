@@ -18,6 +18,7 @@ import type { Field, IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { hourlyInTitle, otherPay, yearlyInTitle } from '@applypilot/core/discovery/pay-other.ts';
 import { parsePay, payEdge, paysOnlyCommission, payWithoutSign } from '@applypilot/core/discovery/pay.ts';
 import { scamSign } from '@applypilot/core/discovery/scam-signs.ts';
+import { considersRecord, offersHealth, offersRetirement } from '@applypilot/core/discovery/benefits.ts';
 import { hiringNow } from '@applypilot/core/discovery/hiring-now.ts';
 import { shiftsOf } from '@applypilot/core/discovery/shifts.ts';
 import { willTrain } from '@applypilot/core/discovery/will-train.ts';
@@ -30,7 +31,7 @@ import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, i
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
 import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from './place.ts';
-import { degreeOf, FLAG, minutesFlag, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
+import { degreeOf, FLAG, minutesFlag, OFFER, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -348,6 +349,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (shifts.night ? FLAG.nights : 0) |
     (shifts.weekend ? FLAG.weekends : 0) |
     (hiringNow(raw.title, raw.description) ? FLAG.hiringNow : 0);
+  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.
@@ -367,6 +369,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     place,
     otherPlaces,
     firstSeen: j.firstSeen,
+    ...(offers ? { offers } : {}),
     ...(flags | typeFlags | edgeFlag ? { flags: flags | typeFlags | edgeFlag } : {}),
   };
 }

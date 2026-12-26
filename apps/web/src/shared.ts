@@ -55,11 +55,19 @@ export interface Job {
   firstSeen?: string;
   /** What the posting says (see postingFlags): 1 mentions sponsoring visas, 2 says no sponsorship, 4 no degree required; 32 means no posting text was read at all. */
   flags?: number;
+  /** What the posting offers (see OFFER): 1 health insurance, 2 a retirement plan, 4 considers people with a record. */
+  offers?: number;
   /** Which jobs share a row of the list (`sameAs`), noted on the job while the list page is open. */
   row?: number | undefined;
 }
 
 export const FLAG = { sponsors: 1, noSponsor: 2, noDegree: 4, contract: 8, onsite: 16, noText: 32, noExperience: 512, partTime: 1024, fullTime: 2048, quickApply: 4096, payMost: 8192, payLeast: 16384, ifWon: 32768, commission: 65536, unnamed: 131072, notAllBase: 262144, livesThere: 16777216, checkFirst: 33554432, willTrain: 1 << 26, nights: 1 << 27, weekends: 1 << 28, hiringNow: 1 << 29 } as const;
+/** `flags` has one safe bit left, so what a posting offers has a column of its own (core `discovery/benefits.ts`), with room for more. */
+export const OFFER = { health: 1, retirement: 2, record: 4 } as const;
+export type Offer = keyof typeof OFFER;
+export const OFFER_LABELS: Record<Offer, string> = { health: 'Health insurance', retirement: '401(k) or pension', record: 'Considers people with a record' };
+export const OFFERS = Object.keys(OFFER) as Offer[];
+export const offersIn = (j: { offers?: number }): Offer[] => (j.offers ? OFFERS.filter((x) => j.offers! & OFFER[x]) : []);
 /** Bits 9-11 (noExperience, partTime, fullTime) are set by the build, which knows the title, the years asked and the board's own fields. The degree a posting firmly requires lives in bits 6-8 of flags (1 associate .. 4 doctorate); 4 (noDegree) means none. */
 const DEGREE_SHIFT = 6;
 /** Bits 26-29: the employer trains (core `will-train.ts`), night and weekend shifts (`shifts.ts`), wants someone right away (`hiring-now.ts`). checkFirst, bit 25: the posting asks for something worth checking before sharing details or money (core `discovery/scam-signs.ts`). livesThere, bit 24: a remote job only for people living in its states (`live-in.ts`). Bits 19-23: about how many minutes the application form takes (core `apply/form-time.ts`); 0 when its length isn't known. */
@@ -95,7 +103,7 @@ export function postingFlags(text: string): number {
 }
 
 /** Column order of one job row in index.json; keep in step with encodeJob/decodeJob. */
-type Row = [string, string, number, string, number, string, number, string, string, string, number, number, number, number, string, number, number, number[]?, number?, number?];
+type Row = [string, string, number, string, number, string, number, string, string, string, number, number, number, number, string, number, number, number[]?, number?, number?, number?];
 const COUNTRIES = ['us', 'intl', 'mixed', 'unknown'] as const;
 const WP: Record<Workplace, string> = { remote: 'r', hybrid: 'h', onsite: 'o' };
 const WP_BACK: Record<string, Workplace> = { r: 'remote', h: 'hybrid', o: 'onsite' };
@@ -122,9 +130,9 @@ export interface PackedIndex extends Omit<IndexFile, 'v' | 'jobs'> {
   /** One list per column, in Row order; every list is as long as the first. */
   cols: unknown[][];
 }
-const COLUMNS = 20;
-/** What a row that ends early means by its missing columns: no other places, no first-seen day, no flags. */
-const BLANK: Record<number, number> = { 17: 0, 18: -1, 19: 0 };
+const COLUMNS = 21;
+/** What a row that ends early means by its missing columns: no other places, no first-seen day, no flags, nothing offered. */
+const BLANK: Record<number, number> = { 17: 0, 18: -1, 19: 0, 20: 0 };
 
 export function packIndex({ jobs, ...rest }: IndexFile): PackedIndex {
   return { ...rest, v: 2, cols: Array.from({ length: COLUMNS }, (_, c) => jobs.map((r) => r[c] ?? BLANK[c])) };
@@ -193,9 +201,10 @@ export function encodeIndex(jobs: Job[], day: string): IndexFile {
     j.yearsMin ?? -1,
     j.place ? idx(placeIdx, places, j.place) : -1,
     // Most jobs have one location: the column is left off rather than shipping 80k empty lists.
-    ...(j.otherPlaces.length || j.firstSeen || j.flags ? [j.otherPlaces.length ? j.otherPlaces.map((x) => idx(placeIdx, places, x)) : 0] : []),
-    ...(j.firstSeen || j.flags ? [dayNum(j.firstSeen ?? '')] : []),
-    ...(j.flags ? [j.flags] : []),
+    ...(j.otherPlaces.length || j.firstSeen || j.flags || j.offers ? [j.otherPlaces.length ? j.otherPlaces.map((x) => idx(placeIdx, places, x)) : 0] : []),
+    ...(j.firstSeen || j.flags || j.offers ? [dayNum(j.firstSeen ?? '')] : []),
+    ...(j.flags || j.offers ? [j.flags ?? 0] : []),
+    ...(j.offers ? [j.offers] : []),
   ] as Row);
   const logoOf = new Map(jobs.filter((j) => j.logo).map((j) => [j.company, j.logo!]));
   return { v: 1, day, companies, ...(logoOf.size ? { logos: companies.map((c) => logoOf.get(c) ?? '') } : {}), places, skills, jobs: rows };
@@ -233,7 +242,7 @@ export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCou
   // The older kind of file has rows: the part asked for, on its side.
   const [cols, first] = 'cols' in file ? [file.cols, from] : [Array.from({ length: COLUMNS }, (_, c) => file.jobs.slice(from, end).map((r) => r[c])), 0];
   const [id, title, company, location, moreLocations, states, country, workplace, field, level] = cols as [string[], string[], number[], string[], number[], string[], number[], string[], Field[], Level[]];
-  const [min, max, period, posted, skills, years, place, others = [], seen = [], flags = []] = cols.slice(10) as [number[], number[], number[], number[], string[], number[], number[], unknown[]?, number[]?, number[]?];
+  const [min, max, period, posted, skills, years, place, others = [], seen = [], flags = [], offers = []] = cols.slice(10) as [number[], number[], number[], number[], string[], number[], number[], unknown[]?, number[]?, number[]?, number[]?];
   const out: Job[] = [];
   for (let i = first; i < first + end - from; i++) {
     const more = others[i];
@@ -258,6 +267,7 @@ export function decodeIndex(file: IndexFile | PackedIndex, from = 0, to = jobCou
       otherPlaces: Array.isArray(more) ? (more as number[]).map((n) => places[n] ?? '').filter(Boolean) : NONE,
       firstSeen: since !== undefined && since >= 0 ? numDay(since) : undefined,
       flags: flags[i] || undefined,
+      offers: offers[i] || undefined,
       row: undefined,
     } as Job);
   }
@@ -316,6 +326,8 @@ export interface Filters {
   shifts?: Shift[];
   /** Only postings that say they want someone right away. */
   hiringNow?: boolean;
+  /** Only postings that say all of these. */
+  offers?: Offer[];
   /** Only jobs whose application form is known to take SHORT_FORM minutes or less. */
   shortForm?: boolean;
   /** The state the person lives in: only remote jobs open to people there. '' = off. */
@@ -370,6 +382,7 @@ export function filtersFromQuery(search: string): Filters {
     ...(p.get('train') === '1' ? { willTrain: true } : {}),
     ...(p.get('shift') ? { shifts: list(p.get('shift'), Object.keys(SHIFT_LABELS) as Shift[]) } : {}),
     ...(p.get('now') === '1' ? { hiringNow: true } : {}),
+    ...(p.get('offers') ? { offers: list(p.get('offers'), OFFERS) } : {}),
     ...(p.get('short') === '1' ? { shortForm: true } : {}),
     ...((p.get('livein') ?? '').toUpperCase() in STATE_NAMES ? { liveIn: p.get('livein')!.toUpperCase() } : {}),
     degree: DEGREE_KEYS.includes(p.get('degree') as DegreeKey) ? (p.get('degree') as DegreeKey) : '',
@@ -404,6 +417,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.willTrain) p.set('train', '1');
   if (f.shifts?.length) p.set('shift', f.shifts.join(','));
   if (f.hiringNow) p.set('now', '1');
+  if (f.offers?.length) p.set('offers', f.offers.join(','));
   if (f.shortForm) p.set('short', '1');
   if (f.liveIn) p.set('livein', f.liveIn);
   if (f.degree) {
@@ -902,6 +916,7 @@ const postingOk = (j: Job, f: Filters) => {
   if (f.quickApply && !(fl & FLAG.quickApply)) return false;
   if (f.willTrain && !(fl & FLAG.willTrain)) return false;
   if (f.hiringNow && !(fl & FLAG.hiringNow)) return false;
+  if (f.offers?.some((x) => !((j.offers ?? 0) & OFFER[x]))) return false;
   if (f.shortForm && !isShortForm(j)) return false;
   if (f.liveIn && !canWorkFrom(j, f.liveIn)) return false;
   if (f.degree) {
@@ -1094,6 +1109,7 @@ const SAYS: Array<[name: string, on: (j: Job) => boolean]> = [
   ['now', (j) => ((j.flags ?? 0) & FLAG.hiringNow) !== 0],
   ['quick', (j) => ((j.flags ?? 0) & FLAG.quickApply) !== 0],
   ['short', isShortForm],
+  ...OFFERS.map((x): [string, (j: Job) => boolean] => [x, (j) => ((j.offers ?? 0) & OFFER[x]) !== 0]),
 ];
 export const noCounts = (): Counts => ({ fields: new Map(), workplaces: new Map(), levels: new Map(), places: new Map(), states: new Map(), roles: new Map(), posted: new Map(), kinds: new Map(), terms: new Map(), shifts: new Map(), says: new Map() });
 /** Counts for every filter. A long list can be counted in parts: pass the counts so far as `c`. */
@@ -1130,7 +1146,7 @@ export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: 
     if (!fails || failState) for (const x of j.states) bump(c.states, x);
     if (!fails || failKind) for (const k of kindsOf(j)) bump(c.kinds, k);
     if (!fails || failShift) for (const s of shiftsIn(j)) bump(c.shifts, s);
-    if (!fails && j.flags) for (const [name, on] of SAYS) if (on(j)) bump(c.says, name);
+    if (!fails && (j.flags || j.offers)) for (const [name, on] of SAYS) if (on(j)) bump(c.says, name);
     if (!fails || failRole) {
       const r = roleOf(j.title);
       if (r) bump(c.roles, r);
@@ -1346,6 +1362,17 @@ export function* foldInSteps(sorted: readonly Job[]): Generator<undefined, Folde
 // ------------------------------------------------------------------ display
 
 const SHORT_PERIOD: Partial<Record<string, string>> = { hour: 'hr', week: 'wk', month: 'mo' };
+/** "$22/hr" for someone who thinks in years, "$60k" for someone who thinks in hours; '' where the job isn't full time. */
+export function payTheOtherWay(j: Pick<Job, 'pay' | 'title'> & { flags?: number }): string {
+  const { pay } = j;
+  if (!pay || (pay.period !== 'hour' && pay.period !== 'year') || pay.max <= 0) return '';
+  if ((j.flags ?? 0) & FLAG.partTime || /\b(?:part[- ]time|per diem|prn|on[- ]call|seasonal)\b/i.test(j.title)) return '';
+  const hourly = pay.period === 'hour';
+  const f = (n: number) => (hourly ? `$${(Math.round((n * 2080) / 100) * 100).toLocaleString('en-US')}` : `$${Math.round(n / 2080)}`);
+  const [low, high] = [f(pay.min), f(pay.max)];
+  return `About ${low === high ? low : `${low} to ${high}`} ${hourly ? 'a year' : 'an hour'} at 40 hours a week.`;
+}
+
 /** `flags` tells a lone amount that is the most ("Up to $100/hr") or the least ("From $22/hr") a posting offers. */
 export function formatPay(p: Job['pay'], flags = 0): string {
   if (!p) return '';
