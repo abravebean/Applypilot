@@ -338,3 +338,22 @@ describe('years in a government announcement', () => {
     ['At least three years of experience in private practice', 3],
   ])('%s → %s', (text, years) => expect(extractYearsRequired(`Qualifications\n${text}.`)).toBe(years));
 });
+
+describe('one posting for several levels asks what its lowest level asks', () => {
+  it.each([
+    ['Requirements\n- Junior Level - 2+ years of related experience\n- Mid Level - 8+ years of related experience\n- Senior Level - 12+ years of related experience', 2],
+    ['- Inspector Level I ($27.00-$39.00): 1-5 years’ experience in manufacturing\n- Inspector Level II ($36.50-$45.00): 5-10 years’ experience in manufacturing', 1],
+    ['- Senior: Bachelor’s degree with 5+ years of relevant experience\n- Staff: Bachelor’s degree with 7+ years of relevant experience', 5],
+    // One level, or requirements that only start with such a word.
+    ['- Senior level: 8+ years of experience in testing\n- 3+ years of experience with SQL', 8],
+    ['- 8+ years of experience in testing\n- Lead experience: 2+ years', 8],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});
+
+describe('years in unusual writing', () => {
+  it.each([
+    ['- 1,5+ years of experience in manual testing', 1],
+    ['- At least [5] years of experience in software testing', 5],
+    ['- 8-years’ experience developing test scripts', 8],
+  ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
+});
