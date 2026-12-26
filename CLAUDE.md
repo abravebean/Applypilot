@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- 5 of 114 refusals to sponsor a visa were read as nothing said ("will not be sponsored for work authorization"). For a rule that looks for a "no", read the lines it left unread too. (#459)
 - 47 of 1,182 postings were said to need a degree though a lower line took experience instead: only one sentence was read. Read the whole posting for what undoes a demand. (#457)
 - Fill typed "Yes" in a "Driver's license number" box: our probes only asked full questions. Try each rule on bare labels, and read what 462 real forms still leave empty. (#443)
 - "❖ Experience" and "Client: Northwind Bank" lost a resume's jobs and school: our tests used one tidy layout. Try every way headings and jobs are written. (#440)
@@ -114,6 +115,5 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - "Assistant Cafe Manager" stood under office work: one word decided for the whole title. Read random rows of every group, the leftovers first, then every row a fix moved. (#429)
 - "Field Technician" and "Truck Driver" stood under Remote: their employers meant "no office". Ask what a visitor expects of a label, not what the board's box is called. (#426)
 - Fill left "Are you local to Denver?" empty though setup knew the city and the ones they commute to. For each question left empty, ask whether setup already holds the answer. (#423)
-- One restaurant chain filled 300 rows of a search: rows were joined only when titles were letter for letter the same. Count what a list shows by employer, not only whether each row is right. (#425)
 - "Functional, API and performance testing" named only the last, and both products called a Public Trust check a clearance. Compare their readers, and read lines where they agree. (#422)
 - Jobs in Australia and England stood on the US list: one "equal opportunity employer" was taken as proof of the US. One common phrase proves nothing: weigh both sides. (#408)

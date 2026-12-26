@@ -80,6 +80,16 @@ export const NO_SPONSORSHIP = new RegExp(
     // "unable to provide company sponsored visas", "employer-sponsored visa support is not available"
     String.raw`\b(?:not|unable|cannot|can['’]t)\b[^.]{0,40}\bsponsored visas?\b`,
     String.raw`\bsponsored visa support (?:is |are )?not\b`,
+    // "unable to offer employment to those who require sponsorship", "cannot consider applicants on temporary work visas"
+    String.raw`(?<!\bwhether or )\b(?:unable|cannot|can['’]t|won['’]t|don['’]t|doesn['’]t)\b[^.]{0,130}\b(?:who |that )(?:requir|need)\w*[^.]{0,30}\bsponsorships?\b`,
+    String.raw`\b(?:unable to|cannot|can['’]t|(?:do|does|will|are|is) not|don['’]t|doesn['’]t|won['’]t) (?:currently )?(?:consider(?:ing)?|hir(?:e|ing)|accept(?:ing)?|support(?:ing)?|employ)\b[^.]{0,50}\b(?:work visas?|visa (?:holders?|candidates?|transfers?)|(?:need|require)s? (?:an? )?(?:work )?visas?)\b`,
+    String.raw`(?:\bnot|n['’]t) be sponsored for (?:an? |any )?(?:work|employment|visas?|immigration)\b`,
+    // "sponsorship of new applicants for employment authorization, or any other support, is not available"
+    String.raw`\bsponsorships?\b[^.]{0,60}\b(?:work|employment|visa|immigration)\b[^.]{0,80}\b(?:is|are) not (?:offered|available|provided)\b`,
+    String.raw`\bvisa sponsorship is(?: not|n['’]t) (?:something|a thing)\b`,
+    String.raw`\b(?:who|that) (?:requir|need)\w*[^.]{0,30}\b(?:sponsorships?|visas?)\b[^.]{0,40}\bneed not apply\b`,
+    String.raw`\bvisa (?:candidates|holders) (?:cannot|can['’]t|will not|won['’]t|are not)\b`,
+    String.raw`\b(?:no|not eligible for)(?: an?)? h-?1bs?\b(?!-?\w)`,
   ].join('|'),
   'i',
 );
@@ -97,6 +107,8 @@ const SPONSORS = new RegExp(
     String.raw`\bopen to (?:visa )?sponsor`,
     String.raw`\b(?:we|do) (?:support visa sponsorship|sponsor (?:and take over|international candidates))\b`,
     String.raw`\bfull visa sponsorship\b`,
+    String.raw`\bh-?1b transfers? (?:are |is )?(?:welcome|accepted|ok|supported)\b`,
+    String.raw`\b(?:we|will|can) support (?:h-?1b |work )?visa transfers?\b`,
   ].join('|'),
   'i',
 );
@@ -107,7 +119,7 @@ const MAYBE_SPONSORS = /\bcase[- ]by[- ]case\b|\bmay\b|\bmight\b|\bdepend(?:s|in
 const AS_BENEFIT = /^[^\p{L}\n]*(?:(?:full |generous )?(?:visas?|h-?1b)(?:(?: ?\/ ?| (?:and|&) )(?:green card|permanent residence))? sponsorships?)(?:,? (?:and|&) (?:relocation|immigration|green card)(?: (?:support|assistance|help))?)?(?: (?:opportunities|for qualified (?:employees?|candidates?)))?[^\p{L}\n]*$/imu;
 /** What a posting says about sponsoring a visa: 'no', 'yes', or null when it doesn't say. */
 export function visaSponsorship(text: string): 'yes' | 'no' | null {
-  if (!/sponsor|\b(?:visa|immigration) (?:support|assistance)/i.test(text)) return null;
+  if (!/sponsor|\b(?:visa|immigration) (?:support|assistance)|\bh-?1b|\b(?:work|no|need an?) visas?\b|\bvisa (?:holders?|candidates?|transfers?)\b/i.test(text)) return null;
   // "U.S. work authorization" is one sentence.
   const t = text.replace(/\bU\.\s?S\.(?:\s?A\.)?/g, 'US').replace(/\s+/g, ' ');
   // "We aren't able to sponsor visas for every role" is no refusal.
