@@ -72,6 +72,8 @@ export interface BoardRead {
   siteId?: string;
   /** True when the board has more jobs than one night's page cap reads. */
   truncated?: boolean;
+  /** On such a board: the ids of saved jobs that weren't on the pages read, and whose own page says they are closed. */
+  gone?: Set<string>;
 }
 
 export type Field =

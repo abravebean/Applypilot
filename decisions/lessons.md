@@ -34,6 +34,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- Filled jobs at Kroger and Macy's stayed ten days: a list cut off at 2,000 can't say what closed, so nothing was dropped. When a read is partial, ask about what is missing. (#452)
 - "Security Officer: Stuart's Draft, Virginia" stood in Chattanooga, and no air base was near any city: towns were read only as "Town, ST". List the places no reader knows, and try each reader on states in full. (#451)
 - "Are you ineligible to work here?" and "Is anything preventing you from working on site?" got a Yes. Try each rule on its question turned around or asked as a problem. (#385)
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
