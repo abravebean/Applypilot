@@ -320,7 +320,7 @@ const INSTEAD_OF_DEGREE = /^[^.;\n]{0,80}?\b(?:(?:in lieu|in place|instead) of|s
 const NEXT_AMOUNT = /\d|\byears?\b|\bor in (?:lieu|place)\b/i;
 const FOR_NO_DEGREE = /\b(?:in lieu|in place|instead) of (?:an? |the )?[^.;\n]{0,30}\b(?:degree|education|bachelor['’]?s|diploma)\b(?!\W+with\b)[^.;\n]{0,30}$/i;
 /** "Completed at least 2 years of relevant coursework", "two years of accredited college education": school, not work. */
-const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|leadership|in|with)\b)[\w-]+ ){0,4}?(?:course ?work|classes|schooling|(?:college|university|higher|undergraduate|post-?secondary)(?:[- ]level)? (?:education|course ?work|stud(?:y|ies)|credits?))\b(?!(?: (?!(?:or|and)\b)[\w-]+){1,5} experience\b)/i;
+const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|leadership|in|with)\b)[\w-]+ ){0,4}?(?:course ?work|classes|schooling|(?:college|university|higher|(?:under)?graduate|post-?secondary)(?:[- ]level)? (?:education|course ?work|stud(?:y|ies)|credits?))\b(?!(?: (?!(?:or|and)\b)[\w-]+){1,5} experience\b)/i;
 /** "Valid driver's license with at least 5 years of driving experience": how long they have driven, unless driving trucks is the work. */
 const LICENSE_HELD = /\blicen[sc]e\b(?:[^.;\n]{0,20}\b(?:with|and|for) |, (?:and )?)(?:at least |a minimum of |over )?$/i;
 /** "3 years of licensed driving experience": an insurer's rule for anyone who drives a company car, and no ask where driving is the work. */
@@ -328,6 +328,8 @@ const LICENSED_DRIVING = /^\W*(?:\w+ )?\(?\w*\)?\s*\+?\s*(?:years?|yrs?\.?)['’
 const DRIVES_FOR_WORK = /\b(?:cdl|commercial driv\w+|trucks?|tractor|trailer|delivery|deliver|chauffeur|courier|bus|shuttle|forklift|route|haul\w*|tow|equipment operator)\b/i;
 /** "4 Year BA/BS or prior sales experience": the length of a degree. */
 const DEGREE_LENGTH = /^\W*(?:2|4|two|four)[- ]years? (?:BA|BS|B\.[AS]|(?:bachelor|associate)['’]?s?|college|university|undergraduate)\b(?!\W+(?:\w+ )?experience\b)/i;
+/** A pension's "5 years vesting", and what a doctor trained abroad may show instead of a residency: "three years of verified independent practice". */
+const NOT_AN_ASK = /^\W*\w+\W{0,3}(?:\d+\W{0,2})?years?\W{0,3}vest(?:ing|ed)\b|^\W*\w+\W{0,3}(?:\d+\W{0,2})?years? of (?:[\w-]+ )?(?:independent practice|practice in the United States)\b/i;
 /** "15-18 years old", and "Employees who have completed seven years of continuous full-time service" earn a sabbatical. */
 const AN_AGE = /^\w{1,8}(?:\W{1,3}\d{1,2})?\W{0,2}(?:years?|yrs?)\W{0,2}(?:old|of age)\b/i;
 const LONG_SERVICE = /^[^.\n;,]{0,20}\b(?:continuous|consecutive|uninterrupted) (?:[\w-]+ )?(?:service|employment)\b/i;
@@ -406,7 +408,7 @@ export function extractYearsRequired(text: string): number | null {
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;
-        if (DEGREE_LENGTH.test(part.slice(m.index, m.index + 40)) || AN_AGE.test(part.slice(m.index, m.index + 40)) || LONG_SERVICE.test(rest) || FOUNDER_BRINGS.test(lead) || PAID_MORE.test(before) || /^\W{0,4}higher (?:starting )?(?:pay|rate|wage)/i.test(rest)) continue;
+        if (NOT_AN_ASK.test(part.slice(m.index, m.index + 80)) || DEGREE_LENGTH.test(part.slice(m.index, m.index + 40)) || AN_AGE.test(part.slice(m.index, m.index + 40)) || LONG_SERVICE.test(rest) || FOUNDER_BRINGS.test(lead) || PAID_MORE.test(before) || /^\W{0,4}higher (?:starting )?(?:pay|rate|wage)/i.test(rest)) continue;
         if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,58},(?! (?:you|the (?:ideal|right|successful|candidate))\b)/i.test(rest)) continue;
         // "many having 10+ years of experience with us": the people who work there.
         if (/^(?: experience)? (?:with|at) (?:us|our (?:company|team|dealership|organization))\b/i.test(rest)) continue;

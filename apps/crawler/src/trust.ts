@@ -173,6 +173,8 @@ export function trustedUrl(seed: Seed, p: Posting): string | null {
       return h === (seed.host ?? `${slug}.isolvedhire.com`).toLowerCase() && u.pathname === `/jobs/${p.sourceJobId}` ? u.href : null;
     case 'site':
       return h === slug ? u.href : null;
+    case 'usajobs':
+      return h === 'www.usajobs.gov' && u.pathname === `/job/${p.sourceJobId}` ? u.href : null;
     case 'workday':
       return h === seed.host?.toLowerCase() ? u.href : null;
   }

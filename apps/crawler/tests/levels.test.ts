@@ -54,6 +54,7 @@ describe('managers of work, not of people', () => {
     ['Business Development Manager', 'mid'], ['Strategic Partnerships Manager, Healthcare', 'mid'], ['Household Manager & Family Assistant', 'mid'], ['Global Supply Manager, Raw Metals', 'mid'],
     ['Contracts Manager', 'mid'], ['Events Manager', 'mid'], ['Lead Proposal Manager', 'senior'], ['Government Affairs Manager', 'mid'],
     ['Postdoctoral Research Associate', 'mid'], ['Executive Assistant to the Chief Technology Officer', 'mid'], ['Senior Executive Assistant to the CEO', 'senior'], ['Vice President', 'lead'], ['Guest Experience Expert', 'mid'], ['Radar Subject Matter Expert', 'senior'], ['Research Associate', 'entry'], ['Senior Business Development Manager', 'senior'], ['Sr. Communications Manager', 'senior'], ['Junior Contracts Manager', 'entry'],
+    ['Supervisory Program Manager', 'lead'], ['Supervisory Nurse (Pediatric Clinic)', 'lead'], ['Registered Nurse (O-3 Billet) Non-Supervisory', 'mid'],
     ['Director of Business Development', 'lead'], ['Store Manager', 'lead'], ['Engineering Manager', 'lead'], ['Nurse Manager', 'lead'],
   ] as const)('%s is %s', (title, level) => expect(levelOf(title)).toBe(level));
   it('a title that says mid-level stays mid-level', () => {

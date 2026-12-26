@@ -42,6 +42,11 @@ if (only) seeds = seeds.filter((s) => s.ats === only);
 // SmartRecruiters' robots.txt allows only LinkedIn's crawler, so its boards are not read at all.
 const NOT_READ = new Set(['smartrecruiters']);
 seeds = seeds.filter((s) => !NOT_READ.has(s.ats));
+// Federal jobs are read only where the key is set (the crawl workflow's secrets), so a fork or a test run skips them.
+const [key, email] = [process.env.USAJOBS_KEY?.trim(), process.env.USAJOBS_EMAIL?.trim()];
+const usajobsKey = key && email ? { key, email } : undefined;
+if (usajobsKey && (!only || only === 'usajobs')) seeds.unshift({ ats: 'usajobs', slug: 'federal', name: 'U.S. federal government' });
+else if (!usajobsKey) console.log('no USAJOBS key: federal jobs are not read');
 
 // Request lanes per provider live in rates.ts (Workday shares one slow lane; Workable, Recruitee, BambooHR,
 // Breezy and Personio go one request a second). BambooHR, Workable, Teamtailor, JazzHR, Gem, Hireology, Paylocity, Oracle and iSolved also rest 10 minutes once if they still say 429.
@@ -99,6 +104,7 @@ const report = await crawl({
   budgetMs: budgetMin * 60_000,
   workersPerHost: WORKERS_PER_HOST,
   log: (l) => console.log(l),
+  ...(usajobsKey ? { usajobsKey } : {}),
   exclusions: await readExclusions(new URL('../seeds/excluded.json', import.meta.url).pathname),
 });
 const { checked, dead } = await checking;

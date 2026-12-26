@@ -36,7 +36,7 @@ export const questions = ({ base, maxAgeDays }: HelpContext): Array<{ group: str
   {
     group: 'The jobs',
     items: [
-      { id: 'where', q: 'Where do the jobs come from?', a: 'Companies’ own job boards, read every day. Each job links to the company’s posting. We don’t read LinkedIn or Indeed.' },
+      { id: 'where', q: 'Where do the jobs come from?', a: 'Companies’ own job boards, and USAJOBS for federal jobs, read every day. Each job links to the official posting. We don’t read LinkedIn or Indeed.' },
       { id: 'real', q: 'Are the jobs real?', a: `They come from companies’ own boards, and we leave out ones with common scam signs. No filter is perfect, so never pay to apply. <a href="${base}about/#scams">How we check</a>` },
       { id: 'beginner', q: 'Can I search without experience or a degree?', a: `Yes. See jobs that say <a href="${base}?noexp=1">no experience required</a> or <a href="${base}?nodegree=1">no degree required</a>.` },
       { id: 'missing', q: 'Why can’t I find a job I saw somewhere else?', a: `We may not read that company’s board yet, or the job is closed or over ${maxAgeDays} days old. <a href="${base}feedback/">Tell us the company</a>.` },

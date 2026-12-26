@@ -40,7 +40,7 @@ changes made at the same time don't conflict). `DEPLOY.md` explains the Pages wo
 4. Extension: `chrome.storage` (`src/store.ts`). It gets a job from the site (`site-fill.ts`), fills the form and never submits.
 5. Runner: `~/.applypilot` (profile, signed approvals, ledger, evidence).
 
-Outside services: the job systems' public APIs, Common Crawl, FormSubmit (feedback), optional Google sign-in. No paid API and no AI service.
+Outside services: the job systems' public APIs, USAJOBS (with a free key, `USAJOBS_KEY` and `USAJOBS_EMAIL` in the repo's secrets), Common Crawl, FormSubmit (feedback), optional Google sign-in. No paid API and no AI service.
 
 ## Commands
 

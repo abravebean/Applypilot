@@ -28,10 +28,11 @@ import { isTemporary, workTypeOf } from '@applypilot/core/discovery/job-type.ts'
 import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
+import { fieldBySeries } from './federal.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
 import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from './place.ts';
-import { degreeOf, FLAG, minutesFlag, OFFER, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
+import { degreeOf, FEDERAL, FLAG, minutesFlag, OFFER, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
 
 function skillsOf(raw: IndexedJob): string[] {
   // Strongest first: tools and licenses, then kinds of work in the order the posting stresses them.
@@ -43,7 +44,7 @@ function skillsOf(raw: IndexedJob): string[] {
 }
 
 /** Systems that give pay as its own field, which wins over the text: what was saved from them stands. */
-const OWN_PAY = new Set<IndexedJob['ats']>(['ashby', 'hireology', 'isolved', 'lever']);
+const OWN_PAY = new Set<IndexedJob['ats']>(['ashby', 'hireology', 'isolved', 'lever', 'usajobs']);
 /** Work that is never paid $150 an hour or half a million a year: there the number is a typo, a day's pay or a bonus. */
 const PLAIN_PAY = new Set<Job['field']>(['trades', 'hospitality', 'admin']);
 /**
@@ -315,7 +316,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const listed = [...new Set(locations.flatMap(statesIn))].sort();
   // "Remote in 18 states only": the row counts them, and the filters need to know which.
   const states = listed.length ? listed : (only?.states ?? []);
-  const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldByText(raw, fieldOf(raw.title));
+  const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldBySeries(raw, fieldByText(raw, fieldOf(raw.title)));
   const read = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? (hourlyInTitle(raw.title) ?? yearlyInTitle(raw.title)) : null));
   // "Home Health Aide | Per Visit" on a board whose only field is by the hour.
   const said = read?.period === 'hour' && /\bper visit\b/i.test(raw.title) ? { ...read, period: 'visit' as const } : read;
@@ -349,7 +350,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
     (shifts.night ? FLAG.nights : 0) |
     (shifts.weekend ? FLAG.weekends : 0) |
     (hiringNow(raw.title, raw.description) ? FLAG.hiringNow : 0);
-  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0);
+  const offers = (offersHealth(raw.description) ? OFFER.health : 0) | (offersRetirement(raw.description) ? OFFER.retirement : 0) | (considersRecord(raw.description) ? OFFER.record : 0) | (raw.ats === 'usajobs' ? FEDERAL : 0);
   return {
     id: j.id,
     // "DIRECTOR DISTRIBUTION - Jacksonville, FL" is all capitals once its town is gone.

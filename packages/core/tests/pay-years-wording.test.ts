@@ -307,3 +307,14 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ['Requirements:\n- Six months to one year related experience and/or training', null],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });
+
+describe('years in a government announcement', () => {
+  it.each([
+    ['Retirement: Traditional federal pension (5 years vesting) and federal 401K with up to 5% in contributions', null],
+    ['Non-US residency training programs followed by a minimum of three years of verified independent practice in the United States', null],
+    ['Other residencies followed by a minimum of five years of verified practice in the United States', null],
+    ['Three years of progressively higher level graduate education leading to a Ph.D. degree', null],
+    ['Must have two years of post-licensure experience working in child care', 2],
+    ['At least three years of experience in private practice', 3],
+  ])('%s → %s', (text, years) => expect(extractYearsRequired(`Qualifications\n${text}.`)).toBe(years));
+});
