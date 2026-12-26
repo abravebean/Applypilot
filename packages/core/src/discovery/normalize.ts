@@ -268,8 +268,22 @@ const YEAR_HYPHEN =
   /\b(?<!\bengaging )(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[- ]year (?=(?:(?!(?:and|or|a|an|the|with|to|contract|college|degree|school|university|undergraduate|graduate|training|program\w*|internship|residency|fellowship|rotation\w*|apprentice\w*|plan|growth|academic|learning|journey|student|employee|customer|guest)\b)[\w/&-]+ ){0,4}experience\b)/gi;
 /** The full stop before a word that says whether the line is asked or only wished for. */
 const TAGGED = /(?<=\b(?:experience|years?|yrs?))\.(?= (?:required|preferred)(?: or| and|[.;,])?[ \t]*$)/gim;
+/** One posting for several levels, each on its own line: "Junior Level - 2+ years", "QA Inspector Level II ($36.50): 5-10 years". */
+const LEVEL_LINE =
+  /^[^\p{L}\p{N}\n]*(?:(?:entry|junior|jr|associate|mid|intermediate|senior|sr|staff|lead|principal)\b\.?(?:[- ]?(?:staff|level|tier))?|(?:[\w/&-]+ ){0,4}(?:level|tier|grade) ?(?:[1-6]|I{1,3}V?|IV|VI?))\s*(?:\([^)\n]{1,40}\))?\s*(?::|-|–|—|\()[^\n]*?(\d{1,2})\)?\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?)?\s*(?:or more )?years?\b[^\n]*$/gimu;
+/** Such a posting takes people from its lowest level up, so only that level's line is left to read. */
+function lowestLevel(text: string): string {
+  const levels = [...text.matchAll(LEVEL_LINE)];
+  if (levels.length < 2) return text;
+  const least = Math.min(...levels.map((m) => Number(m[1])));
+  const kept = levels.find((m) => Number(m[1]) === least);
+  return text.replace(LEVEL_LINE, (line, _n, at: number) => (at === kept?.index ? line : ''));
+}
 export function inYears(text: string): string {
   return text
+    .replace(/(?<![\d.,])(\d),(\d)(?=\s*\+?\s*(?:years?|yrs?)\b)/gi, '$1.$2') // "1,5+ years", as much of Europe writes it
+    .replace(/\[(\d{1,2})\](?=\s*\+?\s*years?\b)/gi, '$1') // "At least [5] years"
+    .replace(/\b(\d{1,2})-(?=years['’])/gi, '$1 ') // "8-years' experience"
     .replace(/(\d)\s?--\s?(?=\d{1,2}\+?\s*(?:years?|yrs?)\b)/gi, '$1-') // "1--5 years"
     .replace(TAGGED, '') // "No experience. Required", "1 year of acute care experience. Preferred"
     .replace(YEAR_HYPHEN, '$1 years ') // "three-year food serving experience"
@@ -392,7 +406,7 @@ const lettersOf = (line: string): string => line.toLowerCase().replace(/[^a-z\d]
  * Returns null when the posting states none.
  */
 export function extractYearsRequired(text: string): number | null {
-  text = inYears(text);
+  text = lowestLevel(inYears(text));
   const plain: number[] = [];
   const byDegree: Array<{ n: number; degree: string }> = [];
   const drives = DRIVES_FOR_WORK.test(text);

@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Years for the level you want', text: 'A job open to junior and senior people now says the years its lowest level asks.' },
       { title: 'Security clearance, read better', text: 'Job pages catch more jobs that need a clearance or US citizenship, and warn less when one is only mentioned.' },
       { title: 'Answer an interview invite', text: 'My jobs now has a ready answer to an interview invitation. You add the times you are free.', link: 'saved/' },
       { title: 'Follow-ups have an address', text: 'The follow-up note in My jobs now links to recruiters at that company on LinkedIn.', link: 'saved/' },
