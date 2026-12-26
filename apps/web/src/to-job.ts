@@ -32,6 +32,7 @@ import { askedSkills, postingSkills } from '@applypilot/core/ranking/score.ts';
 import { classifyLines } from '@applypilot/core/ranking/sections.ts';
 import { SKILL_KIND } from '@applypilot/core/ranking/skills.ts';
 import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, inHolland, officeOnly, onlyAbroad, paidAbroad, namesPlace, placesAbroad, soundsAbroad, remoteAbroad, settleAbroad, titleAbroad, titleCityAbroad, workAbroad } from './abroad.ts';
+import { payHere } from './pay-here.ts';
 import { fieldBySeries } from './federal.ts';
 import { fieldByText } from './field-by-text.ts';
 import type { Line } from './read-before.ts';
@@ -338,7 +339,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldBySeries(raw, fieldByText(raw, fieldOf(raw.title)));
   const read = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? (hourlyInTitle(raw.title) ?? yearlyInTitle(raw.title)) : null));
   // "Home Health Aide | Per Visit" on a board whose only field is by the hour.
-  const said = read?.period === 'hour' && /\bper visit\b/i.test(raw.title) ? { ...read, period: 'visit' as const } : read;
+  const here = read && !OWN_PAY.has(raw.ats) ? payHere(raw.description, read, states, locations) : read;
+  const said = here?.period === 'hour' && /\bper visit\b/i.test(raw.title) ? { ...here, period: 'visit' as const } : here;
   const j = { ...raw, locations, states, country, pay: said, field, level: levelOf(raw.title) };
   // A job in the US and abroad leads with its US location, since the site lists US + remote by default.
   // "Baytown: Garth Rd; Houston, TX" leads with the place a reader can find.
