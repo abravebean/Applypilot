@@ -67,6 +67,22 @@ describe('to do now', () => {
     await clean();
   });
 
+  it('ten days after an interview with no word, opens the note that asks for news', async () => {
+    const { page, clean } = await open(browser, '/saved/', 'phone');
+    const day = await today(page);
+    await store(page, { talk000001: { state: 'interview', day: ago(day, 11), job: job('talk000001', 'Host') } });
+    await page.reload();
+    expect(await page.textContent('[data-todo="talk000001"]')).toMatch(/Interview since \w+ \d+(, \d+)?, no word yet/);
+    await page.click('[data-todo="talk000001"] [data-thanks]');
+    expect(await page.inputValue('.follow-box textarea')).toContain('Is there any news about the next steps?');
+    expect(await page.textContent('.follow-box [aria-pressed="true"]')).toBe('Ask for news');
+    expect(await overflowsX(page)).toBe(false);
+    expect(await a11y(page)).toEqual([]);
+    await page.click('[data-done="talk000001"]');
+    expect(await page.locator('.todo').count()).toBe(0);
+    await clean();
+  });
+
   it('shows five and folds the rest', async () => {
     const { page, clean } = await open(browser, '/saved/');
     const day = await today(page);

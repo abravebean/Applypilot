@@ -4,7 +4,7 @@ import { readHandoff } from '../handoff.ts';
 import { SEND_BUTTON, sendList } from './send-list.ts';
 import { dataUrl, fetchAgain, idsIn, jobsIn, esc, LIST_FILES, readList, roleOf, safeUrl, shortPlace, type IndexFile, type Job } from '../shared.ts';
 import { resultsOf } from '../history.ts';
-import { dueStep, followUpNote, inviteReply, needsFollowUp, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, referenceNote, shortDay, stepDone, thankYouNote, withdrawNote } from '../follow-up.ts';
+import { dueStep, followUpNote, inviteReply, needsFollowUp, newsNote, nextStep, OFFER_REPLIES, offerNote, type OfferReply, personsDay, referenceNote, shortDay, stepDone, thankYouNote, withdrawNote } from '../follow-up.ts';
 import { linkedinRecruitersUrl } from '../linkedin.ts';
 import { logText, logWeeks, MAX_GOAL, weekLog, weekName, weekOf } from '../search-log.ts';
 import { OFFER_FIELDS, offerSum, offersCompared, readOffer, type OfferField } from '../offers.ts';
@@ -46,26 +46,28 @@ let gone = new Set<string>();
 /** "Applied Dec 5 · follow up Dec 12": where it stands, and what comes next. */
 function when(t: Tracked): string {
   const step = nextStep(t);
-  const next = step && step.on > day ? ` · ${step.kind === 'next' ? 'next step' : 'follow up'} ${shortDay(step.on, day)}` : '';
+  const next = step && step.on > day ? ` · ${step.kind === 'next' ? 'next step' : step.kind === 'news' ? 'ask for news' : 'follow up'} ${shortDay(step.on, day)}` : '';
   return `${LABEL[t.state]} ${shortDay(t.day, day)}${t.state === 'applied' && t.followed ? ` · followed up ${shortDay(t.followed, day)}` : ''}${next}`;
 }
 
 /** What each note box can say, the usual one first. */
 const SAY = {
   follow: { follow: 'Follow up', withdraw: 'Step out' },
-  thanks: { thanks: 'Say thanks', reply: 'Answer the invite', reference: 'Ask for a reference', withdraw: 'Step out' },
+  thanks: { thanks: 'Say thanks', reply: 'Answer the invite', news: 'Ask for news', reference: 'Ask for a reference', withdraw: 'Step out' },
   offer: OFFER_REPLIES,
 } as const;
-type Say = OfferReply | 'follow' | 'thanks' | 'reply' | 'reference' | 'withdraw';
+type Say = OfferReply | 'follow' | 'thanks' | 'reply' | 'news' | 'reference' | 'withdraw';
 function noteFor(say: Say, t: Tracked): string {
   if (say === 'follow') return followUpNote(t.job, t.day, myName());
   if (say === 'thanks') return thankYouNote(t.job, myName());
   if (say === 'reply') return inviteReply(t.job, myName());
+  if (say === 'news') return newsNote(t.job, myName());
   if (say === 'reference') return referenceNote(t.job, myName());
   return say === 'withdraw' ? withdrawNote(t.job, myName()) : offerNote(say, t.job, myName());
 }
 
 const followBtn = (id: string, t: Tracked) => `<button class="btn solid sm" data-follow="${esc(id)}" type="button" aria-label="Follow up on ${esc(t.job.title)}">Follow up</button>`;
+const newsBtn = (id: string, t: Tracked) => `<button class="btn solid sm" data-thanks="${esc(id)}" data-first="news" type="button" aria-label="Ask for news about ${esc(t.job.title)}">Ask for news</button>`;
 
 const TODO_SHOWN = 5;
 /** What to do now, on top: follow-ups a week after applying, and next steps whose day has come. */
@@ -76,8 +78,8 @@ function todoHtml(all: Array<[string, Tracked]>): string {
   });
   if (!due.length) return '';
   // Dates they set themselves come first, then the longest wait.
-  due.sort((a, b) => Number(a.kind === 'follow') - Number(b.kind === 'follow') || a.on.localeCompare(b.on));
-  const row = ({ id, t, on, kind }: (typeof due)[number]) => `<li data-todo="${esc(id)}"><span class="todo-what"><strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}<span class="muted small">${kind === 'follow' ? `Applied ${esc(shortDay(t.day, day))}, no reply yet` : `Next step ${esc(shortDay(on, day))}${t.notes ? `: ${esc(t.notes.length > 80 ? `${t.notes.slice(0, 80)}…` : t.notes)}` : ''}`}</span></span>${needsFollowUp(t, day) && !t.followed ? followBtn(id, t) : ''}<button class="btn ghost sm" data-done="${esc(id)}" type="button" aria-label="Done: ${esc(t.job.title)}">Done</button></li>`;
+  due.sort((a, b) => Number(a.kind !== 'next') - Number(b.kind !== 'next') || a.on.localeCompare(b.on));
+  const row = ({ id, t, on, kind }: (typeof due)[number]) => `<li data-todo="${esc(id)}"><span class="todo-what"><strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}<span class="muted small">${kind === 'follow' ? `Applied ${esc(shortDay(t.day, day))}, no reply yet` : kind === 'news' ? `Interview since ${esc(shortDay(t.talked && t.talked > t.day ? t.talked : t.day, day))}, no word yet` : `Next step ${esc(shortDay(on, day))}${t.notes ? `: ${esc(t.notes.length > 80 ? `${t.notes.slice(0, 80)}…` : t.notes)}` : ''}`}</span></span>${needsFollowUp(t, day) && !t.followed ? followBtn(id, t) : kind === 'news' ? newsBtn(id, t) : ''}<button class="btn ghost sm" data-done="${esc(id)}" type="button" aria-label="Done: ${esc(t.job.title)}">Done</button></li>`;
   const more = due.slice(TODO_SHOWN);
   return `<section class="card card-pad todo" aria-labelledby="todo-h"><p class="todo-h" id="todo-h">To do now <span class="n">${due.length}</span></p><ul>${due.slice(0, TODO_SHOWN).map(row).join('')}</ul>${
     more.length ? `<details class="todo-more"${root.querySelector<HTMLDetailsElement>('.todo-more')?.open ? ' open' : ''}><summary>${more.length} more</summary><ul>${more.map(row).join('')}</ul></details>` : ''
@@ -352,7 +354,8 @@ root.addEventListener('click', (e) => {
       follow: { tip: 'A short note can move you up the pile. Edit, then copy.', label: 'Follow-up note' },
       offer: { tip: 'Fill in the parts in [brackets], then copy.', label: 'Reply to the offer' },
     }[kind];
-    const says = Object.entries(SAY[kind]);
+    const first = el.dataset.first ?? '';
+    const says = Object.entries(SAY[kind]).sort((a, b) => Number(b[0] === first) - Number(a[0] === first));
     const choose = `<div class="lengths" role="group" aria-label="What to say">${says.map(([k, v], i) => `<button class="chip" type="button" data-say="${k}" aria-pressed="${i === 0}">${v}</button>`).join('')}</div>`;
     // A follow-up needs somebody to go to: most forms never name one.
     const who = kind === 'follow' ? linkedinRecruitersUrl(job.job.company) : '';

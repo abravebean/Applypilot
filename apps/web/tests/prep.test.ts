@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import { glassdoorInterviewUrl, interviewPrep, MAX_QUESTIONS, standardQuestions } from '../src/interview.ts';
-import { daysSince, dueStep, followUpNote, needsFollowUp, nextStep, referralNote, shortDay, stepDone, inviteReply, thankYouNote } from '../src/follow-up.ts';
+import { daysSince, dueStep, followUpNote, needsFollowUp, newsNote, nextStep, referralNote, shortDay, stepDone, inviteReply, thankYouNote } from '../src/follow-up.ts';
 
 const master: MasterResume = {
   contact: { name: 'Sam Rivera', location: 'Austin, TX', phone: '', email: '' },
@@ -113,6 +113,22 @@ describe('what to do next, and when', () => {
     const late = stepDone(applied, '2026-12-14');
     expect(late).toMatchObject({ followed: '2026-12-14' });
     expect(nextStep(late)).toBeNull();
+  });
+
+  it('asks for news once, 10 days after an interview, counted from the interview itself when they gave its date', () => {
+    const talk = { state: 'interview', day: '2026-12-05', followed: '2026-12-04' };
+    expect(dueStep(talk, '2026-12-14')).toBeNull();
+    expect(dueStep(talk, '2026-12-15')).toEqual({ on: '2026-12-15', kind: 'news' });
+    expect(dueStep(talk, '2027-01-05')).toBeNull();
+    const after = stepDone({ ...talk, next: '2026-12-12' }, '2026-12-13');
+    expect(after).toMatchObject({ next: undefined, talked: '2026-12-12' });
+    expect(nextStep(after)).toEqual({ on: '2026-12-22', kind: 'news' });
+    expect(nextStep(stepDone(after, '2026-12-22'))).toBeNull();
+    expect(nextStep({ state: 'interview', day: 'broken' })).toBeNull();
+    expect(nextStep({ state: 'offer', day: '2026-12-05' })).toBeNull();
+    const note = newsNote({ title: 'Line Cook', company: 'Diner Inc' }, 'Sam Rivera');
+    expect(note).toContain('talking with me about the Line Cook position at Diner Inc. Is there any news about the next steps?');
+    expect(note).toMatch(/Sam Rivera$/);
   });
 
   it('says the year only when it is another one', () => {

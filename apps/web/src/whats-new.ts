@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'After an interview', text: 'No word for 10 days? My jobs reminds you once, with a short note ready to copy.', link: 'saved/' },
       { title: 'Apply by email', text: 'When a posting says “send your resume to” an address, its page now starts that email for you.' },
       { title: 'Simpler filters', text: 'Search first, then narrow: every filter is now a button in one row under the search box.', link: '?workplace=remote' },
       { title: 'Jobs start higher up', text: 'When you come back, the top of the jobs page takes about half the room, so you see jobs sooner.' },
