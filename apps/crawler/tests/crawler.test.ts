@@ -410,3 +410,32 @@ describe('real-data fixes', () => {
     expect(cleanLocation('San Carlos, CA, California, United States')).toBe('San Carlos, CA, United States');
   });
 });
+
+describe('an old job under a new date', () => {
+  const job = (description: string, postedAt?: string) => ({ title: 'Test Technician', company: 'Harbor Controls', description, postedAt, firstSeen: '2026-12-24', lastSeen: '2026-12-26', firstSeenIsNew: false }) as never;
+  const TODAY = '2026-12-26';
+
+  it.each([
+    ['Job Posting Date: November 20, 2026 ABOUT US', '2026-11-20'],
+    ['<p><b>Posting Date:</b> 11/13/2026</p>', '2026-11-13'],
+    ['It stays open for seven days after it was posted on November 06, 2026. Benefits include', '2026-11-06'],
+    ['Original Open Date: 2026-11-05\nShift: Night', '2026-11-05'],
+    ['Posted Date: Monday November 2, 2026, at 12:00 PM', '2026-11-02'],
+  ])('is as old as its text says: "%s"', (text, day) => expect(postedDay(job(text, '2026-12-23'), TODAY)).toBe(day));
+
+  it.each([
+    'Date Posted: 2026-12-21',
+    'Internal Posting Start Date: 2026-11-02',
+    'Last posted on 11/20/2026',
+    'Our video, published May 7, 2026',
+    'Tentative opening date: April 20, 2026',
+    'Posting Date: 11/20/2024',
+    'Posting Date: 01/20/2027',
+  ])('keeps the day of its board with "%s"', (text) => expect(postedDay(job(text, '2026-12-23'), TODAY)).toBe('2026-12-23'));
+
+  it('has a day when only its text names one, and leaves the list after 60 days', () => {
+    expect(postedDay(job('Date posted: December 1, 2026'), TODAY)).toBe('2026-12-01');
+    expect(isLive(job('Date posted: December 1, 2026'), TODAY)).toBe(true);
+    expect(isLive(job('Date posted: September 2, 2026', '2026-12-23'), TODAY)).toBe(false);
+  });
+});

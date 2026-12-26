@@ -14,6 +14,7 @@ What changed for people using ApplyPilot, newest first.
 - **300 more jobs in the right group**: accounting analysts stand with finance, Azure and phone system engineers with IT, hospital unit technicians with healthcare.
 - **Near me finds more**: jobs at 180 air bases, townships and misspelled towns ("Peterson AFB", "Quicy, MA") now show up in a search by distance. About 35 jobs shown in their employer's home town now show the town in their title.
 - **Fewer filled jobs**: 13 of the biggest employers (Dollar General, Macy's, Kroger, AutoZone) list more jobs than one night reads, so a filled job there could stay up to ten days. Each one that drops off the list is now asked about, and closed ones leave.
+- **Old jobs no longer look new**: about 400 jobs whose own text names an earlier posting day than their job board now show that day, and about 170 of them, more than 60 days old, are gone from the list.
 - **Last day to apply on more jobs**: about 220 more job pages say "Apply by", and about 25 jobs whose last day had passed are gone from the list.
 - **Shorter paragraphs on job pages**: a paragraph that fills half a phone's screen is shown as a few short ones, in the same words (1 job page in 11).
 - **Full-time or part-time on 11,800 more jobs**: Chili's, Citi, Providence, Penske, Carvana and about 1,000 more employers say it in a line of its own, a label or an "FTE" number the site didn't read.
