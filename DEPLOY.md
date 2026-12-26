@@ -47,6 +47,13 @@ privacy page says; if you turn on Cloudflare features that add scripts or cookie
 Loader, bot challenges), update the privacy page in the same change, and the live check will fail on any
 request to another host.
 
+## How many people use it
+
+Cloudflare > kevinvtran.dev > Analytics, filter **Path** equals `/count/new.js` (browsers seen for the first time) or
+`/count/day.js` (one for each browser on each day it is used), for up to the last 30 days: "Total requests" is the number.
+Don't quote Cloudflare's own "visits" or "unique visitors": most of them are search engines and our own tests.
+A person with a phone and a computer counts twice, and so does someone who clears their browser. `apps/web/src/client/count.ts`.
+
 ## What runs each night
 
 `crawl.yml` (steps 1 to 3), then `jobs-site.yml` (4 and 5), which also runs after every push.

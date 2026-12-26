@@ -2,6 +2,7 @@
  * Dark mode. Each page sets its colors before it is drawn (THEME_NOW in build.ts); this works the button in the header.
  * It follows the device until someone picks the other one, and goes back to following once they pick what the device has.
  */
+import { countVisit } from './count.ts';
 import { getTheme, setTheme, type Theme } from './local.ts';
 
 const root = document.documentElement;
@@ -24,3 +25,4 @@ button?.addEventListener('click', () => {
 device.addEventListener('change', now);
 addEventListener('storage', now); // picked in another tab
 now();
+countVisit(); // here because every page loads this file
