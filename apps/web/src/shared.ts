@@ -771,12 +771,17 @@ const publicEmployer = (q: string): Query['public'] => {
 };
 interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; /** For a search for software testing: whether a job is another kind of quality work. */ other: ((job: Job) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
-/** The last two searches read (the one typed, and the sentence offered for it), with each job's answer: one change to the list asks about every job several times. */
+/** The last searches asked about (the one typed, the sentence offered for it, a kind of it), newest first, with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
+const KEPT_QUERIES = 3;
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'at', 'for', 'in', 'job', 'jobs', 'near', 'of', 'or', 'position', 'positions', 'the', 'to', 'with']);
 function readQuery(q: string): Query {
   const known = queries.find((x) => x.q === q);
-  if (known) return known;
+  if (known) {
+    // The search on screen is asked about between the others, so it is never the one dropped.
+    if (known !== queries[0]) queries = [known, ...queries.filter((x) => x !== known)];
+    return known;
+  }
   // "Nurse jobs in Dallas" asks for a nurse and Dallas: the small words are in no listing's way.
   const { rest, without } = takeWithout(q.replace(NEAR_ME, ' '));
   const all = words(rest);
@@ -802,7 +807,7 @@ function readQuery(q: string): Query {
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
   const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherMeaning(q), words: qw, skills, without, found: new WeakMap() };
-  queries = [read, ...queries.slice(0, 1)];
+  queries = [read, ...queries.slice(0, KEPT_QUERIES - 1)];
   return read;
 }
 
@@ -870,16 +875,40 @@ const SIFTED = new WeakMap<readonly Job[], Array<{ q: string; jobs: readonly Job
  * most of what it wouldn't is gone. Ask `matches` about these instead of about every job.
  */
 export function mayMatch(jobs: readonly Job[], f: Filters): readonly Job[] {
+  return atOnce(siftInSteps(jobs, f));
+}
+/** Works out how a search finds each job, in steps, so that listing its jobs is quick after. */
+export function* searchInSteps(jobs: readonly Job[], f: Filters): Generator<undefined, void, undefined> {
+  if (!f.q || f.exact) return;
+  const left = yield* siftInSteps(jobs, f);
+  const query = readQuery(f.q);
+  if (!query.words.length) return;
+  for (const [i, j] of left.entries()) {
+    if (i % STRETCH === 0) yield;
+    foundBy(j, query);
+  }
+}
+const atOnce = <T>(steps: Generator<undefined, T, undefined>): T => {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+};
+function* siftInSteps(jobs: readonly Job[], f: Filters): Generator<undefined, readonly Job[], undefined> {
   if (!f.q || f.exact || jobs.length < LONG_LIST) return jobs;
   const before = SIFTED.get(jobs) ?? [];
   const known = before.find((x) => x.q === f.q);
   if (known) return known.jobs;
   const query = readQuery(f.q);
   if (!query.words.length) return jobs;
-  for (let from = 0; from < jobs.length; ) from = readyToSearch(jobs, from);
+  for (let from = 0; from < jobs.length; ) {
+    from = readyToSearch(jobs, from);
+    yield;
+  }
   const employers = Uint8Array.from(COMPANIES, (company) => (isEmployer({ company }, query) ? 1 : 0));
   const left: Job[] = [];
   for (const [n, stretch] of STRETCHES.get(jobs)!.entries()) {
+    yield;
     const size = stretch.starts.length - 1;
     const keep = new Uint8Array(size).fill(1);
     for (const w of query.words) {
@@ -1350,11 +1379,7 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
 
 /** A sorted list with each job that a company posts in many places taking one row: `more` holds the rest, by the first one's id. */
 export function foldRepeats(sorted: readonly Job[]): Folded {
-  const steps = foldInSteps(sorted);
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-  }
+  return atOnce(foldInSteps(sorted));
 }
 export interface Folded { rows: Job[]; more: Map<string, Job[]> }
 /** The same, a stretch of jobs at a time. */

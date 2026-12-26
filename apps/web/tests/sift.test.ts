@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asSaid, DEFAULT_FILTERS, jobsMatching, matches, mayMatch, orderInSteps, sortJobs, type Filters, type Job } from '../src/shared.ts';
+import { asSaid, DEFAULT_FILTERS, jobsMatching, matches, mayMatch, namesSearch, orderInSteps, searchInSteps, sortJobs, type Filters, type Job } from '../src/shared.ts';
 
 const TITLES = ['Registered Nurse - ICU', 'RN II', 'Nursery Teacher', 'Warehouse Associate', 'Warehouse Worker (Night Shift)', 'Babysitter', 'Datadog Engineer', 'Software Engineer, Remote', 'Luxury Sales Associate', 'UX Designer', 'T-Mobile Expert', 'Territory Manager', 'Security Officer', 'Office Manager', 'Server', 'Line Cook', 'Truck Driver', 'Non-CDL Driver', 'C++ Developer', '.NET Developer', 'Cajero', 'Médico', 'HR Generalist $23/hr', 'Clerk'];
 const COMPANIES = ['Target', 'T-Mobile', 'Johnson & Johnson', 'H&M', 'Lowe’s', 'Cedar Health Inc', 'Lakeside Data', '日本 Foods'];
@@ -44,6 +44,32 @@ describe('a long list in small steps, so a phone never freezes', () => {
     for (; !step.done; step = steps.next()) pauses++;
     expect(step.value.map((j) => j.id)).toEqual(sortJobs(jobsMatching(many, f, '2026-12-24'), f, '2026-12-24').map((j) => j.id));
     expect(pauses).toBeGreaterThan(5);
+  });
+  it('works out a search in steps, and what follows asks nothing twice', () => {
+    const f: Filters = { ...DEFAULT_FILTERS, q: 'forklift' };
+    let read = 0;
+    // A search for a skill reads the skills once per job: a second reading means the answer was dropped.
+    const counted = jobs.map((j) => {
+      const { skills, ...rest } = j;
+      return Object.defineProperty({ ...rest } as Job, 'skills', { enumerable: true, get: () => (read++, skills) });
+    });
+    const steps = searchInSteps(counted, f);
+    let pauses = 0;
+    while (!steps.next().done) pauses++;
+    expect(pauses).toBeGreaterThan(3);
+    const before = read;
+    const found = jobsMatching(counted, f, '2026-12-24');
+    // Two other searches asked about in between, as the page does for its suggestions.
+    for (const q of ['epic', 'excel']) {
+      for (const j of found.slice(0, 50)) namesSearch(j, q);
+      namesSearch(found[0]!, f.q);
+    }
+    read = 0;
+    const again = jobsMatching(counted, f, '2026-12-24').length;
+    expect(again).toBe(found.length);
+    expect(before).toBeGreaterThan(0);
+    expect(read).toBe(0);
+    expect(found.map((j) => j.id)).toEqual(jobsMatching(jobs, f, '2026-12-24').map((j) => j.id));
   });
   it('reads plain text the quick way as it reads any other', () => {
     // A dotless i-umlaut at the end is a letter to both and sends the text the long way; its word is taken off again.
