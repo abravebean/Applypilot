@@ -26,6 +26,13 @@ describe('pay with no dollar sign', () => {
     ['Compensation: 19/hr', '19-19/hour'],
     ['Pay Rate: 21.50', '21.5-21.5/hour'],
     ['Base salary: 140k to 240k, plus equity.', '140000-240000/year'],
+    ['The U.S. base salary range for this full-time position is 275-400k.', '275000-400000/year'],
+    ['- 135K-160K base salary, commensurate with experience', '135000-160000/year'],
+    ['Treasury Manager | Iowa Falls, IA\n90K-120K DOE + discretionary bonus', '90000-120000/year'],
+    ['Georgetown, TX | Full-Time | 70k-85k | On-Site', '70000-85000/year'],
+    ['On site | Full time | Monday - Friday | 75k-85k', '75000-85000/year'],
+    ['Salary Description\n44-45k', '44000-45000/year'],
+    ['Pay Range 45k-64k/year', '45000-64000/year'],
   ])('%s', (text, want) => expect(say(`Join us.\n${text}\nJob type: full-time`)).toBe(want));
 
   it.each([
@@ -41,5 +48,16 @@ describe('pay with no dollar sign', () => {
     'Compensation: 100% commission',
     'Zip codes: 10001 - 10025',
     'Pay: 12 weeks of paid leave',
+    'Offer Compensation & Benefits\n- 350K-500K+ OTE',
+    'OTE anywhere between 130k - 200k. Base salary is competitive.',
+    'Closing deals with an ACV in the 60k-100k range',
+    'The average first year producer is 75-85k with uncapped potential.',
+    'Total compensation around 78-99k USD, with bonus and benefits included',
+    'Compensation: EUR 305K-415K + equity',
+    'Lead projects with investment of 100K to 250K.',
+    '73K-150K annual earning potential: hourly base plus commission',
+    'Earnings can range from 25k to 70k+ annually depending on commitment.',
+    'Complex schedules (10K – 20K lines) with extended timelines',
+    'Curriculum for groups of 10-15 K-6th grade students',
   ])('nothing: %s', (text) => expect(say(`Join us.\n${text}\nJob type: full-time`)).toBeNull());
 });

@@ -306,13 +306,37 @@ const BARE_PAY = new RegExp(`(${PAY_NAME})(${BARE_K}|${BARE_FULL}|${BARE_HOUR})$
  * salary is in dollars; anywhere else the currency would be a guess.
  */
 export function payWithoutSign(text: string): Pay | null {
-  if (!/\b(?:compensation|salary|pay|wages?|rate)\b/i.test(text)) return null;
+  if (!/\b(?:compensation|salary|pay|wages?|rate)\b/i.test(text)) return payInThousands(text);
   // "86,800 USD - 165,200 USD": the currency or the unit stands between the two ends.
   for (const m of text.replace(/(\d)\s?(?:USD|\/\s?hr\.?)(?=\s*(?:-|–|—|to|and)\s*\d)/g, '$1').matchAll(BARE_PAY)) {
     const said = m[2]!.replace(/(\d)\s+k\b/gi, '$1k').replace(/\d[\d,.]*/g, (n) => `$${n}`);
     const hourly = /^\$\d{2}(?:\.\d{2})?(?![\d,.k])/i.test(said) && !/k\b/i.test(said);
     const pay = parsePay(`${hourly ? 'Hourly pay' : 'Salary'}: ${said}${hourly ? ' per hour' : ''}`);
     if (pay) return pay;
+  }
+  return payInThousands(text);
+}
+
+/** Two ends in thousands: "275-400k", "135K-160K". */
+const K_RANGE = /(?<![\w$€£¥₹.,+-]|[$€£¥₹] )(\d{2,3})\s?k?\s?(?:-|–|—|to|and)\s?(\d{2,3})\s?k\b(?!\s*(?:-|–|—|to)\s*\d)/gi;
+const K_CALLED_PAY = /\b(?:compensation|comp|salary|salaries|pay|(?:base|hiring|pay) range)\b[^.\d]{0,60}$/i;
+const K_PAY_AFTER = /^\+?[\s(/-]*(?:USD\s*)?(?:DO[EQ]\b|(?:annual\w*\s+)?(?:base|salary)\b|annual(?:ly)?\b|(?:per|a)\s+year\b|(?:yr|year)\b|\+\s*(?:\w+\s+)?(?:bonus|equity|overtime|commission)\b)/i;
+/** Another currency, or what one may earn with commission: not the salary. */
+const K_NOT_SALARY = /^\+?\s*(?:€|£|EUR|GBP|CAD|AUD|AED|PLN|INR|CHF|SEK|(?:\w+\s+){0,2}(?:OTE|earning)\b|(?:sq|square|people|employees|customers|users|members|units|lines|homes|miles|steps|tons|orders)\b)/i;
+/** "ACVs in the 60k-100k range", "average first year producer is 75-85k", "projects with investment of". */
+const K_OF_ELSE = /[€£]|\b(?:EUR|GBP|CAD|AUD|AED|OTE|on[- ]target|EU|UK|Canada|ACVs?|deals?|contracts?|values?|bonus\w*|average|producers?|up to|first[- ]year|investments?|volume|budgets?|users|earnings?|total comp\w*)\b[^.]*$/i;
+
+/** "The base salary range for this full-time position is 275-400k", "- 135K-160K base salary", "Salary Description 70-85k". */
+function payInThousands(text: string): Pay | null {
+  for (const m of text.matchAll(K_RANGE)) {
+    // The text before it on its line, or the heading right above: "Salary Description" and "70-85k" on the next line.
+    const line = /[^\n]*(?:\n\s*)?$/.exec(text.slice(Math.max(0, m.index - 90), m.index))![0];
+    const after = /^[^\n]*/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 60))![0];
+    const [low, high] = [Number(m[1]), Number(m[2])];
+    if (low < 20 || high < low || high > low * 3 || K_NOT_SALARY.test(after) || K_OF_ELSE.test(line)) continue;
+    // "Georgetown, TX | Full-Time | 70k-85k | On-Site", above the text.
+    const inHeading = m.index < 400 && /\|\s*$/.test(line) && /^\s*(?:\||$)/.test(after);
+    if (K_CALLED_PAY.test(line) || K_PAY_AFTER.test(after) || inHeading) return parsePay(`Salary: $${low}k - $${high}k per year`);
   }
   return null;
 }

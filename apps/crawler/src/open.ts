@@ -6,7 +6,7 @@ import { closest, dayOf, MONTHS } from '@applypilot/core/discovery/deadline.ts';
 
 /** "New York – Job Pool", "Literacy Coach (Accepting Interest Only)", "Reverse Engineer – FUTURE NEED"; not a "Talent Network Manager". */
 const POOL_TITLE =
-  /\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\bfor pooling\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b|^future (?:[\w&]+ ){1,5}(?:opportunities|openings)\s*$/i;
+  /\bemployment pool\b|\b(?:talent|candidate|applicant|job|resume) (?:pool|pipeline|community|network|bank)\b(?!\s*(?:\w+\s+)?(?:manager|specialist|coordinator|director|lead|partner|associate|analyst|recruiter|engineer))|\bfuture (?:opportunit\w*|openings?|considerations?|needs?|roles?|positions?|hir(?:es?|ing))\b|\bfor pooling\b|\b(?:accepting )?interest only\b|\bexpressions? of interest\b|^\W*open to (?:new )?opportunities\W*$|^keep me in mind\b|^future (?:[\w&]+ ){1,5}(?:opportunities|openings)\s*$/i;
 
 /** "Climate Coordinator (Qualified Candidate Under Consideration)", "Office Manager [closed to new applicants]", "Principal Pool - Elementary", "Education - Adjunct Pool"; and what is no job at all: a scholarship, an "Options 201 Course", a seat on a city's "Trails Advisory Committee". */
 const TAKEN_TITLE =
@@ -146,11 +146,15 @@ const ON_A_LIST = new RegExp(
     String.raw`\b(?:being|is) (?:used|utilized) (?:as an? talent pool|to build an? (?:pool|pipeline))\b|\b${POSTING} to (?:gather|build)\b[^.\n]{0,60}\b(?:talent|candidate) (?:pool|pipeline)\b|\bpart of (?:a|our ongoing effort to build a) (?:strong )?pipeline\b[^.\n]{0,60}\bfor future opportunities\b|\bthis is a talent[- ]pipeline posting\b|\bfor a future opening to join\b|\bconsidered for this future opportunity\b|\bapplicants will be contacted as soon as funding\b|\bexpression of interest in future openings\b`,
     // "looking for AI Engineers to join our talent community", "seeking candidates interested in future opportunities", "building our 2027 talent pipeline"
     String.raw`\b(?:seeking|looking for|searching for)\b(?![^.\n]{0,60}\b(?:linguists?|1099|contract|freelance)\b)[^.\n]{0,90}\bto join our (?:[\w-]+ ){0,2}talent (?:network|pool|community)\b(?! (?:team|manager|(?:and|to) support))|\bseeking\b[^.\n]{0,60}\binterested in (?:being considered for )?future opportunities\b|\bbuilding our (?:20\d\d )?(?:talent|candidate) pipeline\b[^.\n]{0,60}\b(?:for future|and are seeking)\b|\bbuilding a (?:\w+ )?talent (?:network|pool|community) of\b[^.\n]{0,120}\b(?:potential|upcoming|future) (?:upcoming )?(?:programs|projects|opportunities|openings)\b|\btalent community allows us to\b`,
+    // "Accepting Applications for future openings", "Seeking candidates for future opportunities nationwide!", "still accepting resumes for possible future opportunities"
+    String.raw`(?<!\balso |\balways )\b(?:accepting (?:applications|resumes)|seeking candidates) for (?:possible |potential )?future (?:opportunities|openings)\b|\bidentifying qualified candidates (?:for|to support) future opportunities\b|\bbuild relationships with [^.\n]{0,80}\bfor future opportunities\b`,
+    // "This posting is for our Talent Pool, applying here means we'll have your information ready when", "join our Network Expert Pool, not an open position", "join our waitlist for future openings"
+    String.raw`\bthis posting is for our talent pool\b|\bpool, not an open position\b|\bjoin our wait ?list for future openings\b|\bto join [^.\n]{0,40}\bemployment pool\b|\bto be added to our pipeline\b|\badd you to our database for future opportunities\b|\bto be considered for future opportunities\. join our pipeline\b`,
   ].join('|'),
   'i',
 );
 /** How a page that is no job starts: "Don't see the right opening? We'd still love to hear from you", "Join Our BCBA Talent Network". */
-const NO_JOB_FIRST = /^\W*(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |a |an )?(?:right |perfect |suitable )?(?:opening|position|role|job|fit)\b|^\W*join our (?:[\w&]+ ){0,3}talent (?:network|community|pool)\b|^\W*explore future opportunities with\b/i;
+const NO_JOB_FIRST = /^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:description\W+)?(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |a |an )?(?:right |perfect |suitable )?(?:opening|position|role|job|fit)\b|^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:description\W+)?join our (?:[\w&]+ ){0,3}talent (?:network|community|pool)\b|^\W*explore future opportunities with\b/i;
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {

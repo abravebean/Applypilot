@@ -26,7 +26,7 @@ const BETWEEN = /^(?:\s|[,;/|•·*&()\]–—-]|\b(?:[Aa]nd|AND|[Oo]r|OR(?!\s*[
 const NAMES = Object.entries(STATE_NAMES).map(([code, name]) => [name.toLowerCase(), code] as const);
 const CODES = new Map(NAMES);
 const STATE = new RegExp(`^(${NAMES.map(([n]) => n).sort((a, b) => b.length - a.length).join('|')})\\b(?!\\s+(?:beach|valley|city|county|springs|falls)\\b)(?:\\s+state\\b)?`, 'i');
-const DC = /^(?:washington,?\s*)?(?:d\.\s?c\.?|DC\b|(?:the )?district of columbia)/i;
+const DC = /^(?:washington,?\s*)?(?:d\.\s?c\.?|DC\b|(?:the )?district of col[uo]mbia)/i;
 const CODE = /^([A-Z]{2})\b(?!\.\w)/;
 const TOWN = new RegExp(`^(\\p{Lu}[\\p{L}.'’-]*(?: \\p{Lu}[\\p{L}.'’-]*){0,2}),?\\s+(${Object.values(STATE_NAMES).join('|')}|[A-Z]{2})\\b(?:\\s+(?:metro(?:politan)?\\s+)?area)?`, 'u');
 /** Two letters that are more often a word, or Los Angeles, when they stand alone. */
@@ -65,7 +65,8 @@ function placesAhead(text: string): LivesIn | null {
     }
     if (!m && (m = STATE.exec(rest))) code = CODES.get(m[1]!.toLowerCase())!;
     if (!m && (m = CODE.exec(rest))) {
-      if (m[1]! in STATE_NAMES) bare = code = m[1]!;
+      // "…Rhode Island, Connecticut" and "IN THIS ROLE YOU WILL" on the next line.
+      if (m[1]! in STATE_NAMES && !(between.includes('\n') && ALSO_A_WORD.test(m[1]!) && /^[A-Z]{2} \p{Lu}/u.test(rest))) bare = code = m[1]!;
       else m = null;
     }
     let said = m?.[0] ?? '';
@@ -96,6 +97,67 @@ const MOST_STATES = 45;
 const OUTSIDE = /\b(?:candidates|applicants|applications|residents|individuals|people|those|anyone|persons)(?: (?:who|that))?(?: (?:are|live|lives|reside|resides))? (?:currently )?(?:(?:living|residing|located|based|from) )?outside (?:of )?/gi;
 const OUT_AFTER = /^([^.;:\n]{2,300}?) (?:(?:will|can|are|is|may) ?not|cannot|can['’]t|won['’]t|aren['’]t|isn['’]t) (?:currently )?(?:be )?(?:considered|eligible|accepted|hired)\b(?! for (?!this\b|the (?:role|position|job)\b|hire\b|employment\b))/i;
 
+/**
+ * Three or more states in a row, and what the posting says right before them: "We can only employ people living in
+ * California, Texas…", "Approved Remote States: AZ, CA…", "Location: Remote - NY, PA, OH". One in eighty remote jobs says
+ * where one may live only this way.
+ */
+const STATE_WORD = `Washington,? D\\.?\\s?C\\b\\.?|D\\.C\\.|(?:${NAMES.map(([n]) => n.replace(/\b[a-z]/g, (c) => c.toUpperCase())).sort((a, b) => b.length - a.length).join('|')}|District of Col[uo]mbia)\\b`;
+/** Two letters count with a comma, a bracket or another state behind them, so "IN THIS ROLE" and "CA OR Washington" don't. */
+const STATE_LETTERS = `(?:${Object.keys(STATE_NAMES).filter((c) => c !== 'OR').join('|')}|DC)\\b(?=\\s*(?:[,;/|)&•*:.–—-]|and\\b|or\\b|only\\b|ONLY\\b|OR\\b|\\n|$)| [A-Z]{2}\\b)|(?<=, ?(?:and |or )?)(?:${Object.keys(STATE_NAMES).filter((c) => !ALSO_A_WORD.test(c) || c === 'LA').join('|')}|DC)\\b|OR\\b(?=\\s*(?:[,;/|)&.]|and\\b|\\n|$))`;
+const ONE_STATE = new RegExp(`\\b(?:${STATE_WORD}|${STATE_LETTERS})`, 'g');
+const IN_A_ROW = new RegExp(`(?<![A-Za-z]|, ?)(?:${STATE_WORD}|${STATE_LETTERS})(?:[\\s,;/|•·*()&-]+(?:(?:and|or|AND|OR) )?(?:${STATE_WORD}|${STATE_LETTERS})){2,}`, 'g');
+/** Between two of them: a comma, "and", a place we don't know or a slip ("District of Colombia"), "(excluding San Francisco)". */
+const SAME_LIST = /^(?:[\s,;:/|•·*()&–—-]|\.(?!\s)|\((?:excluding|except|outside)[^)]{0,60}\)|\b(?:and|or|the|states?|of|in)\b|\b\p{Lu}[\p{L}\d]*)*$/u;
+const NEXT_IN_LIST = /^[\s,;•·*()&–—-]*(?:and\s+|or\s+)?$/;
+
+const WHO_MAY = /\b(?:hires? (?:in|from|for|remote|fully|full|employees|candidates)|hire|hiring|employ|recruit|resid(?:e|es|ing|ents?|ence|ency)|live|living|approved|eligible|acceptable|open to|remote(?:ly)?|candidates?|applicants?|employees|accepting applications|work(?:ing)? (?:from|in)|someone in|can sit in)\b/i;
+/** "- Based in Arizona, Florida or Texas", "United States: Arizona, Arkansas…", "📍 Location: You are based in". */
+const WHO_MAY_SHORT = /^[^\p{L}]*(?:(?:location: )?(?:you(?:['’]re| are) )?based in|(?:united states|us states|states))[^\p{L}]*$/iu;
+/** The states of pay, licenses, customers, offices, a sales territory, or only a wish. */
+const OF_OTHER_THINGS =
+  /\$|\b(?:pay|salar\w*|ranges?|compensation|rates?|wages?|bonus\w*|benefits?|licen[sc]\w*|certif\w*|regist\w*|psypact|insured|adjuster|offices?|headquarter\w*|hubs?|locations in|sites?|stores?|clinics?|communities|projects?|patients?|members|clients?|customers?|territor\w*|markets? (?:in|across)|cover\w*|regions?|zones?|tiers?|sales in|travel\w*|throughout|across|serv(?:e|es|ing|ices?)|operat(?:e|es|ing)(?! and hires?)|participat\w*|onboarding|practices|notice|laws?|tobacco|smok\w*|disclos\w*|prefer\w*|ideal\w*|primarily|targeting|priorit\w*|encourag\w*|plus|bordering|neighbou?ring|surrounding|information|staff|other than|hybrid|on-?site|such as|not|unable|cannot|except\w*|exclud\w*|outside|if you|part of)\b|can['’]t|don['’]t|aren['’]t|^[^a-z]*for (?:candidates|applicants|residents)\b/i;
+const OF_OTHER_THINGS_AFTER = /^[^.\n]{0,70}(?:\$|\b(?:prefer\w*|encourag\w*|desir\w*|a plus|ideal\w*|salary|pay|range|licen[sc]\w*|exclud\w*|not (?:be )?(?:considered|eligible)|bordering|surrounding|neighbou?ring|provided|reimburs\w*)\b)|^[ )]*(?:applicants|residents|candidates|employees|territor\w*)\b/i;
+
+/** "- Resident of Georgia, Maryland or Kentucky" under "Preferred Qualifications". */
+const wished = (text: string, at: number): boolean =>
+  /^(?=.{0,60}$).*\b(?:preferred|bonus|nice[- ]to[- ]have|a plus|major plus)\b/i.test(text.slice(Math.max(0, at - 900), at).split('\n').slice(0, -1).findLast((l) => l.trim() && !/^\s*[-•*·]/.test(l)) ?? '');
+/** "Austin TX, Seattle WA, Washington DC", "San Diego, Denver, Phoenix and the Mountain West (Idaho, Wyoming": more places than the row of states. */
+const amongTowns = (said: string): boolean => /(?:^|[^\p{L}])(?!(?:Remote|Location|States|Only)\s)\p{Lu}\p{Ll}+\s+$/u.test(said) || (said.match(/,\s+(?:the )?\p{Lu}/gu)?.length ?? 0) > 1;
+/** "NY, NJ, CT, or the Greater Philadelphia area", "New York City, Philadelphia, and Minneapolis". */
+const MORE_PLACES = /^(?: City)?,\s+(?:(?:or|and|the|[Gg]reater)\s+)*(?!Puerto|Canada|Please|This|The|We)\p{Lu}\p{Ll}+/u;
+
+function inAList(text: string): string[] {
+  const states = new Set<string>();
+  // A nurse's states are those of the license.
+  if (/\blicen\w*[^.\n]{0,40}\b(?:following|these) states\b/i.test(text) || closedTo(text).length) return [];
+  for (const m of text.matchAll(IN_A_ROW)) {
+    const ahead = text.slice(Math.max(0, m.index - 240), m.index).replace(/\bU\.\s?S\.(?:A\.)?/g, 'US');
+    const line = /[^\n]*$/.exec(ahead)![0];
+    // Under a heading, with nothing but a bullet before it on its own line.
+    const heading = /\p{L}/u.test(line) ? null : (ahead.slice(0, ahead.length - line.length).trimEnd().split('\n').at(-1) ?? '');
+    if (heading !== null && !/[:(–-]\s*$/.test(heading)) continue;
+    // "Territory includes:" and "- United States: Montana, Wyoming…" under it; "The pay for this role is:" and "- Based in Colorado, Hawaii…".
+    const above = WHO_MAY_SHORT.test(heading ?? line) ? (ahead.trimEnd().split('\n').filter((l) => l.trim() && l !== line.trimEnd() && l !== heading).at(-1) ?? '') : '';
+    const said = /(?:[^.!?]|\.(?!\s))*$/.exec(heading ?? line)![0];
+    if (!(WHO_MAY.test(said) || WHO_MAY_SHORT.test(said)) || OF_OTHER_THINGS.test(said) || /\$|\b(?:territor|pay|salar|ranges?\b|compensation|not\b)/i.test(above) || amongTowns(said.replace(ONE_STATE, '')) || wished(text, m.index)) continue;
+    const here = new Set<string>();
+    const rest = text.slice(m.index, m.index + 1500);
+    let end = 0;
+    for (const one of rest.matchAll(ONE_STATE)) {
+      const between = rest.slice(end, one.index);
+      if (between.length > 80 || !(between.includes('\n') ? NEXT_IN_LIST : SAME_LIST).test(between)) break;
+      here.add(/^D|^Washington,? D/.test(one[0]) && one[0] !== 'DE' && one[0] !== 'Delaware' ? 'DC' : (CODES.get(one[0].toLowerCase()) ?? one[0]));
+      end = one.index + one[0].length;
+    }
+    const after = rest.slice(end);
+    // The list is cut short, goes on with places we can't read, or is one of two and the better one is a wish: naming only these would be wrong.
+    if (/^[\s,;]*…/.test(after) || /^[^.\n]{0,40}\bpreference\b/i.test(after) || MORE_PLACES.test(after)) return [];
+    if (here.size > 1 && !OF_OTHER_THINGS_AFTER.test(after) && !/^[^$]{0,160}:\s*\$/.test(after)) for (const s of here) states.add(s);
+  }
+  return [...states];
+}
+
 /** The states a remote job's posting says one has to live in, or null when it names none. */
 export function mustLiveIn(text: string): LivesIn | null {
   const [states, towns] = [new Set<string>(), new Set<string>()];
@@ -114,6 +176,7 @@ export function mustLiveIn(text: string): LivesIn | null {
     for (const s of found?.states ?? []) states.add(s);
     for (const t of found?.towns ?? []) towns.add(t);
   }
+  if (!states.size) for (const s of inAList(text)) states.add(s);
   return states.size && states.size <= MOST_STATES ? { states: [...states].sort(), towns: [...towns] } : null;
 }
 
