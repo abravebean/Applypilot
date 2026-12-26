@@ -18,6 +18,7 @@ import { boot, resumePicker, useResume, getAnswers, getApplyList, getGoogle, get
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, linkedinPeopleUrl, linkedinRecruitersUrl, standardQuestions } from '../interview.ts';
 import { personsDay, recruiterNote, referralNote } from '../follow-up.ts';
+import { ASK_LABELS, alsoAsks } from '../also-asks.ts';
 import { PAY_CHECK_LABELS, payAnswer, payCheck, payNote } from '../pay-check.ts';
 import { setupWords } from './words.ts';
 import { proofFor } from '@applypilot/core/tailoring/why-here.ts';
@@ -518,6 +519,7 @@ function render(d: Detail) {
   // Hourly and yearly side by side, for the person who thinks in the other one.
   const otherWay = commission || notAllBase ? '' : payTheOtherWay(d);
   const benefits = offersIn(d).filter((x) => x !== 'record').map((x) => OFFER_LABELS[x]).join(' · ');
+  const asks = alsoAsks(d.description);
   const facts = [
     ...(employerUnnamed(d.title, d.description) ? [['Employer', 'Not named', `${d.company} posted this for another company. Ask who the employer is before you share personal details.`]] : []),
     ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed', ...((d.flags ?? 0) & FLAG.livesThere ? [closedStates(d.states).length ? `The posting says they don’t hire in ${inWords(closedStates(d.states))}.` : `The posting says you have to live in ${inWords(d.states)}.`] : [])],
@@ -526,6 +528,7 @@ function render(d: Detail) {
     ...(shiftsIn(d).length ? [['Shift', shiftsIn(d).map((s) => SHIFT_LABELS[s]).join(' and ')]] : []),
     ['Level', levelSaid(d) || 'Not stated'],
     ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'The posting says they train you']] : []),
+    ...(asks.length ? [['Also asked', asks.map((a) => ASK_LABELS[a]).join(' · '), 'From the posting’s own words. Read that part before you apply.']] : []),
     ...(benefits ? [['Benefits', benefits]] : []),
     ...((d.offers ?? 0) & OFFER.record ? [['With a record', 'The posting says they consider people with an arrest or conviction record']] : []),
     ['Field', FIELD_LABELS[d.field]],

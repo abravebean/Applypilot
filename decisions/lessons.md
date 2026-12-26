@@ -20,3 +20,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - Two tabs each read, changed and saved the same list, and one was lost. Such changes take turns (`oneAtATime`). (#324)
 - The page worked fast on a computer and froze a phone for seconds. Anything asked of all 300,000 jobs runs in steps (`breatheIfDue` in `client/jobs.ts`). (#322)
 - A company stood as the job title, because every test resume wrapped its points and a real one didn't. Vary what a layout leaves out (wraps, marks, indents), not only what it has. (#348)
+- 3,700 jobs were missing "near me" for an unknown town, and 2,000 texts showed "&middot;". Count what a reader can't read, not only what it gets wrong. (#333)

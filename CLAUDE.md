@@ -104,6 +104,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- 85 school jobs showed the pay of people who already work there: it was the first range in the text. Read who a number is for, not only that it is one. (#402)
 - 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
 - 3,800 jobs said "2+ years asked" where the posting only wished for them: "preferred" stood at the sentence's end or in the heading above. Read the whole sentence, and its heading. (#395)
@@ -115,4 +116,3 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - Part of a page kept the first resume's answer after it changed (picked, edited, another tab). Always use `renderAnew`. (#324)
 - A short word matched inside others ("cell" in "excellent") and filled in a wrong answer. Match whole words, test plain questions. (#324)
 - 1,850 jobs showed half their pay and 270 a workplace their own title denied; reading pages found neither. Compare what is shown with the title and the text, on every job. (#388)
-- 3,700 jobs were missing "near me" for an unknown town, and 2,000 texts showed "&middot;". Count what a reader can't read, not only what it gets wrong. (#333)

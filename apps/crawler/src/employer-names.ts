@@ -396,6 +396,11 @@ export const NAMED_BY_TEXT: Record<string, string> = {
   // "All Jobs", "default", "Current Opening": the page's name, or the address broken in two
   'glimp-se': 'Glimpse',
   'workshop-hiring': 'Medley Learning',
+  'ibqajb.fa.ocs': 'University of Memphis',
+  ahschc: 'Asian Health Services',
+  pt78: 'Platinum Technologies',
+  soeffects: 'Second Order Effects',
+  cagents: 'CAI',
   aeis: 'AEIS',
   bettercarehomehealthinc: 'Better Care Home Health & Hospice',
   cb20: 'CB20',

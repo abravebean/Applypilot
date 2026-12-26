@@ -44,6 +44,8 @@ const NOT_NOW = [
   /\bthis is an? (?:general|open) application (?:for|to)\b/i,
   // "This is not a job that's being actively recruited for", "This is not a job application; it's an invitation to stay on our radar", "THIS IS NOT AN EMPLOYMENT OPPORTUNITY"
   /\bthis is not an? (?:job (?:that['’]s|that is|we are|we['’]re) (?:being )?actively|job application\b|employment opportunity\b)/i,
+  // "Although this is not yet an approved position, we are accepting applications for this future and anticipated need"
+  new RegExp(String.raw`\b(?:is|['’]s) not (?:yet |currently )?an? approved ${JOB}\b`, 'i'),
   // "This position has been filled", "We are no longer accepting applications"
   new RegExp(String.raw`\b(?:this|the) (?:\w+ )?${JOB} (?:has (?:now |already )?been|is now|is) (?:filled|closed|cancell?ed)\b(?! (?:by an?|with an?|to) (?!candidate)| (?:will|may) be\b)`, 'i'),
   // "We are not currently hiring for this position", "This is not currently an open position", "not a posting for a single open role"

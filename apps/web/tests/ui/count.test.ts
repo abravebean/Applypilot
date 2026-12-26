@@ -16,6 +16,9 @@ async function person(over: { userAgent?: string; robot?: boolean; full?: boolea
   context = await browser.newContext({ userAgent: over.userAgent ?? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
   await context.addInitScript(({ robot, full }) => {
     if (!robot) Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
+    // Failed once in CI (Dec 26 2026) with nobody at the page: the next time this says which event did it.
+    const by: string[] = ((globalThis as { byHand?: string[] }).byHand = []);
+    for (const k of ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(k, (e) => { if (e.isTrusted) by.push(`${k} ${(e as PointerEvent).clientX},${(e as PointerEvent).clientY}`); }, true);
     if (full) Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
   }, { robot: over.robot ?? false, full: over.full ?? false });
   const page = await context.newPage();
@@ -36,7 +39,7 @@ describe('counting visitors', () => {
     await listReady(page);
     await page.evaluate(() => dispatchEvent(new Event('pointermove'))); // a script's, not a hand's
     await page.waitForTimeout(300);
-    expect(asked).toEqual([]);
+    expect(asked, `set off by ${await page.evaluate(() => (globalThis as { byHand?: string[] }).byHand?.join('; '))}`).toEqual([]);
     await touch(page);
     // The whole address: no search, id or anything else in it.
     await expect.poll(() => [...asked].sort()).toEqual([DAY(), NEW()]);
