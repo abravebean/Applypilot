@@ -44,6 +44,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-31 | High | Runner presses submit while the form is still saving an answer | CONFIRMED | fixed | #376 |
 | BUG-32 | High | A job whose place is "( )" stops the site's build | CONFIRMED | fixed | #379 |
 | BUG-33 | High | "Are you ineligible to work in the US?" gets the Yes of "eligible" | CONFIRMED | fixed | #380 |
+| BUG-34 | High | "Is there anything preventing you from working onsite?" gets the Yes of "can you work onsite" | CONFIRMED | fixed | #385 |
 
 ## High
 
@@ -108,6 +109,13 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 - **Reproduce:** any of them, with authorized to work and no sponsorship needed.
 - **Root cause:** the rules look for a question's usual words and only knew "not" and "never" as words that turn it around.
 - **Fix:** `TURNED_AROUND` is read in the question's own sentence and leaves it for the person; a yes-or-no question about an email, phone, name or salary no longer gets the detail itself. 180 oddly worded questions were tried.
+
+### BUG-34. "Is there anything preventing you from working onsite?" gets the Yes of "can you work onsite"
+- **Where:** `packages/core/src/apply/questions.ts` (`answerField`)
+- **Breaks:** questions whose Yes means trouble (any concerns, any reason you could not, would you mind, is your work authorization temporary) got a Yes, and "Please confirm that you do not need sponsorship" got a No. Either can end an application.
+- **Reproduce:** any of them, with everything in setup answered.
+- **Root cause:** BUG-33's fix listed words that turn a question around; these turn it by asking for a problem.
+- **Fix:** left to the person (`YES_IS_TROUBLE`, `AUTHORIZATION_LIMITED`); a sentence to confirm is answered by what it says (`NEED_DENIED`). No answer changed on 462 real Greenhouse forms.
 
 ### BUG-32. A job whose place is "( )" stops the site's build
 - **Where:** `apps/web/src/place-words.ts` (`onePlace`)
