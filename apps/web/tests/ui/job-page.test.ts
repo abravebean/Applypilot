@@ -174,6 +174,21 @@ describe('job page', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     expect(await page.textContent('#also-asks')).toBe('Before you apply, the posting asks: “To apply, please submit a cover letter with your application.”');
+    expect(await page.locator('#email-them').count()).toBe(0);
+    // A posting that takes resumes by email: the message opens in their own mail program, nothing is sent.
+    description = 'Teach math.\nTo apply, email your resume to jo@acme.example with Job Code MA-1234 in the subject line.';
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    const mail = new URL((await page.locator('#email-them').getAttribute('href'))!);
+    expect(mail.protocol + mail.pathname).toBe('mailto:jo@acme.example');
+    expect(mail.searchParams.get('subject')).toMatch(/ application, Job Code MA-1234$/);
+    expect(mail.searchParams.get('body')).toContain('My resume is attached.');
+    // Never for a posting with a scam sign.
+    description = 'Teach math.\nA refundable equipment deposit of $150 is required.\nSend your resume to jo@acme.example.';
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('#check-first').count()).toBe(1);
+    expect(await page.locator('#email-them').count()).toBe(0);
     description = 'Teach math.\nA cover letter is optional when you apply.';
     await page.reload();
     await page.waitForSelector('.job-actions');
