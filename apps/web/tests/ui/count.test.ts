@@ -16,7 +16,7 @@ async function person(over: { userAgent?: string; robot?: boolean; full?: boolea
   context = await browser.newContext({ userAgent: over.userAgent ?? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
   await context.addInitScript(({ robot, full }) => {
     if (!robot) Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
-    // Failed once in CI (Dec 26 2026) with nobody at the page: the next time this says which event did it.
+    // Says which event did it when somebody is counted with nobody at the page.
     const by: string[] = ((globalThis as { byHand?: string[] }).byHand = []);
     for (const k of ['pointermove', 'pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(k, (e) => { if (e.isTrusted) by.push(`${k} ${(e as PointerEvent).clientX},${(e as PointerEvent).clientY}`); }, true);
     if (full) Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); };
@@ -71,6 +71,17 @@ describe('counting visitors', () => {
     await touch(page);
     await page.waitForTimeout(300);
     expect(asked).toEqual([]);
+  });
+
+  it('a mouse that only rests is nobody: browsers say it moved when the page is drawn anew under it', async () => {
+    const { page, asked } = await person();
+    await page.goto(`${base()}/about/`, { waitUntil: 'networkidle' });
+    await page.mouse.move(0, 0);
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+    expect(asked).toEqual([]);
+    await page.mouse.move(40, 60);
+    await expect.poll(() => asked.length).toBe(2);
   });
 
   it('a failed count is never seen', async () => {
