@@ -16,8 +16,8 @@ export interface EducationAnswers {
 /** Highest first. The words are the start of what forms offer ("Bachelor's Degree"). */
 const LEVELS: Array<[string, RegExp]> = [
   ['Doctor', /\b(doctor(ate)?|ph\.?\s?d|ed\.?d|d\.?n\.?p|m\.?d|j\.?d|pharm\.?d)\b/i],
-  ["Master's", /\bmaster(['’]?s)?\b|\bM\.?\s?(S|A|Ed|Eng|Sc|S\.?N|B\.?A|P\.?H|P\.?A|S\.?W|F\.?A)\b\.?/],
-  ["Bachelor's", /\bbachelor(['’]?s)?\b|\bB\.?\s?(S|A|Sc|Eng|S\.?N|B\.?A|F\.?A|S\.?W|S\.?E|A\.?Sc)\b\.?/],
+  ["Master's", /\bmaster(['’]?s)?\b|\bM\.?\s?(S|A|Ed|Eng|Sc|S\.?N|B\.?A|P\.?H|P\.?A|S\.?W|F\.?A|Tech|Com|C\.?A)\b\.?/],
+  ["Bachelor's", /\bbachelor(['’]?s)?\b|\bB\.?\s?(S|A|Sc|Eng|S\.?N|B\.?A|F\.?A|S\.?W|S\.?E|A\.?Sc|Tech|Com|C\.?A)\b\.?|\bB\.E\b\.?/],
   ["Associate's", /\bassociate(['’]?s)?\b|\bA\.?\s?(A|S|A\.?S|D\.?N)\b\.?/],
 ];
 /** Under the four: said only when the resume lists nothing after it. */
@@ -50,7 +50,7 @@ const DATES = /\(?\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?
 /** "Bachelor of Science in Biology", "B.S. Computer Science", "Bachelor's degree, Economics" → the field alone. */
 function disciplineOf(s: string): string | undefined {
   const rest = s
-    .replace(/^.*?\b(?:(?:bachelor|master|associate|doctor)(?:['’]?s)?(?:\s+degree)?(?:\s+of\s+(?:applied\s+)?(?:science|arts|fine arts|philosophy))?|[BMA]\.?\s?(?:S|A|Sc|Eng|A\.?S|F\.?A)|ph\.?\s?d)\b\.?/i, '')
+    .replace(/^.*?\b(?:(?:bachelor|master|associate|doctor)(?:['’]?s)?(?:\s+degree)?(?:\s+of\s+(?:applied\s+)?(?:science|arts|fine arts|philosophy|(?:technology|engineering|commerce|education)(?= in\b)))?|[BMA]\.?\s?(?:S|A|Sc|Eng|Tech|Com|A\.?S|F\.?A)|ph\.?\s?d)\b\.?/i, '')
     .replace(/^\s*(?:degree)?\s*(?:,|:|-|–|\bin\b)?\s*/i, '')
     .trim();
   if (rest === s.trim()) return undefined; // no degree words to take off

@@ -33,3 +33,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - 15,000 dishwasher and cashier jobs said "Mid level", the default when nothing was read. A default is not a fact: show nothing, and read whole pages as a visitor sees them. (#367)
 - 3,800 jobs said "2+ years asked" where they were only wished for, and one listing a junior, mid and senior level said 12. Read the heading, the whole sentence, and the lowest level. (#416)
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
+- 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
