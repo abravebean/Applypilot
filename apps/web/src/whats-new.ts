@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-26',
     things: [
+      { title: 'Fill knows where you live', text: 'Fill now answers “Are you local to the Denver area?” from your city and the ones you can commute to.', link: 'extension/' },
       { title: 'Public Trust explained', text: 'Job pages now call Public Trust what it is: a background check, usually done after an offer.' },
       { title: 'Remote, but from which states?', text: 'About 400 more remote jobs now name the states you have to live in.', link: '?workplace=remote' },
       { title: 'What else they ask for', text: 'Job pages now point out when a posting also wants a cover letter, an email or a code word.' },
