@@ -1516,3 +1516,4 @@ select { max-width: 100%; }
 .offers legend { font-weight: 700; padding: 0 4px; overflow-wrap: anywhere; }
 .offers label { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; font-size: 14px; }
 .offers input, .offers select { width: 110px; flex: none; min-height: 40px; box-sizing: border-box; padding: 0 10px; font: 16px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
+.prose pre { overflow-x: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
