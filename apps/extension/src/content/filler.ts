@@ -498,7 +498,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean,
   if (instead && resume && report.resumeAttached && instead !== resume.file.name && stillShown(instead)) report.notes.push(`Both resumes may be on the form. Remove ${instead} if you see it.`);
   if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
-  if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company);
+  if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company, report.stillToKeep);
   startReview(input, tagLayer, () => redraw(), (texts) => send<Typo[][]>({ type: 'ap-spell', texts }));
   if (payload.remember !== false) keepPlace(report.asked, send);
   showSuggestions(report.suggested, () => keepSoon());

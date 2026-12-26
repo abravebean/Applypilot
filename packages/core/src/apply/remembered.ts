@@ -27,8 +27,10 @@ const MAX_QUESTION = 400;
 export const questionKey = (label: string) => label.toLowerCase().replace(/[^\p{L}\p{N}+#$%]+/gu, ' ').trim();
 
 /** The answer depends on the company, the job or the day, so it would be wrong on the next form. */
-const DEPENDS =
+const DEPENDS_WORDS =
   /\b(here|this|these|our|ours|us|we|why|role|position|company|team|office|today|date|when|start|available|availability|salary|compensation|pay|rate|wages?|earn\w*|income|hourly|bonus|commission|refer\w*|hear|interview\w*|applied|appl(y|ying)|title|employer|supervisor|leaving|cover letter|additional|anything else|comments?|message|notes?)\b/i;
+/** "The US" is a country, not the people asking. */
+const DEPENDS = { test: (label: string): boolean => DEPENDS_WORDS.test(label.replace(/\b(?:the|in|outside|within) US\b/g, 'the United States')) };
 /** Means nothing without the question before it ("If yes, please explain"). */
 const FOLLOW_UP = /^\s*(if|when)\b|\b(explain|specify|elaborate|details|above|previous question|selected)\b/i;
 /** Private, or a promise to be made each time. */
@@ -56,7 +58,7 @@ export function canRemember(field: FormField): boolean {
   return (
     ['text', 'textarea', 'number', 'tel', 'url', 'select', 'radio'].includes(field.type) &&
     field.label.length <= MAX_QUESTION &&
-    questionKey(field.label).split(' ').length >= 2 &&
+    (questionKey(field.label).split(' ').length >= 2 || questionKey(field.label) === 'county') &&
     !DEPENDS.test(field.label) &&
     !NEVER.test(field.label) &&
     !FOLLOW_UP.test(field.label) &&
