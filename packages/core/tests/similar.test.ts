@@ -37,6 +37,15 @@ describe('the same question in other words', () => {
     ['Preferred First Name', 'Legal First Name'],
   ])('is not: %s / %s', (a, b) => expect(sameQuestion(a, b)).toBe(false));
 
+  it.each([
+    ['Are you able to work nights?', 'Is there anything preventing you from working nights?'],
+    ['Are you able to lift 50 pounds?', 'Do you have any restrictions on lifting 50 pounds?'],
+    ['Would you work weekends?', 'Would you mind working weekends?'],
+  ])('one answer is never offered for the other: %s / %s', (a, b) => {
+    expect(likeness(a, b)).toBe(0);
+    expect(suggestAnswers(field(b), save([a, 'Yes']))).toEqual([]);
+  });
+
   it('fills a reworded question, only with an option it offers, and not when two answers disagree', () => {
     const saved = save(['How many years of SQL experience do you have?', '4'], ['Do you hold an active CPA license?', 'No']);
     expect(rewordedAnswer(field('How many years of experience do you have with SQL?', null), saved)).toEqual({ value: '4', from: 'How many years of SQL experience do you have?' });
