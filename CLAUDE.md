@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- "Maya L. Torres (she/her)" became the last name "L. Torres (she/her)" on every form, and "Résumé of Maya Torres" was named "of". Try a reader on twenty ways people write one line, and look at what each form box gets. (#431)
 - A resume that says "LinkedIn | Portfolio" lost both addresses: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#430)
 - "Assistant Cafe Manager" stood under office work: one word decided for the whole title. Read random rows of every group, the leftovers first, then every row a fix moved. (#429)
 - "Field Technician" and "Truck Driver" stood under Remote: their employers meant "no office". Ask what a visitor expects of a label, not what the board's box is called. (#426)
@@ -116,4 +117,3 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - 400 remote jobs hire only in states they list, and said just "Remote": the reader knew a few ways to say it. Look for the thing itself (a row of states), then read what comes before it. (#421)
 - 400 jobs in Barcelona and Pune stood in Connecticut and Indiana though the reader was fixed: what it saved before the fix stayed. After fixing a reader, read again what it had saved. (#400)
 - Fill lost an answer when the page drew its box anew, or asked something new, after Fill: it held on to the old boxes. Read the page again before reading an answer. (#396)
-- 3,800 jobs said "2+ years asked" where they were only wished for, and one listing a junior, mid and senior level said 12. Read the heading, the whole sentence, and the lowest level. (#416)

@@ -4,6 +4,7 @@ import { findDates, DATE, formatMonth, toYearMonth, type FoundDates } from './da
 import { carriesOn, DID, isCity, COUNTRIES, EMPLOYER_WORD, entriesOf, itemsOf, type Entry, type RoleHeader, looksLikeTitle, namesJobOrEmployer, employerThenTitle, plainlyBusiness, REGION_CODES, REGION_NAMES, rejoin, roleHeader, splitAtComma, splitParts, splitRunOn } from './entries.ts';
 import { BULLET, headingOf, headingRules, headingText, isContactHeading, inlineHeading, isContinued, isPageMark, SKILL_GROUP } from './headings.ts';
 import { contactLink, withAddress } from './links.ts';
+import { firstNameFirst, PRONOUNS } from './name-parts.ts';
 import { yearsOfExperience } from './years.ts';
 
 export { toYearMonth, yearsOfExperience };
@@ -575,7 +576,7 @@ function withCells(cells: string[]): { cells?: string[] } {
 
 const EMAIL = /[\w.+-]+@[\w-]+(\.[\w-]+)+/;
 /** On one line, and never starting inside another number: "OR 97201" above "503-555-0161" is no "1 503-555-0161". */
-const PHONE = /(?<!\d)(\+?1[^\S\n.]?[.-]?)?\(?\d{3}\)?[^\S\n]?[.-]?\d{3}[^\S\n]?[.-]?\d{4}(?!\d)/;
+const PHONE = /(?<!\d)(\+?1[^\S\n.]?[.-]?)?\(?\d{3}\)?(?:[^\S\n]?[.\/‐-–-]?|[^\S\n][‐-–-][^\S\n])\d{3}(?:[^\S\n]?[.‐-–-]?|[^\S\n][‐-–-][^\S\n])\d{4}(?!\d)/;
 /** The top row of a table of jobs ("Dates | Employer | Position") names its columns. */
 const namesColumns = (l: ResumeLine) => {
   const cells = l.cells ?? l.text.split(/\s*\|\s*/);
@@ -584,12 +585,19 @@ const namesColumns = (l: ResumeLine) => {
 const COLUMN_NAME = /^(?:dates?|years?|period|from|to|employers?|compan(?:y|ies)|company name|organi[sz]ations?|positions?|titles?|job titles?|roles?|locations?|duties|responsibilities|degrees?|schools?|institutions?|skills?|levels?|proficiency|descriptions?)$/i;
 const PHONE_ABROAD = /\+\d(?:[\d().-]|[^\S\n]){7,17}\d/;
 const LINKEDIN = /(https?:\/\/)?(www\.)?linkedin\.com\/in\/[\w-]+\/?/i;
+/** "LinkedIn: maya-torres-12ab", "in/maya-torres", "GitHub: @mayat": a profile given by its own name alone. "LinkedIn: Maya Torres" is not one. */
+const LINKEDIN_NAME = /(?:\blinked\s?in\s*[:–-]\s*@?|(?:^|[\s|•·:])\/?in\/)([a-z\d][a-z\d-]{4,})\/?(?=\s*(?:$|[|•·\n]))/i;
+const GITHUB_NAME = /\bgit\s?hub\s*(?:[:–-]\s*@?|@)([a-z\d][a-z\d-]{2,})\/?(?=\s*(?:$|[|•·\n]))/i;
+const profileNamed = (site: string, re: RegExp, text: string) => {
+  const name = re.exec(text)?.[1];
+  return name && !/^(?:profile|available|upon|link|here)$/i.test(name) ? `${site}${name}` : '';
+};
 const GITHUB = /(https?:\/\/)?(www\.)?github\.com\/[\w-]+\/?/i;
 // "rileyquinn.dev", "https://www.sam-park.com/work": a web address, never part of an email ("@" before it).
 const WEBSITE = /(?<![@\w.-])(?:https?:\/\/)?(?:www\.)?[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|dev|io|me|net|org|app|site|page|co|xyz|tech|ai|info|design|portfolio|us)(?:\/[\w./%-]*)?(?![\w@])/gi;
 // "Dallas, TX", "Toronto, ON", "Vancouver, British Columbia", "Toronto, Ontario, Canada". The region is kept as
 // the resume gives it: a Canadian province is never turned into a US state.
-const CITY_NAME = "[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*(?: (?:[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*|de|du|la|st\\.?))*";
+const CITY_NAME = "[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*(?: (?:[A-Z\\u00C0-\\u00DE][\\w\\u00C0-\\u024F.'’-]*|de|du|la|st\\.?|d['’][A-Z]\\w+))*";
 const CITY_REGION = new RegExp(
   `(?<![\\w\\u00C0-\\u024F])(${CITY_NAME}),\\s*([A-Z]{2}|${REGION_NAMES}|${COUNTRIES})(?:,\\s*(Canada|USA|U\\.S\\.A?\\.?|United States(?: of America)?))?(?![\\w\\u00C0-\\u024F])`,
   'g',
@@ -644,7 +652,8 @@ export function splitOutsideParens(s: string): string[] {
 }
 
 /** The first "City, ST" / "City, Province[, Country]" in the header text that isn't a job title or employer. */
-export function headerLocation(text: string): string {
+export function headerLocation(written: string): string {
+  const text = written.replace(/\bWashington,? D\. ?C\b\.?/g, 'Washington, DC');
   for (const m of text.matchAll(CITY_REGION)) {
     const city = m[1]!;
     if (looksLikeTitle(city) || EMPLOYER_WORD.test(city)) continue;
@@ -789,14 +798,19 @@ function moveLanguages(runs: Run[]): void {
 /** Letters after a name ("Maria Lopez RN", "Grace Kim, CNA"): a license, not a surname. After a comma more of them are plain. */
 const LETTERS = 'RN|BSN|MSN|LPN|LVN|CNA|CPA|PMP|MBA|EMT|DNP|FNP|LCSW|LMSW|Ph\\.?D\\.?|PharmD';
 const NAME_LETTERS = new RegExp(`^(.+?)(?:,? (?:${LETTERS})|, ?(?:${LETTERS}|M\\.?D\\.?|D\\.?O\\.?|MA|MS|MPH|MEd|M\\.Ed\\.?|JD|Esq\\.?|PE|CMA|CCMA|RMA|LMT|NP|PA-C|DDS|DVM|CDL|MSW|LSW|BSW|LICSW|LPC|LMHC|LMFT|EIT|MBA|CFA|CISSP|RDH|CPhT|RRT|SPHR|SHRM-SCP|CSM|CAPM|CPM|SHRM-CP|PHR|OTR/L|DPT|RDN|RD))$`);
-function lettersOff(name: string): { name: string; letters: string } {
+function lettersOff(written: string): { name: string; letters: string } {
+  const said = PRONOUNS.exec(written)?.[1] ?? '';
+  const name = said ? written.replace(PRONOUNS, '').trim() : written;
   let bare = name;
   for (let m = NAME_LETTERS.exec(bare); m && m[1]!.trim().includes(' '); m = NAME_LETTERS.exec(bare)) bare = m[1]!.trim();
+  // Any other letters after a comma ("CSCS", "M.S.", "Ed.D."): capitals or dots, so never a word, and "Jr." and "III" stay.
+  const more = /^([^\s,]+(?: [^\s,]+){1,4})((?:,\s*(?!(?:Jr|Sr|II|III|IV)\b)(?:\p{Lu}[\p{Lu}\d/+-]{1,7}|(?:\p{Lu}\p{Ll}{0,2}\.){2,4}))+)$/u.exec(bare);
+  if (more) bare = more[1]!;
   const letters = name.slice(bare.length).replace(/^[,\s]+/, '');
   // "SGT Marcus Bell", "Mr. Sam Lee": a rank or title before the name isn't part of it either. "Dr. Ana Ruiz" is how a doctor's resume is headed, so it stays.
   const rank = /^((?:SGT|SSG|SFC|MSG|CPL|SPC|PFC|CPT|MAJ|LTC|COL|Sgt|Cpl|Mr|Mrs|Ms|Mx)\.?) (?=\S+ \S)/.exec(bare)?.[1] ?? '';
   if (rank) bare = bare.slice(rank.length + 1);
-  return { name: bare, letters: [/^M(?:rs?|s|x)\b/.test(rank) ? '' : rank, letters].filter(Boolean).join(' | ') };
+  return { name: firstNameFirst(bare), letters: [/^M(?:rs?|s|x)\b/.test(rank) ? '' : rank, letters, said].filter(Boolean).join(' | ') };
 }
 
 /** More than a year between two roles, the later one listed first. Unknown dates decide nothing. */
@@ -890,8 +904,53 @@ function setApart(lines: ResumeLine[]): ResumeLine[] {
   });
 }
 
+const JOB_LABELS: Array<[part: 'title' | 'company' | 'place' | 'dates' | 'start' | 'end' | 'duties', words: string]> = [
+  ['title', '(?:job )?title|position(?: held)?|role'],
+  ['company', 'company(?: name)?|employer(?: name)?|organi[sz]ation'],
+  ['place', '(?:company |job )?location|city(?:,? ?(?:and )?state)?'],
+  ['start', 'start(?: date)?|from'],
+  ['end', 'end(?: date)?|to'],
+  ['dates', 'dates?(?: (?:of employment|employed|worked))?|employment dates|period|duration'],
+  ['duties', '(?:job |key |main )?(?:duties|responsibilities)(?: (?:and|&) (?:duties|responsibilities))?|(?:job )?description'],
+];
+const JOB_LABEL = new RegExp(`(?:^|[\\s|;,•·]+)(?:${JOB_LABELS.map(([part, words]) => `(?<${part}>${words})`).join('|')})\\s*:\\s*`, 'gi');
+
+/**
+ * Jobs written like a form ("Company: Acme Co", "Position: Cook", "Dates: ..."), a line each or several on one: put on
+ * one line the usual way, "Cook | Acme Co | 2019 - 2021". Only where a title and an employer are both labelled.
+ */
+function labelledJobs(lines: ResumeLine[]): ResumeLine[] {
+  const out: ResumeLine[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const job: Record<string, string> = {};
+    let at = i;
+    for (; at < lines.length; at++) {
+      const text = lines[at]!.text;
+      const marks = [...text.matchAll(JOB_LABEL)];
+      if (BULLET.test(text) || marks[0]?.index !== 0) break;
+      const parts = marks.map((m, k) => [Object.entries(m.groups!).find(([, v]) => v)![0], text.slice(m.index + m[0].length, marks[k + 1]?.index).trim()] as const);
+      // The same label again is the next job.
+      if (parts.some(([part]) => part in job)) break;
+      for (const [part, value] of parts) job[part] = value;
+      if ('duties' in job) {
+        at++;
+        break;
+      }
+    }
+    if (!job['title'] || !job['company']) {
+      out.push(lines[i]!);
+      continue;
+    }
+    const dates = job['dates'] || [job['start'], job['end']].filter(Boolean).join(' - ');
+    out.push({ ...lines[i]!, text: [job['title'], job['company'], job['place'], dates].filter(Boolean).join(' | '), cells: undefined, lead: undefined });
+    if (job['duties']) out.push({ ...lines[at - 1]!, text: `• ${job['duties']}`, cells: undefined });
+    i = at - 1;
+  }
+  return out;
+}
+
 export function parseResume(given: ResumeLine[]): ResumeDraft {
-  const input = oneRoleALine(setApart(datesClosed(linkedInFirst(given)))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
+  const input = oneRoleALine(setApart(datesClosed(labelledJobs(linkedInFirst(given))))).filter((l) => !/^(?:[_=~*—–-]{3,}|[\u2E3A\u2E3B\u2500\u2501\u2550\u2015]+)$/.test(l.text) && !REFERENCES.test(l.text.replace(BULLET, '')) && !namesColumns(l));
   const warnings: string[] = [];
   const first = input.find((l) => !DOC_TITLE.test(l.text.trim()))?.text ?? '';
   const seen = new Set<string>();
@@ -906,8 +965,6 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   const all = lines.map((l) => l.text).join('\n');
   const email = all.match(EMAIL)?.[0] ?? '';
   const phone = (all.match(PHONE_ABROAD) ?? all.match(PHONE))?.[0]?.trim() ?? '';
-  const linkedin = all.match(LINKEDIN)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
-  const github = all.match(GITHUB)?.[0]?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') ?? '';
   const { head, runs, above } = sectionsOf(nameFirst(lines));
   const layout: NonNullable<MasterResume['sections']> = [];
 
@@ -916,8 +973,9 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   const biggest = candidates.length ? candidates.reduce((a, b) => (b.size > a.size ? b : a), candidates[0]!) : null;
   // Name and contact details all on one line ("Sam Lee | Dallas, TX | sam@example.com"): the name is its first part.
   const oneLine = head.find((l) => /[|•·]/.test(l.text) && /^\p{L}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,4}$/u.test(l.text.split(/\s*[|•·]/)[0]!));
-  const nameLine = (biggest && biggest.size > 0 ? biggest : candidates[0]) ?? oneLine;
-  const titled = head.map((l) => l.text.trim().match(DOC_TITLE)?.[4]?.trim()).find(Boolean);
+    const titled = head.map((l) => l.text.trim().match(DOC_TITLE)?.[5]?.trim()).find((t) => t && !looksLikeTitle(t));
+  // "Résumé of Maya Torres" in plain text: the line under it is a city, not a name.
+  const nameLine = (biggest && biggest.size > 0 ? biggest : titled ? undefined : candidates[0]) ?? (titled ? undefined : oneLine);
   // "Sam Lee | Dallas, TX": the name is what comes before the first separator; the rest is read as contact details.
   const nameParts = (nameLine?.cells?.join(' | ') ?? nameLine?.text ?? '').split(/\s*[|•·]\s*/);
   // "Maya" over "Torres", both in the biggest type.
@@ -925,14 +983,21 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   const under = nameLine && nameLine.size > 0 ? head[head.indexOf(nameLine) + 1] : undefined;
   const surname = word(nameLine ?? undefined) && word(under) && under!.size === nameLine!.size ? under! : null;
   // "Mei Chen, Data Analyst" in the big type: the name, then what they do.
+  if (nameParts[0]) nameParts[0] = nameParts[0].replace(/^(?:full )?name\s*:\s*/i, '');
+  // "Maya Torres - Registered Nurse", "Maya Torres | QA Engineer".
+  const dashed = /^(\p{Lu}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,3})\s+[–—-]\s+(.+)$/u.exec(nameParts[0] ?? '');
+  const titleBeside = dashed && looksLikeTitle(dashed[2]!) && !looksLikeTitle(dashed[1]!) ? dashed[2]! : '';
+  if (titleBeside) nameParts[0] = dashed![1]!;
   const beside = /^(\p{Lu}[\p{L}.'’-]*(?: [\p{L}.'’-]+){1,3}),\s+(.+)$/u.exec(nameParts[0] ?? '');
-  const does = beside && (beside[2]!.split(' ').length > 1 || beside[2]!.length > 4) && /[a-z]{3}/.test(beside[2]!) && !looksLikeTitle(beside[1]!) ? beside[2]! : '';
-  if (does) nameParts[0] = beside![1]!;
+  const does = beside && (beside[2]!.split(' ').length > 1 || beside[2]!.length > 4) && /[a-z]{3}/.test(beside[2]!) && !looksLikeTitle(beside[1]!) ? beside[2]! : titleBeside || (nameParts[1] && nameParts[1].length <= 60 && looksLikeTitle(nameParts[1]) && !headerLocation(nameParts[1]) && !EMAIL.test(nameParts[1]) ? nameParts[1] : '');
+  if (does && does === beside?.[2]) nameParts[0] = beside[1]!;
   const { name, letters } = lettersOff(nameLine ? [nameParts[0]!, ...(surname ? [surname.text] : [])].join(' ') : (titled ?? ''));
   if (!name) warnings.push('Could not find the name at the top of the resume.');
   // The location comes only from the header block at the very top (the name and contact lines), never from a job below.
   const headerLines = head.filter((l) => l !== nameLine && l !== surname).slice(0, 9);
   const headerText = [...nameParts.slice(1), ...headerLines.map((l) => (l.cells ? l.cells.join(' | ') : l.text))].join(' | ');
+  const linkedin = all.match(LINKEDIN)?.[0]?.replace(/^(?:https?:\/\/)?(www\.)?/i, '').replace(/\/$/, '') ?? profileNamed('linkedin.com/in/', LINKEDIN_NAME, headerText);
+  const github = all.match(GITHUB)?.[0]?.replace(/^(?:https?:\/\/)?(www\.)?/i, '').replace(/\/$/, '') ?? profileNamed('github.com/', GITHUB_NAME, headerText);
   const location = headerLocation(headerText) || (/\bremote\b/i.test(headerText) ? 'Remote' : '');
   // A personal site or portfolio: a web address in the header that isn't the email's, LinkedIn or GitHub.
   const website =

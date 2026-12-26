@@ -26,3 +26,9 @@ export function inState(abbr: string, location: string): boolean {
 export function metroLabel(metroName: string): string {
   return /^dallas[- ]fort worth$/i.test(metroName) ? 'DFW' : metroName.replace(/ area$/i, '');
 }
+
+/** "TX" for "TX", "tx 75001" or "Texas"; empty for anything that is no US state. */
+export function stateCode(written: string): string {
+  const w = written.trim().toLowerCase().replace(/\s+\d{5}(?:-\d{4})?$/, '');
+  return Object.entries(STATE_NAMES).find(([code, name]) => code.toLowerCase() === w || name.toLowerCase() === w)?.[0] ?? '';
+}
