@@ -17,7 +17,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 a{color:inherit;font-weight:650;text-underline-offset:4px}
 [hidden]{display:none!important}
 #room{position:relative;height:100%;min-height:320px;overflow:hidden}
-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity 1s}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;opacity:0;transition:opacity .4s}
 canvas.on{opacity:1}canvas:active{cursor:grabbing}canvas.hit{cursor:pointer}
 #room::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 48% 52%,transparent 45%,#07050cc4 100%)}
 #wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;transition:opacity .2s}
@@ -35,7 +35,16 @@ canvas.on{opacity:1}canvas:active{cursor:grabbing}canvas.hit{cursor:pointer}
 #sound{left:max(12px,calc(3vw - 10px));top:16px;width:44px;justify-content:center;border-radius:50%;color:#c9bdca}#sound:hover{color:#fff}
 #sound .on,#sound[aria-pressed=true] .off{display:none}#sound[aria-pressed=true] .on{display:inline}#sound[aria-pressed=true]{color:var(--amber)}
 #lampkey{left:76px;top:16px;padding:0 16px;border-radius:22px;background:#16121c}#lampkey:not(:focus-visible){opacity:0;pointer-events:none}
-.away #sound,.away #lampkey{display:none}
+.away #sound,.away #lampkey,.away #mood{display:none}
+#mood{left:max(12px,calc(3vw - 10px));top:62px;width:44px;justify-content:center;border-radius:50%;color:#c9bdca}#mood:hover{color:#fff}
+.tag,#who,#hint{transition:opacity .6s,background .15s,color .15s}.intro .tag,.intro #who,.intro #hint{opacity:0;pointer-events:none}
+#os{position:absolute;z-index:3;inset:74px max(16px,7vw) 20px;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;background:#1d5a58 radial-gradient(#2a6f6b 1px,transparent 1.5px) 0 0/6px 6px;border:10px solid #1b1720;box-shadow:0 0 0 6px #b8aa8d,0 0 90px #ffb64840;animation:tube .5s .55s cubic-bezier(.2,.8,.2,1) backwards}
+@keyframes tube{0%{opacity:0;transform:scale(.9,.01);filter:brightness(4)}45%{opacity:1;transform:scale(1,.02);filter:brightness(3)}}
+#os::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:9999;background:repeating-linear-gradient(#0000 0 3px,#0000000f 3px 4px);box-shadow:inset 0 0 70px #0007;border-radius:12px}
+.menu{display:flex;justify-content:space-between;padding:5px 16px;background:var(--case);color:var(--ink);font:600 14px var(--mono);border-bottom:2px solid var(--ink)}
+.icons{position:absolute;left:14px;top:48px;display:grid;gap:12px;z-index:1}.icons button{width:104px;padding:8px 2px;display:grid;justify-items:center;gap:5px;color:#fff;font:600 13px var(--mono);border-radius:6px}.icons button:hover{background:#0004}
+.stage{position:relative;flex:1;margin:12px 14px 12px 132px;min-height:0}
+.app{position:absolute;width:min(400px,68%);max-height:96%;display:flex;flex-direction:column;animation:pop .2s}.app:focus{outline:0}.app .top{touch-action:none;cursor:move}.app .body{padding:16px 18px}.app .item.small{border:0;padding:0}.app .item.small b{font-size:18px}.app .item.small p{font-size:16px}.app .note{margin-top:12px}
 #tip{position:absolute;z-index:5;left:0;top:0;padding:4px 10px;border-radius:6px;background:var(--paper);color:var(--ink);font:600 14px var(--mono);pointer-events:none;white-space:nowrap}
 #who{position:absolute;z-index:2;left:16px;right:16px;bottom:50px;margin:0;text-align:center;font-weight:650;font-size:18px;line-height:1.35;text-wrap:balance;text-shadow:0 1px 6px #000,0 0 18px #000;pointer-events:none}.away #who{display:none}
 #hint{left:0;right:0;bottom:12px;justify-content:center;color:#c9bdca;pointer-events:none;transition:opacity .4s}
@@ -70,6 +79,8 @@ canvas.on{opacity:1}canvas:active{cursor:grabbing}canvas.hit{cursor:pointer}
 summary{cursor:pointer;font-weight:650;min-height:44px;display:list-item;line-height:44px}.flat ul{margin:0;padding-left:20px;color:var(--soft)}.flat li{margin:6px 0}
 @media(orientation:portrait) and (max-width:900px){#win{inset:auto 12px 12px;top:auto;width:auto;transform:none;max-height:62%}.body{padding:20px}.tag{font-size:14px;padding:0 13px 0 10px}}
 @media(max-height:620px) and (orientation:portrait){#hint{display:none!important}#who{bottom:14px;font-size:16px}}
+@media(max-width:760px){#os{inset:74px 12px 16px;border-width:7px}.icons{position:static;grid-auto-flow:column;justify-content:space-around;gap:0;padding:8px 4px 0}.icons button{width:auto;padding:6px 8px}.stage{margin:8px}.app{width:100%;left:0!important;top:0!important;max-height:100%}.app .top{cursor:default}}
+@media(max-height:480px){#os{inset:64px 24px 8px}.icons svg{display:none}.icons button{min-height:44px;align-content:center}}
 @media(max-width:360px){#lite{font-size:13px;right:134px}.cv{padding:0 12px}}
 @media(max-height:480px){#hint{display:none!important}#who{bottom:10px;font-size:15px}#win{top:auto;bottom:10px;transform:none;max-height:calc(100% - 80px)}.body{padding:16px 20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -90,15 +101,17 @@ html.desk #flat,html:not(.desk) #room{display:none}
 <a class="cv" href="Kevin_Tran_Resume.pdf" download="Kevin_Tran_Resume.pdf"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M3 14h10"/></svg>Resume</a>
 <main id="room" aria-label="3D desk">
 <div id="wait"><b>Kevin Tran</b><span>QA analyst</span></div>
-<canvas id="c" role="img" aria-label="A desk by a window with a retro computer, a beetle under glass, a clipboard, a red telephone, a lamp on some books, a plant and a sticky note that says: Hi, I'm Kevin. Thanks for stopping by!"></canvas>
+<canvas id="c" role="img" aria-label="A desk by a window with a retro computer, a beetle under glass, a clipboard, a red telephone, a lamp on some books, a plant, a neon sign, a sleeping gray cat named Milo and a sticky note that says: Hi, I'm Kevin. Thanks for stopping by!"></canvas>
 <div id="tags"></div>
 <button type="button" class="bar" id="lite">Simple version</button>
 <button type="button" class="bar" id="back" hidden>Back to desk</button>
 <button type="button" class="bar" id="sound" aria-label="Click sounds" aria-pressed="false" title="Turn click sounds on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+<button type="button" class="bar" id="mood" aria-label="Change the mood of the room" title="Change the mood"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/></svg></button>
 <button type="button" class="bar" id="lampkey">Turn the lamp off</button>
 <div id="tip" aria-hidden="true" hidden></div>
 <p id="who">2+ years testing banking software. ISTQB certified.</p>
 <div class="bar" id="hint">Pick something on the desk</div>
+<section id="os" aria-label="Projects, on Kevin's computer" hidden></section>
 <section class="win" id="win" tabindex="-1" hidden></section>
 </main>
 <main id="flat" class="flat"><div>
