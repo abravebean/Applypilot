@@ -77,6 +77,25 @@ it('the front desk of an employer that is a clinic is healthcare, a hotel’s is
   expect([...fieldByEmployer([desk, gym, hotel, ...many('Acme Eye Doctors', 'healthcare'), ...many('Acme Inn', 'hospitality')], 4)]).toEqual([[desk, 'healthcare']]);
 });
 
+it('a shift supervisor works where the employer does: at a guard company, a group home or a diner', () => {
+  type Kind = 'hospitality' | 'healthcare' | 'security' | 'operations' | 'finance' | 'sales' | 'admin';
+  const job = (company: string, title: string, field: Kind) => ({ company, title, field });
+  const many = (company: string, field: Kind) => Array.from({ length: 19 }, () => job(company, 'Someone', field));
+  const guards = job('Acme Guards', 'Shift Supervisor - Weekends', 'hospitality');
+  const home = job('Acme Homes', 'House Manager', 'hospitality');
+  const bank = job('Acme Bank', 'Assistant Branch Manager - Elm Street', 'operations');
+  const chain = job('Acme Diner', 'District Manager', 'operations');
+  const stay = [
+    job('Acme Homes', 'Assistant Manager - Food Service', 'hospitality'),
+    job('Acme Diner', 'Shift Supervisor', 'hospitality'),
+    job('Acme Guards', 'District Manager', 'operations'),
+    job('Acme Diner', 'Office Manager', 'operations'),
+    job('Acme Phones', 'Assistant Manager', 'hospitality'),
+  ];
+  const others = [...many('Acme Guards', 'security'), ...many('Acme Homes', 'healthcare'), ...many('Acme Bank', 'finance'), ...many('Acme Diner', 'hospitality'), ...many('Acme Phones', 'sales')];
+  expect([...fieldByEmployer([guards, home, bank, chain, ...stay, ...others], 4)]).toEqual([[guards, 'security'], [home, 'healthcare'], [bank, 'finance'], [chain, 'hospitality']]);
+});
+
 it('a title that names no kind of work takes the one whose jobs ask for the same skills', () => {
   type Row = { field: 'other' | 'finance' | 'trades'; skills: string[] };
   const many = (field: Row['field'], ...skills: string[]) => Array.from({ length: 50 }, (): Row => ({ field, skills }));
