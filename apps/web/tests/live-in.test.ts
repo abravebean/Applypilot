@@ -252,6 +252,10 @@ describe('on the site', () => {
     const office = toJob(raw('You must live in Ohio.', { locations: ['Dallas, TX'], workplace: 'onsite' }), today);
     expect([office.location, (office.flags ?? 0) & FLAG.livesThere]).toEqual(['Dallas, TX', 0]);
   });
+  it('a job in London stays there, whatever the text says of jobs in the US', () => {
+    const text = 'For US-based roles open to remote work, you must live in one of these states: AL, AR, AZ, CO, FL.';
+    expect(toJob(raw(text, { locations: ['United Kingdom - Remote'] }), today)).toMatchObject({ country: 'intl', states: [] });
+  });
   it('a job only for people abroad leaves the US list', () => expect(toJob(raw('Candidates must reside in the Philippines.'), today).country).toBe('intl'));
 });
 
