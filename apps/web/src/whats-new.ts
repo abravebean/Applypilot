@@ -24,6 +24,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'Fewer filled jobs', text: 'Jobs at the biggest chains, like Kroger and Macy’s, now leave the list the day after they are filled.' },
+      { title: 'More jobs like this one', text: 'The link under a job now finds other employers with that work, near it or in the same state.' },
       { title: 'Towns in the right state', text: 'Jobs in towns like Missouri City, Texas no longer also show up when you pick Missouri.' },
       { title: 'School jobs show their town', text: 'About 1,000 school jobs now show their town, and lists for later openings are gone.' },
       { title: 'More jobs that need no degree', text: 'The “No degree” filter finds 3,000 more jobs, like ones that ask for a high school degree or GED.' },
