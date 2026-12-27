@@ -190,12 +190,13 @@ async function main() {
   if (remade) writeFileSync(indexPath, JSON.stringify(known));
   console.log(`logos: ${remade} made smaller`);
 
-  const deadline = Date.now() + Number(flag('minutes', '40')) * 60_000;
   const store = new FileStore(stateDir);
   const boards = await boardOfCompany(store, today);
   const todo = [...boards].filter(([c]) => !known[c] || (!known[c]!.file && daysBetween(known[c]!.checked, today) >= RETRY_DAYS));
   console.log(`logos: ${Object.values(known).filter((e) => e.file).length} saved, ${todo.length} to look up`);
 
+  // From here: reading every board first takes minutes of its own.
+  const deadline = Date.now() + Number(flag('minutes', '40')) * 60_000;
   const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
   const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1, groups: [{ hostSuffix: 'job-boards.greenhouse.io', minIntervalMs: 10_000 }, { hostSuffix: 'careers.hireology.com', minIntervalMs: 1000 }, ...CRAWL_RATE_GROUPS] });
   // The same robots.txt rules as the crawler, from the same saved answers.
