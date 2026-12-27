@@ -269,6 +269,10 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ["Requirements:\n- Valid driver's license with at least 5 years of driving experience", null],
     ["Requirements:\n- Manage your own route. Must have a valid Florida driver's license, at least 5 years of driving experience, and a clean driving record.", null],
     ['Requirements:\n- CDL license with 2 years of driving experience', 2],
+    // The 15 years stand in for the degree; the three are asked of everyone.
+    ["Qualifications\n- Education: Minimum of 15 years of accounting experience or a Bachelor's degree in finance.\n- Experience: Minimum of three years of audit experience", 3],
+    ["Requirements:\n- 5 years of experience or a Bachelor's degree", 5],
+    ["Requirements:\n- Bachelor's degree and 5 years of experience or a Master's degree\n- 2 years of leadership experience", 5],
     // How long someone has had a license is not work they have done, also in a driver's job.
     ['Drive railroad crews on their route. You must\n- Have a minimum of 3 years driving experience (personal or work-related)', null],
     ["Truck driver\n- Valid non-CDL driver's license with at least 2 consecutive years of licensed driving.", null],

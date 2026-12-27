@@ -301,6 +301,11 @@ describe('first jobs', () => {
     expect(at('Certified Occupational Therapy Assistant')).toBe('entry');
     expect(at('Senior Physical Therapist')).toBe('senior');
   });
+  it('are entry level when a year or two may come from internships, but not a second-step title', () => {
+    const at = (title: string) => toJob({ ...raw(1), title, description: 'Requirements:\n- 1+ years of design experience (internships and student projects count)', yearsMin: 1 } as IndexedJob, '2026-12-20').level;
+    expect(at('Mechanical Design Engineer')).toBe('entry');
+    expect(at('Mechanical Design Engineer II')).toBe('mid');
+  });
   it('are entry level when the employer picked that on its board, unless the title or the text asks for more', () => {
     const said = (title: string, yearsMin: number | null) => toJob({ ...raw(1), title, description: yearsMin ? `Requirements:\n- ${yearsMin} years of experience` : 'Join our team.', yearsMin, starter: true } as IndexedJob, '2026-12-20').level;
     expect(said('Lawn Care Technician', null)).toBe('entry');

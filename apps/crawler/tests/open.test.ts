@@ -489,10 +489,19 @@ describe('hands-on work a board calls remote', () => {
     expect(handsOnPlaces('Behavior Technician', 'You will run sessions by telehealth.', at)).toBeNull();
   });
   const LONG = 'You will plan the day, keep good notes and work with a kind team. '.repeat(12);
-  it.each(['Middle School Teacher for the 2027-2028 SY', 'Physical Therapist - Home Health', 'Licensed Practical Nurse', 'Safety Coordinator', 'Commercial Roof Inspector', 'In-Home Sales Representative'])('%s: done in its town when a long text never speaks of remote work', (t) => {
+  it.each(['Middle School Teacher for the 2027-2028 SY', 'Physical Therapist - Home Health', 'Licensed Practical Nurse', 'Safety Coordinator', 'Commercial Roof Inspector', 'In-Home Sales Representative', 'RN - Obstetrical Unit/Med/Surg', 'Clinical Nursing Instructor (RN) Part-Time'])('%s: done in its town when a long text never speaks of remote work', (t) => {
     expect(handsOnPlaces(t, LONG, at)).toEqual([at[0]]);
     expect(handsOnPlaces(t, `${LONG} You will see patients by telehealth from home.`, at)).toBeNull();
     expect(handsOnPlaces(t, 'A short text.', at)).toBeNull();
+  });
+  it('a welder or a showroom lead is where the work is, also at a company that calls itself remote', () => {
+    for (const t of ['Welder', 'LA Showroom Shift Lead']) expect(handsOnPlaces(t, `${LONG} We are a remote-first company. This is a remote role.`, at), t).toEqual([at[0]]);
+    expect(handsOnPlaces('Showroom Sales Director', `${LONG} This is a remote role.`, at)).toBeNull();
+  });
+  it('believes "Remote Position: No" over the board', () => {
+    expect(settleWorkplace('Payroll Clerk', 'Shift: Day\nRemote Position: No\nWe hire a clerk.', 'remote')).toBe('onsite');
+    expect(settleWorkplace('Payroll Clerk', 'This role is fully remote: no on-site work required.', 'remote')).toBe('remote');
+    expect(settleWorkplace('Payroll Clerk', 'Shift: Day\nRemote Position: Yes\nWe hire a clerk.', 'remote')).toBe('remote');
   });
   it.each(['Registered Nurse Case Manager', 'Virtual Middle School Teacher', 'Safety Consultant', 'Civil Engineer', 'Account Manager'])('%s stays as the board says', (t) => expect(handsOnPlaces(t, LONG, at)).toBeNull());
 });

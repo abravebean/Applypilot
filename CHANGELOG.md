@@ -37,6 +37,8 @@ What changed for people using ApplyPilot, newest first.
 - **"Driver's license required, CDL preferred"**: 122 jobs now say they ask for a driver's license; the wish for a CDL had hidden it.
 - **"New grads welcome" means entry level**: about 2,000 more jobs whose posting says new graduates may apply (therapists, nurses, hair stylists) now show and are found under entry level. Doctors, dentists and vets are left out.
 - **Years with a license are not work experience**: about 300 driver and care jobs that ask "3 years driving experience (personal or work-related)" no longer say 3 years of experience are asked.
+- **Internships and student teaching count**: about 420 jobs that ask for a year or two "including internships" or "one year student teaching or approved internship" (SpaceX, Texas schools) now show and are found under entry level.
+- **Nurses and welders are not remote**: 16 hospital nurse, nursing school, showroom and welding jobs their boards called remote now show where the work is. "Remote Position: No" is believed over the board.
 - **"FT" and "PT" at the end of a title**: about 680 jobs like "Product Demonstrator PT" (Acosta, Michaels, FedEx) now show as full-time or part-time.
 - **A diploma or a degree**: about 270 jobs, many of them nursing, take a diploma, college credits or years of work on one line "or" a degree on the next. They no longer say a degree is required.
 - **Long-term substitutes are temporary jobs**: about 1,000 school jobs like "Long Term Substitute, Grade 4" now show under temporary work, not only full-time.

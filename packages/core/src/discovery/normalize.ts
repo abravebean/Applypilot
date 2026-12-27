@@ -390,6 +390,8 @@ const HIGHER_DEGREE = /\b(?:master\S*|MS|M\.S\.|MA|MSc|MBA|JD|J\.D\.|ph\.?\s?d|d
 const OR_ELSE = /\bor(?: (?:at least|a|an|minimum|min\.?|of|equivalent)){0,4}\s*\(?$/i;
 /** "Bachelor's degree, or 8+ years of field sales leadership": years for people without the degree. */
 const OR_DEGREE = /\b(?:degree|bachelor['’]?s|diploma)\b[^.;\n\d]{0,70}\bor (?:(?:at least|an?|minimum|min\.?|of|equivalent|relevant) ){0,4}\(?$/i;
+/** "15 years of accounting experience or a Bachelor's degree in finance": the same, said the other way around. */
+const OR_THE_DEGREE = /^[^.;\n\d]{0,90}\bor (?:an? |the )?(?:completed |related |relevant |accredited |college |university |four[- ]year |4[- ]year )*(?:bachelor['’]?s?|associate['’]?s?|degree|BA|BS)\b(?! or (?:higher|equivalent) (?:and|with))/i;
 /** "Six months to one year of related experience": less than a year will do. */
 const MONTHS_TO = /\bmonths?\s*(?:to|-|–|or)\s*(?:an? )?$/i;
 /** A most, not a least: "must have fewer than two years of full-time work". */
@@ -500,7 +502,8 @@ export function extractYearsRequired(text: string): number | null {
       const named = degreeIn(part.slice(from, at));
       const degree = named ?? degreeIn(next);
       from = ask.end + (named || !degree ? 0 : next.length);
-      if (OR_DEGREE.test(part.slice(0, at)) && !asks.some(([, o]) => o !== ask)) noDegree.push(ask.n);
+      const orDegree = OR_DEGREE.test(part.slice(0, at)) || (!named && !degreeIn(part.slice(0, at)) && OR_THE_DEGREE.test(part.slice(ask.end)));
+      if (orDegree && !asks.some(([, o]) => o !== ask)) noDegree.push(ask.n);
       else if (degree) byDegree.push({ n: ask.n, degree });
       else plain.push(ask.n);
     });
@@ -571,6 +574,15 @@ const SAID_ENTRY = new RegExp(
   'iu',
 );
 export const saysEntryLevel = (text: string): boolean => says(SAID_ENTRY, text) && !/\b(?:not|isn['’]t|beyond|than) (?:an? )?entry[- ]level\b/i.test(text);
+
+/** "2+ years of experience (internships and thesis work acceptable)", "1+ years via work, research-based student experience or both". */
+const STUDENT_YEARS =
+  /\b(?:1|2|one|two)\)?\s?\+?(?:\s?(?:-|–|to)\s?\d)?\s?\+? years?['’]?(?:[^.;\n]{0,170}?(?:\(|\/|\b(?:or|and|including|through|via)\s|[,;]\s)[^.;\n()]{0,70}?| of )\b(?:internships?|co-?ops?|student (?:experience|projects?|project teams?)|(?<!non-)academic (?:projects?|research|lab\w*)|thesis|course ?work|school projects?)\b[^\n]{0,60}/i;
+/** True when a job that asks for a year or two counts what someone did as a student. */
+export const countsStudentYears = (text: string): boolean => {
+  const said = says(STUDENT_YEARS, text) ? STUDENT_YEARS.exec(text)![0] : '';
+  return Boolean(said) && !/\bnon-?internships?\b|n['’]t\b|\b(?:not|desired|excluding|exclud\w+|without|outside of)\b|\b(?:preferred|a plus|supervis\w+|mentor\w*|manag\w+)\b/i.test(said);
+};
 
 /** "You cannot do this job with no logistics knowledge at all", below "experience is not required to apply". */
 const NOT_WITHOUT = /\b(?:cannot|can['’]t|can not|won['’]t be able to) do (?:this|the) (?:job|work|role) (?:without|with no|with zero)\b[^.\n]{0,40}\b(?:knowledge|experience|background)\b/i;
