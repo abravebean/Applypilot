@@ -38,6 +38,8 @@ describe('what a posting offers', () => {
       'We will consider for employment qualified applicants with arrest and conviction records.',
       'Qualified applicants with criminal histories will be considered.',
       'Applicants with a felony conviction are encouraged to apply.',
+      'Qualified applications with arrest or conviction records will be considered for employment in accordance with the Los Angeles County Fair Chance Ordinance.',
+      'We consider everyone without regard to race, color, religion, sex, age, national origin, disability, veteran status, or any other protected characteristic under federal, state, or local law, including those with a criminal history, in a manner consistent with the law.',
       'We are a second chance employer',
       'We will consider applicants under the San Francisco Fair Chance Ordinance',
       'We are a background-friendly workplace',
@@ -87,4 +89,17 @@ describe('benefits of a part-time job', () => {
     expect(offersRetirement('Full-time only:\n- 401(k) with match', true)).toBe(false);
     expect(offersRetirement('- 401(k) for everyone\nFull-time only:\n- Pension', true)).toBe(true);
   });
+});
+
+it('a promise made only to applicants in one place says nothing about a job elsewhere', () => {
+  const heading = 'Los Angeles Unincorporated County Candidates Only: Qualified applicants with arrest or conviction records will be considered for employment.';
+  expect(considersRecord(heading, ['TX'])).toBe(false);
+  expect(considersRecord(heading, ['CA', 'TX'])).toBe(true);
+  expect(considersRecord(heading)).toBe(true);
+  expect(considersRecord('San Francisco Residents Only\nWe will consider qualified applicants with arrest and conviction records.', ['NJ'])).toBe(false);
+  expect(considersRecord('Pursuant to the San Francisco Fair Chance Ordinance, we will consider qualified applicants with arrest and conviction records.', ['TX'])).toBe(true);
+  // The name of the law alone promises nothing.
+  expect(considersRecord('The background check follows the California Fair Chance Act.')).toBe(false);
+  expect(considersRecord(`${heading.slice(0, -1)} in accordance with the Los Angeles County Fair Chance Ordinance for Employers.`, ['TX'])).toBe(false);
+  expect(considersRecord('Our Fair Chance policy: people with a criminal record are encouraged to apply.', ['TX'])).toBe(true);
 });

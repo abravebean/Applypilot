@@ -27,3 +27,9 @@ describe('postings whose pay is all commission', () => {
     'Salary plus uncapped commission.',
   ])('no: %s', (line) => expect(paysOnlyCommission('Sales Rep', `Join us.\n${line}`)).toBe(false));
 });
+
+it.each([
+  "An aggressive pay plan. It isn't straight commission.",
+  'Build toward $150,000+ as you advance to a full commission role.',
+  'Compensation: $140,000-$180,000 + 100% commission',
+])('no: %s', (line) => expect(paysOnlyCommission('Sales Rep', line)).toBe(false));

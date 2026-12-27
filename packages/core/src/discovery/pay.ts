@@ -419,7 +419,7 @@ export function workplaceOf(locations: string[], text: string): Workplace {
 const ALL_COMMISSION =
   /\b(?:100\s?%|100 percent|straight|purely|strictly|solely|entirely) commission(?:s|ed)?\b|\bcommission[- ]only\b|\b(?:full|fully) commission(?:ed)? (?:structure|only|pay|based|role|position)\b|\buncapped, full commission\b|\b1099\b[^.\n]{0,40}\bcommission[- ]based\b|\bcommission[- ]based\b[^.\n]{0,10}\b1099\b/i;
 /** One way to be paid among others, or about something else than this job's pay. */
-const NOT_ALL = /\b(?:options?|optional|or (?:salary|hourly|base)|base (?:salary )?(?:plus|\+|and|or)|experience|whichever|not (?:a )?(?:100|commission)|cycle|credit)\b/i;
+const NOT_ALL = /\b(?:options?|optional|advanc\w+|promot\w+|(?:is|are)n['’]t|or (?:salary|hourly|base)|base (?:salary )?(?:plus|\+|and|or)|experience|whichever|not (?:a )?(?:100|commission)|cycle|credit)\b|\d[k+]? ?\+ ?(?:\d+ ?% )?commission/i;
 /** "You keep 60% of the dispatch fee. Earnings are not guaranteed": commission by another name. */
 const SHARE_OF_FEES = /\byou(?:r share is|r cut is| keep| earn| receive| get) (?:[\w-]+ ){0,3}\d{1,2}\s?% of (?:each|every|the|all) (?:[\w-]+ ){0,2}(?:fees?|sales?|commissions?|premiums?)\b/i;
 const NOT_PROMISED = /\b(?:nothing is|not|no) guaranteed?\b|\bwhat you (?:make|earn) depends\b/i;

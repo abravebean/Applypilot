@@ -37,6 +37,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- "Hiring right away" came from "meeting the women's immediate needs", and "considers people with a record" from a line for Los Angeles applicants, on a job in Oregon. A promise has a "to whom": read the words around it and where the job is. (#494)
 - Teachers were shown as contract work ("Contract Length: 186 days"), and a job as needing no experience above a line that asks for it. A word means what its trade means by it: read each label's evidence by kind of employer. (#493)
 - "Hill, NC" for Chapel Hill: the school's page breaks its address inside the town's name, and our test page was tidy. Look every town a new source gives up on the map, and read the ones it lacks. (#492)
 - The site could not publish for an hour: a name was read above the line that makes it, only when a job had closed, and no test built a site with a closed job. Give the build test one of every state a job can be in. (#490)
