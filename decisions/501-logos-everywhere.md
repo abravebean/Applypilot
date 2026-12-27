@@ -1,4 +1,4 @@
-# 498: Company logos on every list
+# 501: Company logos on every list
 
 Kevin (Dec 26 2026): "how come i dont see the company profile pictures as well". Lists ranked by a resume showed only
 initials, because asking for one logo at a time would tell the host which jobs matched (decision 48). That still holds.
