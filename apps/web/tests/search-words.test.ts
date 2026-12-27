@@ -33,6 +33,15 @@ describe('search words', () => {
     expect(found('qa', ['Quality Manager', 'QA Engineer'])).toEqual(['QA Engineer', 'Quality Manager']);
   });
 
+  it('the work in the plural finds titles in the singular, but words of their own stay as they are', () => {
+    expect(found('nurses', ['Registered Nurse', 'Nurses', 'Nursery Hand'])).toHaveLength(2);
+    expect(found('drivers', ['Delivery Driver', 'Driverless Car Engineer', 'CDL Drivers'])).toHaveLength(2);
+    expect(found('registered nurses', ['Registered Nurse - ICU', 'Nurse Aide'])).toEqual(['Registered Nurse - ICU']);
+    for (const [q, title] of [['electricians', 'Electrician'], ['internships', 'Internship, Marketing'], ['medical assistants', 'Medical Assistant'], ['managers', 'Store Manager'], ['cooks', 'Line Cook'], ['mechanics', 'Diesel Mechanic']] as const) expect(found(q, [title]), q).toEqual([title]);
+    expect(found('sales', ['Sale Barn Hand', 'Sales Associate'])).toEqual(['Sales Associate']);
+    expect(found('operations', ['Operation Clerk', 'Operations Lead'])).toEqual(['Operations Lead']);
+  });
+
   it('a longer word that is other work is not the word', () => {
     expect(found('office', ['Security Officer', 'Office Manager'])).toEqual(['Office Manager']);
     expect(found('writer', ['Insurance Underwriter', 'Grant Writers'])).toEqual(['Grant Writers']);
