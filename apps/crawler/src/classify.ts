@@ -656,6 +656,9 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['it', /\bchief information officer\b/i],
   ],
   admin: [
+    // Who plans the day at a home for older people, and who helps them through it.
+    ['healthcare', /\bresident (?:engagement|lifestyle|life|program|enrichment)\w* (?:assistant|coordinator|aide|associate)\b|\bresident assistants?\b.*\bmed(?:ication)? ?(?:tech|aide)|\bpersonal services assistant\b/i],
+    ['hospitality', /\bfr(?:o)?nt end lead\b|^store assistant\b/i],
     ['hospitality', /\b(?:meat|produce|seafood|bakery|grocery|prepared foods)\b.*\bteam leader\b|\bpersonal training lead\b/i],
     ['it', /\bsys admin\b/i],
     // Shipments, stock and forklifts, not office work.
@@ -695,6 +698,8 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', /\(hse\)/i],
   ],
   people: [
+    // Kohl's "Early Talent - 2027 - D63 San Francisco Bay - Store Leadership Trainee" runs a store.
+    ['hospitality', /\bstore (?:leadership|management|manager) (?:trainee|intern)\b/i],
     ['sales', /\bbenefits producer\b/i],
     ['healthcare', /\brecruiting\b.*\bcaregivers\b/i],
     ['trades', /\bbody shop manager\b/i],
@@ -853,6 +858,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', /^research technician\b/i],
     ['software', /\bsoftware engineer\b/i], ['legal', /\bgovernment affairs\b/i]],
   data: [
+    ['software', /^(?!.*\bdata\b).*\((?:jr\.?|sr\.?|junior|senior)? ?software engineer\)/i],
     ['sales', /\binside sales\b/i],
     ['finance', /^(?!.*\b(?:data|analytics engineer|systems?|contract|user|paid|NIH|NAVSEA|specialist|intelligence|product|scientist)\b).*\b(?:M ?& ?A|mergers (?:and|&) acquisitions|corporate development|treasury|strategic finance|corporate finance|asset-backed finance|finance operations|accounting (?:operations|(?:& |and )?reporting)|technical accounting|project accounting)\b/i],
     ['security', /\bmalware analyst\b/i],
@@ -887,6 +893,7 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['hospitality', /\bsous[- ]chef\b/i],
   ],
   qa: [
+    ['engineering', /\b(?:electromagnetic|EMI|EMC|mission systems|space environments)\b.*\btest engineers?\b/i],
     ['engineering', /^(?!.*\b(?:software|automation|qa|sdet|quality|firmware|cloud|inspector)\b).*(?:\b(?:electrical|electronics|propulsion|flight|avionics|battery|hardware|mechanical|structur\w+|vehicle|engine|hvac|rf|antenna|thermal|vibe|fluids|optical|photonics?|robotics|reactor|hvdc|pcb|radar|manufacturing|production|motorized|power|starship|falcon|dragon|starlink)\b.*\btest(?:ing)?\b.*\b(?:engineers?|engineering|engr|technicians?|technologist|tech|specialist|intern)\b|\btest(?:ing)?\b.*\b(?:engineers?|engineering|technicians?|tech|specialist)\b.*\b(?:electrical|electronics|propulsion|avionics|batter(?:y|ies)|hardware|mechanical|vehicle|thermal|fluids|power|hvdc|pcb|starship|falcon|dragon|starlink|reactor|environmental)\b)/i],
     ['education', /\btest center manager\b/i],
     ['hospitality', /\bcosmetology\b/i],
@@ -930,6 +937,13 @@ const SECOND_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['legal', MONEY_CRIME],
     ['trades', /\b(?:build|integration|prefabrication|fabrication) (?:supervisor|foreman)\b|\bprefabrication manager\b/i],
     ['healthcare', /^\W*elder (?:associate|assistant|care)\b/i],
+    // Parcel companies: who moves the trailers and boxes, and who runs the belts. "Veh Tech" and "PH" are FedEx's own short forms.
+    ['trades', /^PH\b.*\bswitcher\b|\b(?:yard|trailer) switcher\b|\bveh(?:icle)? tech\b|\b(?:DC|distribution center) worker\b|^chemical processor\b|\bFPI processor\b|\bintermodal service employee\b|^printer(?: [I1]+)?$/i],
+    ['operations', /\b(?:preload|hub|(?:local|twilight|night|sunrise|day) sort|air ramp|ramp|dock) supervisor\b|\bops supervisor\b|\blinehaul\b|^first officer\b|\b(?:DC|distribution center) lead\b/i],
+    ['security', /\bwatchm[ae]n\b/i],
+    // Shops: frames at Michaels, tags and tills at Dollar General ("Recpricing Lead Assoc-DG MKT"), photos at Walgreens.
+    ['hospitality', /^(?:framing|frame|floor) manager$|\bDG MKT?\b|\bfr(?:o)?nt end\b|^photo specialist$|^key (?:team leader|holder)\b|^market associate$|^counter$|\bfresh cuts\b|\bstretch spec\w+/i],
+    ['healthcare', /^(?:director|manager|coordinator) of (?:activities|life enrichment|resident (?:life|engagement|programs?))\b/i],
   ],
 };
 
@@ -1463,7 +1477,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
     return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && !ON_THE_SPOT.test(title) && says(HYBRID_HERE, text)) || (!isHandsOn(title, text) && (lineSaysHybrid(text) || (!ON_THE_SPOT.test(title) && (jobIsHybrid(text) || daysAtHome(text))))) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
-    if (AT_SEA.test(title) || AT_SEA.test(text)) return 'onsite';
+    if (AT_SEA.test(title) || AT_SEA.test(text) || goesToHomes(title, text)) return 'onsite';
     const said = text.replace(REMOTE_ELSEWHERE, ' ');
     if (lineSettles(said, false)) return 'onsite';
     // "San Francisco, CA (in office 3 days a week)", though the company calls itself remote-first further down.
@@ -1479,6 +1493,11 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
 
 /** "Location: Shipboard", "Cruise Ship Art Coordinator": home is where the crew is not. */
 const AT_SEA = /\blocation:\s*(?:shipboard|on ?board)\b|^cruise ship\b/i;
+
+/** "This is a travel role that requires on-site visits to participants homes", a therapist's helper "providing in-home services": at the patient's home, not the worker's own. */
+const CARES_IN_PERSON = /\b(?:nurse|rn|lpn|therapist|therapy assistant|phlebotomist|caregiver|aide|rbt|bt|behaviou?r (?:technician|therapist))s?\b/i;
+const AT_THEIR_HOME = /\b(?:on-?site visits? to|travel(?:ing)? to|drive to|visit(?:ing)?|equipment in|in) (?:our |the |a )?(?:patients?|clients?|participants?|members?)['’]?s?['’]? homes?\b|\bproviding in-home (?:\w+ )?services\b|\bindividualized in-home therapy\b/i;
+const goesToHomes = (title: string, text: string): boolean => CARES_IN_PERSON.test(title) && !/\b(?:tele\w*|virtual\w*|triage)\b/i.test(title) && AT_THEIR_HOME.test(text) && !/\b(?:telehealth|telemedicine|virtual(?:ly)?|100% remote|fully remote)\b/i.test(text);
 
 /** Work done with the hands, where the customer, the building or the truck is. */
 const HANDS_ON =

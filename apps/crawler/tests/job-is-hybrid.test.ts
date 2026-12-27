@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { settleWorkplace } from '../src/classify.ts';
 
 // Jobs shown as on-site whose own text calls them hybrid. Wordings from live postings, December 2026.
@@ -62,3 +62,17 @@ it.each([
   'Hybrid availability: 5 days/week in our office for the first 6 months; then 4 days in person and 1 day remote.',
   'You may be eligible for the option to work remotely one day a week.',
 ])('days at home only later or perhaps: %s', (line) => expect(settleWorkplace('Account Manager', `Acme is hiring.\n${line}\nRequirements`, 'onsite')).toBe('onsite'));
+
+describe('care given at the patient’s home', () => {
+  const place = (title: string, line: string) => settleWorkplace(title, `Acme cares for people.\n${line}\nRequirements`, 'remote');
+  it.each([
+    ['Per Diem Clinical Research Nurse - Home Visits', 'This is a travel role that requires on-site visits to participants homes.'],
+    ['Per Diem Respiratory Therapist', 'Reliable transportation and the ability to travel to patients’ homes within the assigned service area.'],
+    ['Bilingual Behavior Therapist', 'We are looking for people to join our team, providing in-home services in the Baltimore area.'],
+  ])('%s is not remote', (title, line) => expect(place(title, line)).toBe('onsite'));
+  it.each([
+    ['Triage Nurse', 'Our clinicians visit patients in their homes; you answer their calls.'],
+    ['Registered Nurse', 'You care for patients by telehealth while our paramedics travel to patients’ homes.'],
+    ['Software Engineer', 'Our nurses travel to patients’ homes.'],
+  ])('%s stays remote', (title, line) => expect(place(title, line)).toBe('remote'));
+});

@@ -106,3 +106,13 @@ it.each([
   ['Aircraft Structural Mechanic', 'trades'], ['Mechanical Helper', 'trades'], ['Lead, Inspector/Packer', 'trades'], ['Fracture Mechanics Consultant', 'engineering'], ['Engineering Helper', 'engineering'], ['Survey Crew Chief', 'engineering'],
   ['Electrical Engineer', 'engineering'],
 ] as const)('%s is %s, as its employer means it', (title, field) => expect(fieldOf(title)).toBe(field));
+
+it.each([
+  // Short forms of FedEx, UPS and Dollar General
+  ['PH - Switcher PT', 'trades'], ['Veh Tech/Trainee-1', 'trades'], ['Part Time Preload Supervisor', 'operations'], ['PT Hub Supervisor', 'operations'], ['Ops Supervisor - Station', 'operations'],
+  ['Field Linehaul Support Rep-5', 'operations'], ['Recpricing Lead Assoc-DG MKT', 'hospitality'], ['Assistant FRNT End Lead Assoc-DG MK', 'hospitality'], ['Framing Manager', 'hospitality'],
+  ['Early Talent - 2027 - D63 San Francisco Bay - Store Leadership Trainee', 'hospitality'], ['Early Talent Recruiter', 'people'],
+  // Homes for older people
+  ['Resident Engagement Assistant', 'healthcare'], ['Resident Assistants/ Med Techs', 'healthcare'], ['Director of Activities', 'healthcare'], ['Resident Services Coordinator', 'admin'],
+  ['Electromagnetic Effects Test Engineer', 'engineering'], ['Test Engineer', 'qa'], ['Analyst (Jr Software Engineer)', 'software'],
+] as const)('%s is %s, spelled out', (title, field) => expect(fieldOf(title)).toBe(field));
