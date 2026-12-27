@@ -139,11 +139,12 @@ function asItStands(text: string): string | undefined {
   const [, name, end] = /^([^,()]+),\s*([^,]+?)(?:,\s*(?:USA?|United States(?: of America)?))?$/.exec(text.trim()) ?? [];
   const state = end && CODE.get(end.trim().toLowerCase());
   const key = state && `${cityKey(name!)}, ${state}`;
-  return key && (MORE.has(key) || TOWNS_AFTER_ALL.has(key)) ? spelled(name!.trim(), state) : undefined;
+  // "Truth or Consequences" and "King and Queen Court House" are one town each.
+  return key && (MORE.has(key) || TOWNS_AFTER_ALL.has(key) || (/ (?:and|or|&) /i.test(name!) && known(name!, state))) ? spelled(name!.trim(), state) : undefined;
 }
 
 /** What a board writes in the town's box when it means none. */
-const NO_TOWN = /^(?:state ?wide|upstate(?: new york)?|surrounding areas?|varies|(?:customer|client|contractor) site\b.*|multiple cities|flexible|preserve|field|federal|headquarters?|independently contracted|(?:eastern|central|mountain|pacific) time zone|(?:east|west) coast|dmv|pnw|apac|emea|hotel|events|socal|norcal|hospital systems|other|amer|.* division)$/i;
+const NO_TOWN = /^(?:state ?wide|canada|upstate(?: new york)?|surrounding areas?|varies|(?:customer|client|contractor) site\b.*|multiple cities|flexible|preserve|field|federal|headquarters?|independently contracted|(?:eastern|central|mountain|pacific) time zone|(?:east|west) coast|dmv|pnw|apac|emea|hotel|events|socal|norcal|hospital systems|other|amer|.* division)$/i;
 /** What stands behind a town in an office's name: "Dearborn Center", "Montclair Warehouse", "Phoenix Premium Outlet". */
 const OFFICE_AFTER = /^(?:(?:surgery |premium |distribution )?(?:center|outlets?)|branch|lab|campus|warehouse|colocation|factory|city|surroundings|local|hq|north|south|east|west|midtown|downtown)$/i;
 /** Towns whose name is the last word of many other names: "Dinosaur National Monument", "Yakima Valley", "Little Havana". */

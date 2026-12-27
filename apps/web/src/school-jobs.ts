@@ -32,6 +32,10 @@ const HELPS_PUPILS = /\b(?:student|classroom|bilingual|special (?:needs|ed(?:uca
 
 export const isSchool = (company: string): boolean => A_SCHOOL.test(company) && !NOT_FOR_CHILDREN.test(company);
 
+/** "Contract Length: 186 days", "10-month contract": how many days of the year a school's own staff work, not a job that ends. */
+const SCHOOL_YEAR = /\bcontract (?=(?:length|duration|term)\b)|(?<=\b(?:9|10|10\.5|11|12)[ -]?months? )contract\b/gi;
+export const withoutSchoolYear = ({ company, description }: Pick<IndexedJob, 'company' | 'description'>): string => (isSchool(company) ? description.replace(SCHOOL_YEAR, '') : description);
+
 export function fieldAtSchool({ company, title }: Pick<IndexedJob, 'company' | 'title'>, field: Field): Field {
   if (field === 'education' || OFFICE.test(title) || !isSchool(company)) return field;
   if (RUNS_THE_SCHOOL.test(title)) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fieldAtSchool, isSchool } from '../src/school-jobs.ts';
+import { fieldAtSchool, isSchool, withoutSchoolYear } from '../src/school-jobs.ts';
+import { FLAG, postingFlags } from '../src/shared.ts';
 import type { Field } from '../../crawler/src/types.ts';
 
 const at = (title: string, field: Field, company = 'Marlow Independent School District'): Field => fieldAtSchool({ company, title }, field);
@@ -58,4 +59,12 @@ describe('fieldAtSchool', () => {
     expect(at('Counselor', 'healthcare', 'Marlow Recovery Center')).toBe('healthcare');
     expect(at('Principal', 'finance', 'Northwind Capital')).toBe('finance');
   });
+});
+
+it('how much of the year a teacher works is no contract job', () => {
+  const contract = (company: string, description: string) => (postingFlags(withoutSchoolYear({ company, description })) & FLAG.contract) !== 0;
+  expect(contract('Pine Hollow School District', 'Contract Length: 186 days\nTeach fourth grade.')).toBe(false);
+  expect(contract('Pine Hollow Public Schools', '10-month contract, salary schedule B.')).toBe(false);
+  expect(contract('Pine Hollow School District', 'This is a temporary position for a leave.')).toBe(true);
+  expect(contract('Acme Learning', '12-month contract, may be extended.')).toBe(true);
 });
