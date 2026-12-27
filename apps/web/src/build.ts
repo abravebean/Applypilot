@@ -32,6 +32,7 @@ import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES } from './near.ts';
 import { oneRole } from './one-role.ts';
+import { HOME_SHAPE } from './home-shape.ts';
 import { homeStates } from './home-state.ts';
 import { withWorkingLink } from '@applypilot/crawler/src/links.ts';
 import { workingUrl } from '@applypilot/core/discovery/working-url.ts';
@@ -484,12 +485,12 @@ function page(opts: { /** What a shared link says and shows, where the page's ow
   const canonical = SITE_URL ? `<link rel="canonical" href="${SITE_URL}${opts.path}">` : '';
   return `<!doctype html>
 <html lang="${opts.lang ?? 'en'}" data-v="${DATA_V}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${g ? ' https://accounts.google.com/gsi/client' : ''}${opts.path === '/phone/try/' ? " 'unsafe-inline'" : sha(THEME_NOW) + sha(oldNow(!opts.path.startsWith('/phone/')))}${opts.path === '/' ? sha(HOME_NOW) : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; img-src 'self' data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'${g ? ' https://accounts.google.com/gsi/style' : ''}; script-src 'self'${g ? ' https://accounts.google.com/gsi/client' : ''}${opts.path === '/phone/try/' ? " 'unsafe-inline'" : sha(THEME_NOW) + sha(oldNow(!opts.path.startsWith('/phone/')))}${opts.path === '/' ? sha(HOME_NOW) + sha(HOME_SHAPE) : ''} blob: 'wasm-unsafe-eval' 'unsafe-eval'; connect-src 'self'${opts.path === '/feedback/' || opts.path === '/job/' ? ' https://formsubmit.co' : ''}${g ? ' https://accounts.google.com/gsi/' : ''};${g ? ' frame-src https://accounts.google.com/gsi/;' : ''} worker-src 'self' blob:; form-action 'self' https://formsubmit.co">
 <meta name="referrer" content="strict-origin-when-cross-origin"><script>${THEME_NOW}</script><script>${oldNow(!opts.path.startsWith('/phone/'))}</script>
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
 ${opts.path === '/' ? `<script>${HOME_NOW}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="preload" href="${BASE}gabarito.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="${BASE}favicon.svg?v=${ICON}" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico?v=${ICON}" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png?v=${ICON}"><meta name="apple-mobile-web-app-title" content="${NAME}"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.share?.title ?? opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.share?.description ?? opts.description)}">${opts.lang === 'es' ? '<meta property="og:locale" content="es_US">' : ''}${SITE_URL ? shareImage(opts.image ?? 'share') : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${['assets/theme.js', ...(opts.scripts ?? [])].flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
-</head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}${opts.start ? ` data-start="${opts.start}"` : ''}>
+</head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}${opts.start ? ` data-start="${opts.start}"` : ''}>${opts.path === '/' ? `<script>${HOME_SHAPE}</script>` : ''}
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
 <a class="brand" href="${BASE}"><img class="brand-mark" src="${BASE}favicon.svg?v=${ICON}" alt="" width="26" height="26"> applypilot</a>
@@ -638,7 +639,7 @@ write(
     // The page is the same file for every job, so a shared link can't name the one behind it.
     share: { title: `See this job on ${NAME}`, description: 'Pay, place and what they ask for. Apply on the company’s own site. Free, no account.' },
     scripts: ['assets/early.js', 'assets/job.js'],
-    body: `<div class="wrap narrow" id="job"><p class="muted">Loading the job…</p><noscript><p>This page needs JavaScript to show the job. <a href="${BASE}">Back to all jobs</a></p></noscript></div>
+    body: `<div class="wrap narrow" id="job"><p class="muted wait">Loading the job…</p><noscript><p>This page needs JavaScript to show the job. <a href="${BASE}">Back to all jobs</a></p></noscript></div>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, report: FEEDBACK_ACTION, ...(EXTENSION_URL ? { ext: EXTENSION_URL } : {}) }).replace(/</g, '\\u003c')}</script>`,
   }),
 );
@@ -907,7 +908,7 @@ write(
     path: '/company/',
     noindex: true,
     scripts: ['assets/early.js', 'assets/company.js'],
-    body: `<div class="wrap narrow" id="company"><p class="muted">Loading the company…</p><noscript><p>This page needs JavaScript. <a href="${BASE}companies/">Back to all companies</a></p></noscript></div>
+    body: `<div class="wrap narrow" id="company"><p class="muted wait">Loading the company…</p><noscript><p>This page needs JavaScript. <a href="${BASE}companies/">Back to all companies</a></p></noscript></div>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today })}</script>`,
   }),
 );
@@ -983,7 +984,7 @@ write(
     path: '/saved/',
     noindex: true,
     scripts: ['assets/saved.js'],
-    body: `<section class="wrap"><h1>My jobs</h1><p class="lede">Saved only in this browser. <a href="${BASE}answers/">My answers</a></p><div id="saved-root"><p class="muted">Loading…</p></div></section>
+    body: `<section class="wrap"><h1>My jobs</h1><p class="lede">Saved only in this browser. <a href="${BASE}answers/">My answers</a></p><div id="saved-root"><p class="muted wait">Loading…</p></div></section>
 <script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(downHosts.length ? { down: downHosts } : {}) })}</script>`,
   }),
 );

@@ -14,6 +14,7 @@ What changed for people using ApplyPilot, newest first.
 - **300 more jobs in the right group**: accounting analysts stand with finance, Azure and phone system engineers with IT, hospital unit technicians with healthcare.
 - **Near me finds more**: jobs at 180 air bases, townships and misspelled towns ("Peterson AFB", "Quicy, MA") now show up in a search by distance. About 35 jobs shown in their employer's home town now show the town in their title.
 - **Fewer filled jobs**: 13 of the biggest employers (Dollar General, Macy's, Kroger, AutoZone) list more jobs than one night reads, so a filled job there could stay up to ten days. Each one that drops off the list is now asked about, and closed ones leave.
+- **Pages hold still**: a search, a job page and My jobs no longer jump while they load on a phone, so a tap lands where it was meant to.
 - **No job named**: about 35 posts that name no job ("Create your own role", copies of a template, "Call for CVs", unpaid board seats) are gone from the lists.
 - **Remote means from home**: about 75 more jobs nobody does from home (deckhands, drillers, surveillance investigators, doctors with a practice to run) are no longer listed as remote, and 55 bank "Assistant Vice President" jobs left office work for what they really do.
 - **"Not all base pay"**: the note now also stands on about 250 jobs whose pay counts commission, tips or bonuses (Toast, car dealers, delivery drivers), and is gone from 75 whose figure is the base pay (Lyft, KAYAK).
