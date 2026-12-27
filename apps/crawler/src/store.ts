@@ -10,7 +10,7 @@ import { withoutWrongType } from '@applypilot/core/discovery/job-type.ts';
 import { postingText } from './readable.ts';
 import { inThreads } from './threads.ts';
 import type { RobotsCacheEntry } from './robots.ts';
-import type { BoardState, Exclusions, IndexedJob } from './types.ts';
+import type { BoardState, Exclusions, IndexedJob, WasJob } from './types.ts';
 
 const safe = (key: string) => key.replace(/[^a-z0-9._-]/gi, '_');
 
@@ -139,14 +139,16 @@ export async function readExclusions(path: string): Promise<Exclusions> {
   }
 }
 
-/** A job its company still lists that the site leaves out for its age. Only what is needed to count it. */
-export type OldJob = Pick<IndexedJob, 'id' | 'board' | 'company' | 'title' | 'locations' | 'country'>;
+/** A job its company still lists that the site leaves out for its age: what is needed to count it, and to say so to someone with a link to it. */
+export type OldJob = WasJob & Pick<IndexedJob, 'id' | 'board' | 'url'> & { /** The day it was posted. */ day: string };
+/** A job that left its company's board, and the last day it was seen there. */
+export type GoneJob = WasJob & Pick<IndexedJob, 'id' | 'board'> & { day: string };
 
-/** Still on its company's board, and known to have been posted more than MAX_AGE_DAYS days ago. */
-function isOld(job: IndexedJob, today: string): boolean {
-  if (daysSince(job.lastSeen, today) > STALE_DAYS) return false;
+/** The day a job still on its company's board was posted, when that is known to be more than MAX_AGE_DAYS days ago. */
+function oldSince(job: IndexedJob, today: string): string | null {
+  if (daysSince(job.lastSeen, today) > STALE_DAYS) return null;
   const posted = postedDay(job, today) ?? job.olderThan;
-  return posted !== undefined && daysSince(posted, today) > MAX_AGE_DAYS;
+  return posted !== undefined && daysSince(posted, today) > MAX_AGE_DAYS ? posted : null;
 }
 
 interface Sorted { live: IndexedJob[]; old: OldJob[] }
@@ -156,25 +158,33 @@ function sorted(jobs: Iterable<IndexedJob>, today: string): Sorted {
   const old: OldJob[] = [];
   for (const j of jobs) {
     // Texts saved before a rule for them was written are cleaned here too.
-    if (isLive(j, today)) live.push({ ...j, description: withoutWrongType(j.title, j.workType, postingText(j.description)) });
-    else if (isOld(j, today)) old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country });
+    if (isLive(j, today)) {
+      live.push({ ...j, description: withoutWrongType(j.title, j.workType, postingText(j.description)) });
+      continue;
+    }
+    const day = oldSince(j, today);
+    if (day) old.push({ id: j.id, board: j.board, company: j.company, title: j.title, locations: j.locations, country: j.country, field: j.field, workplace: j.workplace, url: j.url, day });
   }
   return { live, old };
 }
 
 /** The jobs of these boards, and apart from them the ones whose day is known only once every board is read (`dateByNumber`). */
-export async function readBoards(store: FileStore, today: string, files: readonly string[]): Promise<Sorted & { numbered: IndexedJob[] }> {
+export async function readBoards(store: FileStore, today: string, files: readonly string[]): Promise<Sorted & { numbered: IndexedJob[]; gone: GoneJob[] }> {
   const dated: IndexedJob[] = [];
   const numbered: IndexedJob[] = [];
-  for await (const b of store.boards(files)) for (const j of b.jobs) (j.numbered ? numbered : dated).push(j);
-  return { ...sorted(dated, today), numbered };
+  const gone: GoneJob[] = [];
+  for await (const b of store.boards(files)) {
+    for (const j of b.jobs) (j.numbered ? numbered : dated).push(j);
+    for (const c of b.closed ?? []) if (c.was) gone.push({ ...c.was, id: c.id, board: b.key, day: c.lastSeen });
+  }
+  return { ...sorted(dated, today), numbered, gone };
 }
 
 /** Boards read by a thread at a time. */
 const BOARDS = 100;
 
 /** The jobs the site shows, and the old ones it leaves out. Reading every text takes minutes, so many boards are shared among threads. */
-export async function readJobs(store: FileStore, today: string, threads?: number): Promise<Sorted> {
+export async function readJobs(store: FileStore, today: string, threads?: number): Promise<Sorted & { gone: GoneJob[] }> {
   const files = await store.boardFiles();
   const pieces = Math.ceil(files.length / BOARDS);
   const names = (n: number) => files.slice(n * BOARDS, (n + 1) * BOARDS);
@@ -183,7 +193,7 @@ export async function readJobs(store: FileStore, today: string, threads?: number
       ? [await readBoards(store, today, files)]
       : await inThreads<{ dir: string; today: string; names: string[] }, Awaited<ReturnType<typeof readBoards>>>(new URL('./read-jobs.worker.ts', import.meta.url), pieces, (n) => ({ dir: store.dir, today, names: names(n) }), threads);
   const last = sorted(dateByNumber(read.flatMap((r) => r.numbered)), today);
-  return { live: [...read.flatMap((r) => r.live), ...last.live], old: [...read.flatMap((r) => r.old), ...last.old] };
+  return { live: [...read.flatMap((r) => r.live), ...last.live], old: [...read.flatMap((r) => r.old), ...last.old], gone: read.flatMap((r) => r.gone) };
 }
 
 export const liveJobs = async (store: FileStore, today: string): Promise<IndexedJob[]> => (await readJobs(store, today)).live;

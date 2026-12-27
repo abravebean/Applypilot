@@ -163,7 +163,12 @@ export interface ClosedJob {
   key: string;
   lastSeen: string;
   reposted?: number;
+  /** What the job was, for someone who opens an old link to it. Not kept for jobs abroad, nor for those that closed before December 27, 2026. */
+  was?: WasJob;
 }
+
+/** What is still said about a job that left the list. */
+export type WasJob = Pick<IndexedJob, 'company' | 'title' | 'locations' | 'field' | 'workplace' | 'country'>;
 
 /** Everything known about one board, saved between runs. */
 export interface BoardState {

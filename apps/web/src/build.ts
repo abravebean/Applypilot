@@ -42,6 +42,7 @@ import { toJobs } from './to-job.ts';
 import { fieldByEmployer, fieldBySkills } from './field-by-text.ts';
 import { typicalPay } from './typical-pay.ts';
 import { moreLikes } from './more-like.ts';
+import { LEFT_DAYS, leftPacks } from './left-jobs.ts';
 import { townSpot } from './place.ts';
 import { writePacks } from './zip-packs.ts';
 import {
@@ -125,7 +126,7 @@ const hiddenCompanies = new Set(exclusions.companies.map((c) => c.toLowerCase())
 const hiddenBoards = new Set(exclusions.boards.map((b) => b.toLowerCase()));
 const hiddenJobs = new Set(exclusions.jobs);
 // Removal requests take effect at the next build even before the crawler has re-read the board.
-const { live: asSaved, old: oldJobs } = await readJobs(store, today);
+const { live: asSaved, old: oldJobs, gone: goneJobs } = await readJobs(store, today);
 // Where an employer's own links open nothing, the page that does.
 const links = await store.readLinks();
 const live = asSaved.map((j) => withWorkingLink(j, links));
@@ -265,6 +266,24 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
 };
 const packBytes = await writePacks(out, [...packs].map(([file, pack]) => [file, () => `{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`]));
 lap('job packs');
+/** They share the room kept for the job files. */
+let leftBytes = 0;
+{
+  const left = leftPacks(goneJobs, oldJobs, {
+    today,
+    listed: (id) => jobOf.has(id),
+    nameOf: (j) => {
+      const name = shownName.get(`${j.board}|${j.company}`) ?? j.company;
+      return forEveryone(j) && !hiddenJobs.has(j.id) && !hiddenBoards.has(j.board) && ![j.company, name].some((n) => hiddenCompanies.has(n.toLowerCase())) ? name : null;
+    },
+    hiring: (company) => companies.has(company),
+    moreOf,
+  });
+  mkdirSync(join(out, 'data', 'left'), { recursive: true });
+  leftBytes = await writePacks(out, [...left].map(([file, pack]) => [file, () => JSON.stringify(pack)]));
+  console.log(`jobs that left: ${[...left.values()].reduce((n, pack) => n + Object.keys(pack).length, 0)}, ${(leftBytes / 1e6).toFixed(1)} MB`);
+  lap('jobs that left');
+}
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
 // give way when the crawl grows: GitHub Pages took uploads of 1.05 GB (the rest of the site is some 200 MB of one), and a site that can't be published helps nobody.
@@ -279,7 +298,7 @@ const wantOwn = indexed
 if (packBytes > JOB_FILES_LIMIT) console.log(`::warning::The job files take ${Math.round(packBytes / 1e6)} MB, over the ${JOB_FILES_LIMIT / 1e6} MB kept for them: GitHub Pages may refuse the site. Shorten the texts (pack-text.ts).`);
 for (const j of wantOwn) {
   const text = jobFile(j, plainPay);
-  if (packBytes + (ownBytes + text.length) / UPLOAD_SHRINKS > JOB_FILES_LIMIT) break;
+  if (packBytes + leftBytes + (ownBytes + text.length) / UPLOAD_SHRINKS > JOB_FILES_LIMIT) break;
   ownBytes += text.length;
   own++;
   writeFileSync(join(out, 'd', `${j.id}.json`), text);
@@ -287,8 +306,9 @@ for (const j of wantOwn) {
 lap('files for the old extension');
 // One small file for every few dozen companies, read when someone opens a company's page.
 let allFacts: CompanyFacts[] = [];
+/** A company as this site names it, by its board and the name there. */
+const shownName = new Map(named.map((j) => [`${j.board}|${boardName.get(j.id)}`, j.company]));
 {
-  const shownName = new Map(named.map((j) => [`${j.board}|${boardName.get(j.id)}`, j.company]));
   const textsOf = new Map<string, string[]>();
   for (const j of indexed) {
     if (!j.description) continue;
@@ -370,7 +390,7 @@ if (existsSync(join(modelDir, 'model.json'))) {
 }
 
 const scripts = await esbuild({
-  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), starters: join(here, 'client/starters.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), theme: join(here, 'client/theme.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), phone: join(here, 'client/phone.ts'), app: join(here, 'client/app.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
+  entryPoints: { jobs: join(here, 'client/jobs.ts'), job: join(here, 'client/job.ts'), resume: join(here, 'client/resume.ts'), saved: join(here, 'client/saved.ts'), companies: join(here, 'client/companies.ts'), starters: join(here, 'client/starters.ts'), company: join(here, 'client/company.ts'), early: join(here, 'client/early.ts'), 'not-found': join(here, 'client/not-found.ts'), theme: join(here, 'client/theme.ts'), lab: join(here, 'client/lab.ts'), feedback: join(here, 'client/feedback.ts'), answers: join(here, 'client/answers.ts'), phone: join(here, 'client/phone.ts'), app: join(here, 'client/app.ts'), 'lab-worker': join(here, 'client/lab-worker.ts') },
   outdir: join(out, 'assets'),
   bundle: true,
   splitting: true,
@@ -1231,7 +1251,8 @@ write(
 <li>It reads each company’s list of jobs once a day, or twice when it still has job pages to read, and each job’s own page or list of form questions once (on employers' own careers sites again every two weeks, and on Oracle's largest boards again each day once a job drops off the part of the list we read, to see that the job is still open), and opens one job of each company on Ashby and Greenhouse about once a week, to see that its link works, with pauses between requests: at most two requests in flight per job-board provider (four across Oracle, where every employer has its own site), one request every 3 seconds across all Workday sites, and one a second on each employer's own careers site. It backs off when a server is busy or rate-limits it: a provider that keeps rate-limiting is left alone for the rest of the night (some, like Workable and BambooHR, first rest ten minutes and continue at half the pace).</li>
 <li>It never signs in, never creates accounts, never solves CAPTCHAs and never submits applications. It doesn't read LinkedIn or Indeed.</li>
 
-<li>Each listing shows the job's key facts and a summary of the posting, and links to the company's own posting, where candidates apply. The posting text is kept in the site's data files so visitors' browsers can compare it with their resume.</li></ul>
+<li>Each listing shows the job's key facts and a summary of the posting, and links to the company's own posting, where candidates apply. The posting text is kept in the site's data files so visitors' browsers can compare it with their resume.</li>
+<li>When a job leaves your board, it leaves the lists here at the next update. For up to ${LEFT_DAYS} days an old link to it still says which job it was (title, company and town, not the posting) and that it has closed.</li></ul>
 <h2 id="removal">Corrections and removal requests</h2><p>If you represent an employer and want a listing corrected or removed, or want your company left out entirely, contact ${mailto} with the company name and a job link. Removals are added to ${NAME}'s exclusion list, usually within 3 business days: excluded companies are no longer read and their jobs come off the site at the next nightly update.</p>
 <p>Opting out through robots.txt works for career sites you host (such as your Workday site): add <code>User-agent: ApplyPilotBot</code> and <code>Disallow: /</code>. For boards on Greenhouse, Lever, Ashby, Workable, Recruitee, BambooHR, Breezy HR, Personio, Gem, Teamtailor, JazzHR, Hireology, Paylocity, Oracle, iSolved, AppliTrack or USAJOBS, whose robots.txt the provider controls, please use the contact above.</p>
 <p>To report a problem with a listing (a scam, a closed job, wrong details), press “Report a wrong job” on its page, or use the same contact.</p></article>`,
@@ -1240,7 +1261,7 @@ write(
 
 writeFileSync(
   join(out, '404.html'),
-  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. If it was a job, the company has taken it down or filled it.</p><p><a class="btn solid" href="${BASE}">See all open jobs</a></p></section>` }),
+  page({ title: `Not found · ${NAME}`, description: 'Page not found.', path: '/404', noindex: true, body: `<section class="wrap narrow"><h1>Page not found</h1><p>That page doesn't exist. If it was a job, the company has taken it down or filled it.</p><p><a class="btn solid" href="${BASE}">See all open jobs</a></p></section>`, scripts: ['assets/not-found.js'] }),
 );
 // Job data files stay out of search engines. Auto-Apply-Bot, this project's own local agent, may read the US index
 // and single jobs; their format is held by tests/data-contract.test.ts. (A crawler with its own group ignores "*".)

@@ -27,6 +27,17 @@ describe('reposted jobs', () => {
     b = read(b, '2026-12-20', [post('3'), other]);
     expect(times(b)).toEqual([2, 0]);
   });
+  it('a job that left is remembered by name and place, for whoever still has a link to it', async () => {
+    let b = read(null, '2026-12-01', [post('1'), post('2', 'Cook', 'Toronto, Canada'), other]);
+    const id = b.jobs[0]!.id;
+    b = read(b, '2026-12-02', [other]);
+    expect(b.closed!.map((c) => c.was?.title)).toEqual(['Cook', undefined]);
+    b = read(b, '2026-12-03', [other]);
+    const store = new FileStore(await mkdtemp(join(tmpdir(), 'ap-gone-')));
+    await store.init();
+    await store.writeBoard(b);
+    expect((await readJobs(store, '2026-12-03')).gone).toEqual([expect.objectContaining({ id, board: 'greenhouse:acme', company: 'Acme', title: 'Cook', locations: ['Austin, TX'], day: '2026-12-01' })]);
+  });
   it('not a second opening, another place, the same posting back, or one closed long ago', () => {
     const first = read(null, '2026-10-01', [post('1'), other]);
     expect(times(read(first, '2026-10-02', [post('1'), post('2'), other]))).toEqual([0, 0, 0]);

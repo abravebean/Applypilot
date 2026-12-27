@@ -15,7 +15,7 @@ import { hostOf, oracleList, PAGES_A_VISIT, READERS } from './sources/index.ts';
 import { MAX_AGE_DAYS } from './store.ts';
 import type { UsajobsKey } from './sources/usajobs.ts';
 import { trustedUrl, untrustedReason } from './trust.ts';
-import { seedKey, type BoardRead, type BoardState, type ClosedJob, type Exclusions, type IndexedJob, type Seed } from './types.ts';
+import { seedKey, type BoardRead, type BoardState, type ClosedJob, type Exclusions, type IndexedJob, type Seed, type WasJob } from './types.ts';
 
 export const MAX_DESCRIPTION = 8000;
 /** How much of a long posting's cut end is kept, for the lines that decide whether to apply. */
@@ -266,6 +266,9 @@ const RESET = { jobs: 5, share: 0.5 };
 
 const repostKey = (j: Pick<IndexedJob, 'company' | 'title' | 'locations'>) => createHash('sha256').update(sameJobKey(j)).digest('hex').slice(0, 12);
 
+/** A few places say enough about a job that is gone. */
+const wasJob = (j: IndexedJob): WasJob => ({ company: j.company, title: j.title, locations: j.locations.slice(0, 3), field: j.field, workplace: j.workplace, country: j.country });
+
 /**
  * Marks the jobs that are an earlier one put up again (same title and places, a new posting), and returns the jobs
  * that left the board lately, to compare the next reads with. A second opening next to one still listed is no repost.
@@ -279,7 +282,7 @@ function noteReposts(jobs: IndexedJob[], prev: BoardState | null, today: string,
   }
   const recent = (prev?.closed ?? []).filter((c) => !now.has(c.id) && (Date.parse(today) - Date.parse(c.lastSeen)) / DAY <= REPOST_DAYS);
   // A read that stopped early can't tell a closed job from one it didn't reach: only those asked about count.
-  const left = [...before.values()].filter((j) => !now.has(j.id) && (!onlyGone || onlyGone.has(j.id))).map((j): ClosedJob => ({ id: j.id, key: repostKey(j), lastSeen: j.lastSeen, ...(j.reposted ? { reposted: j.reposted } : {}) }));
+  const left = [...before.values()].filter((j) => !now.has(j.id) && (!onlyGone || onlyGone.has(j.id))).map((j): ClosedJob => ({ id: j.id, key: repostKey(j), lastSeen: j.lastSeen, ...(j.reposted ? { reposted: j.reposted } : {}), ...(j.country !== 'intl' ? { was: wasJob(j) } : {}) }));
   const closed = [...left, ...recent];
   const byKey = new Map<string, ClosedJob[]>();
   for (const c of closed) byKey.set(c.key, [...(byKey.get(c.key) ?? []), c]);
