@@ -3,6 +3,7 @@
 Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before working in an area:
 `grep -n -i "<area or word>" decisions/lessons.md`. One line each: what caused it, then the rule, then the pull request.
 
+- "Field Technician" and "Truck Driver" stood under Remote: their employers meant "no office". Ask what a visitor expects of a label, not what the board's box is called. (#426)
 - Fill left "Are you local to Denver?" empty though setup knew the city and the ones they commute to. For each question left empty, ask whether setup already holds the answer. (#423)
 - One restaurant chain filled 300 rows of a search: rows were joined only when titles were letter for letter the same. Count what a list shows by employer, not only whether each row is right. (#425)
 - 270 jobs open to the whole US stood in the head office's town: a job board demands a town, so employers type one. A field a form forces proves little: let the posting's own sentence win. (#424)

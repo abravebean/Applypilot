@@ -1,4 +1,4 @@
-import { diplomaOption } from '../onboard/education.ts';
+import { collegeOption, diplomaOption } from '../onboard/education.ts';
 import { addressAnswer as addressInOtherWords, namedParts } from './address.ts';
 import { noClearanceAnswer } from './clearance.ts';
 import { COMES_IN, livesNear } from './lives-near.ts';
@@ -284,7 +284,7 @@ function educationAnswer(field: FormField, value: string | undefined, key: strin
   if (pickable(field)) {
     const v = value.toLowerCase();
     const starts = (field.options ?? []).filter((o) => o.toLowerCase().startsWith(v));
-    const option = field.options?.find((o) => o.toLowerCase() === v) ?? (starts.length === 1 ? starts[0] : undefined);
+    const option = field.options?.find((o) => o.toLowerCase() === v) ?? (starts.length === 1 ? starts[0] : undefined) ?? (key === 'degree' ? collegeOption(field.options ?? [], value) : null);
     if (option) return { kind: 'option', value: option, key };
     return field.required ? { kind: 'unknown', reason: `no option like "${value}"`, key } : { kind: 'skip', reason: `no option like "${value}"`, key };
   }
@@ -788,13 +788,13 @@ const RULES: Rule[] = [
   },
   // education: only what answers.yaml says, which is copied from the resume
   { key: 'school', test: /^(school|university|college|school name|(college|school) ?\/ ?university|name of (school|university|college))$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.school, 'school') },
-  { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(completed )?(degree|education)( level)?( ((that )?you have |(that )?you['’]ve )?(earned|completed|obtained|achieved|attained))?|please (?:indicate|select|choose) your highest (?:completed )?(?:level of education|education level)(?: completed)?|what is your most recently completed (?:form|level) of education)\s*[?.]?$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
+  { key: 'degree', test: /^(degree|degree type|education level|level of education|(what is (your|the) )?highest (level of )?(completed )?(degree|education)( level)?( ((that )?you have |(that )?you['’]ve )?(earned|completed|obtained|achieved|attained))?|please (?:indicate|select|choose) your highest (?:completed )?(?:level of education|education level)(?: completed)?|please list your highest education level or degree obtained|what (?:college )?degree have you (?:earned|completed|obtained|received)|what is your most recently completed (?:form|level) of education)\s*[?.:]*$/i, answer: (f, c) => educationAnswer(f, answersOf(c.config).education?.degree, 'degree') },
   {
     // Only a Yes the resume shows; a No is theirs to say.
     key: 'has_degree',
-    test: /^(?:do you (?:currently )?(?:have|hold|possess)|have you (?:earned|completed|obtained|received)) an? (bachelor|master|associate)(['’s]*)( of (arts|science))?( degree)?( or (higher|equivalent|above|greater|more))?\s*\??$/i,
+    test: /^(?:do you (?:currently )?(?:have|hold|possess)|have you (?:earned|completed|obtained|received)) an? (?:(bachelor|master|associate)(['’s]*)( of (arts|science))?( degree)?|(?:4|four)[- ]year (?:college |university )?degree)( or (higher|equivalent|above|greater|more))?\s*\??$/i,
     answer: (f, c) => {
-      const asked = LEVELS_UP.findIndex((level) => new RegExp(level, 'i').test(f.label));
+      const asked = /^\D*(?:4|four)[- ]year/i.test(f.label) ? LEVELS_UP.indexOf('bachelor') : LEVELS_UP.findIndex((level) => new RegExp(level, 'i').test(f.label));
       const has = levelHeld(c);
       return yesNo(f, has === asked || (/\bor (?:higher|above|greater|more)\b/i.test(f.label) && has > asked) || undefined, 'has_degree');
     },
