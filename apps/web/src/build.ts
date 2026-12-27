@@ -139,6 +139,8 @@ const all = live.filter((j) => forEveryone(j) && !hiddenJobs.has(j.id) && !hidde
 // Employers get their own name first ("Mayo Career Site US"), and a removal request by that name counts too.
 const boardName = new Map(all.map((j) => [j.id, j.company])); // logos are saved under it
 const named = nameCompanies(all.filter((j) => !isPlaceholder(j.title))).filter((j) => !hiddenCompanies.has(j.company.toLowerCase()));
+/** A company as this site names it, by its board and the name there. */
+const shownName = new Map(named.map((j) => [`${j.board}|${boardName.get(j.id)}`, j.company]));
 const postings = dedupeJobs(oneRole(oneSpelling(homeStates(named))));
 lap('employer names, copies across boards');
 // With --before <folder>: what the last build read from each posting, so only new and changed ones are read again.
@@ -306,8 +308,6 @@ for (const j of wantOwn) {
 lap('files for the old extension');
 // One small file for every few dozen companies, read when someone opens a company's page.
 let allFacts: CompanyFacts[] = [];
-/** A company as this site names it, by its board and the name there. */
-const shownName = new Map(named.map((j) => [`${j.board}|${boardName.get(j.id)}`, j.company]));
 {
   const textsOf = new Map<string, string[]>();
   for (const j of indexed) {
