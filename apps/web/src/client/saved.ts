@@ -9,11 +9,12 @@ import { linkedinRecruitersUrl } from '../linkedin.ts';
 import { logText, logWeeks, MAX_GOAL, weekLog, weekName, weekOf } from '../search-log.ts';
 import { OFFER_FIELDS, offerSum, offersCompared, readOffer, type OfferField } from '../offers.ts';
 import { copyFrom } from './copy.ts';
+import { onDownHost } from '../down-hosts.ts';
 import { backupData, boot, getBackupDay, getGoal, getGoogle, getProfile, getResume, getTracked, restoreBackup, setApplyList, setBackupDay, setGoal, setTracked, showDue, type Tracked, type TrackState } from './local.ts';
 
 const { base, day: built, down = [] } = boot();
 /** On a job system that is offline right now: not in the lists, but not closed. */
-const isDown = (t: Tracked) => down.includes(URL.canParse(t.job.url ?? '') ? new URL(t.job.url!).host : '');
+const isDown = (t: Tracked) => onDownHost(URL.canParse(t.job.url ?? '') ? new URL(t.job.url!).host : '', down);
 const day = personsDay(built);
 const root = document.getElementById('saved-root')!;
 const LABEL: Record<TrackState, string> = { saved: 'Saved', applied: 'Applied', interview: 'Interview', offer: 'Offer', closed: 'Not selected' };
