@@ -293,6 +293,28 @@ it('the site leaves these out', () => {
   expect(isLive({ ...job, description: 'This position has been filled.' }, TODAY)).toBe(false);
 });
 
+describe('jobs whose board says one thing and whose text plainly says another', () => {
+  it.each([
+    ['onsite', 'Location: 100% On-Site.\nRelocation Assistance Provided: No\n- This is a remote position', 'onsite'],
+    ['onsite', 'Location: Work from Home\nWork hours: full time', 'remote'],
+    ['hybrid', 'Location: Remote\nLocation is established on a project-by-project basis', 'hybrid'],
+    ['hybrid', 'This position is remote when not performing field data collection.', 'hybrid'],
+    ['hybrid', 'This role is fully remote, with approximately 10% travel.', 'remote'],
+    ['hybrid', 'Please Note: This is a remote position available in the state listed on this job.', 'remote'],
+    ['hybrid', 'You support our members. This is a work from home position.', 'remote'],
+    ['hybrid', 'Location: Remote', 'remote'],
+    ['hybrid', 'This is a remote position. You come to the office two days per week.', 'hybrid'],
+    ['hybrid', 'This is a remote or hybrid role out of our New York office.', 'hybrid'],
+    ['hybrid', 'The role is remote to start and will move to in-person in 2027.', 'hybrid'],
+    ['onsite', 'This is a remote area with few shops.', 'onsite'],
+    ['hybrid', 'This position is based in Sandy, Utah, and is fully in-office.', 'onsite'],
+    ['hybrid', 'This role is 100% in-person at our office in Emeryville, CA.', 'onsite'],
+    ['hybrid', 'This is a fully onsite position.', 'onsite'],
+    ['hybrid', 'This role is fully onsite for the first month, then hybrid.', 'hybrid'],
+  ] as const)('%s: %s → %s', (board, text, want) => expect(settleWorkplace('Analyst', text, board)).toBe(want));
+  it('a field technician stays on the road', () => expect(settleWorkplace('Field Service Technician', 'This is a fully remote position.', 'onsite')).toBe('onsite'));
+});
+
 describe('jobs a board calls remote', () => {
   it.each([
     ['This is a hybrid role requiring a minimum of 3 days per week in our San Francisco office.', 'hybrid'],

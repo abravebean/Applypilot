@@ -1297,9 +1297,9 @@ function lineSaysHere(text: string): Workplace | null {
 
 /** "Location: United States (Remote)", "Remote - US", "Phoenix, AZ (Remote)" on a job its board says nothing of: the whole line, with no other way beside it. */
 const COUNTRY = String.raw`(?:the )?(?:United States(?: of America)?|USA?|U\.S\.(?:A\.)?)`;
-const LINE_REMOTE = new RegExp(String.raw`^\W*(?:(?:fully |100% )?remote(?:\W+(?:(?:in|within|from|across|anywhere in) )?${COUNTRY})?|${COUNTRY}\W+(?:fully |100% )?remote|(?:based in )?\p{Lu}[^\n,()|/]{2,30}(?:, [A-Z]{2})? ?\((?:fully |100% )?remote\))\W*$`, 'iu');
+const LINE_REMOTE = new RegExp(String.raw`^\W*(?:work from home|(?:fully |100% )?remote(?:\W+(?:(?:in|within|from|across|anywhere in) )?${COUNTRY})?|${COUNTRY}\W+(?:fully |100% )?remote|(?:based in )?\p{Lu}[^\n,()|/]{2,30}(?:, [A-Z]{2})? ?\((?:fully |100% )?remote\))\W*$`, 'iu');
 const lineSaysRemote = (text: string): boolean => {
-  if (!/\bremote\b/i.test(text)) return false;
+  if (!/\bremote\b|\bwork from home\b/i.test(text)) return false;
   const lines = whereLines(text);
   return lines.some((l) => LINE_REMOTE.test(l)) && !lines.some((l) => /\b(?:hybrid|on-?site|office|in[- ]person|not?)\b/i.test(l));
 };
@@ -1318,6 +1318,20 @@ const allWeekHere = (text: string): boolean =>
 
 /** "All work is on-site. This is not a hybrid or remote position", from an employer whose board calls the job hybrid. */
 const NEITHER = /\b(?:this|it|(?:position|role|job)) (?:is not|isn['’]t) (?:eligible for |open to |an? )?(?:hybrid (?:or|nor|\/) (?:an? )?(?:fully )?remote|(?:fully )?remote (?:or|nor|\/) (?:an? )?hybrid)\b|\bnot a hybrid (?:position|role|job)\b|\bno (?:remote or hybrid|hybrid or remote) (?:work|option|schedule|arrangement)s?\b/i;
+/**
+ * "This is a remote position", "This role is fully remote": a whole sentence about this job, with nothing after it that takes it back.
+ * Only against a board's "hybrid": GE Vernova ends 38 on-site postings with "This is a remote position", under "This is not a remote position".
+ */
+const HOME_JOB =
+  /^\W*(?:please note:? )?(?:this|the) (?:is an? |(?:position|role|job|opportunity) is (?:an? )?)(?:(?:fully|100%|completely|entirely|full[- ]time|permanent|currently an?),? ){0,3}(?:remote|work[- ]from[- ]home)\b(?!\W{0,3}(?:first|area|site|location|sensing|support|monitoring|or|and|hybrid|to start|field)\b)(?![^.\n]*\b(?:or|until|then|when|territory|initial\w*|temporar\w*|hybrid|on-?site|in[- ](?:person|office)|office|except\w*|within commuting)\b)/i;
+/** An office some days, or a wish for people near one: the posting's "remote" is only part of it. */
+const OFFICE_TOO =
+  /\bhybrid\b|\bproject-by-project\b|\bin person,? office\b|\bregular fieldwork\b|\b(?:days?|times?) (?:a|per|each) (?:week|month)\b[^.\n]{0,40}\b(?:office|on-?site|in[- ]person)\b|\b(?:office|on-?site|in[- ]person)\b[^.\n]{0,40}\b(?:days?|times?) (?:a|per|each) (?:week|month)\b|\b(?:role|position|job) is (?:based|located) (?:in|at)\b|\bin[- ]office (?:days?|requirement|expectation)|\bability to work (?:on-?site|in[- ]person)\b/i;
+const homeJob = (text: string): boolean =>
+  /\b(?:remote|from[- ]home)\b/i.test(text) && !OFFICE_TOO.test(text) && !SAYS_ONSITE.test(text) && !says(NO_REMOTE, text) && !onsiteHere(text) &&
+  (text.split(/(?<=[.!?])\s+|\n+/).some((s) => HOME_JOB.test(s)) || lineSaysRemote(text));
+/** "This position is fully in-office", "This role is 100% in person", in a posting that never says hybrid though its board does. */
+const ALL_HERE = /\b(?:role|position|job) is (?:based in [^.\n]{3,40} and is )?(?:an? |designated as an? |based )?(?:fully|100%) (?:on-?site|in[- ](?:person|office))\b(?![^.\n]{0,60}\b(?:remote|or)\b)|\bthis is an? (?:fully|100%) (?:on-?site|in[- ](?:person|office)) (?:position|role|job)\b/i;
 /**
  * What a title or a plain sentence settles about where the work is done, over what the board's fields suggested:
  * "(Hybrid)" in the title, "3 days per week in our office", or "This is a 100% onsite role" under a remote location.
@@ -1347,7 +1361,8 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (workplace === 'hybrid' && (allWeekHere(text) || lineSettles(text, true))) return 'onsite';
   // A board's "hybrid" on a truck driver or a cashier: nothing in the posting says any of it is done from home.
   if (workplace === 'hybrid' && (isHandsOn(title, text) || (ON_THE_SPOT.test(title) && !NOT_HANDS_ON.test(title))) && !SOME_FROM_HOME.test(text)) return 'onsite';
-  if (workplace === 'hybrid' && (NEITHER.test(text) || lineSaysOnsite(text))) return 'onsite';
+  if (workplace === 'hybrid' && (NEITHER.test(text) || lineSaysOnsite(text) || (ALL_HERE.test(text) && !/\bhybrid\b/i.test(text)))) return 'onsite';
+  if (workplace === 'hybrid' && !isHandsOn(title, text) && !ON_THE_SPOT.test(title) && !/\bhybrid\b|\bon-?site\b|\bfield\b/i.test(title) && homeJob(text)) return 'remote';
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
