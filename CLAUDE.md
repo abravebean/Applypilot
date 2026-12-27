@@ -110,7 +110,7 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - "Costumer service" found 0 jobs with no "Did you mean": the nearest word was "costume". Type real slips and plurals ("nurses") on the live list, not only in tests. (#480)
 - 5 of 114 refusals to sponsor a visa were read as nothing said ("will not be sponsored for work authorization"). For a rule that looks for a "no", read the lines it left unread too. (#459)
 - 47 of 1,182 postings were said to need a degree though a lower line took experience instead: only one sentence was read. Read the whole posting for what undoes a demand. (#457)
-- Fill typed "Yes" in a "Driver's license number" box: our probes only asked full questions. Try each rule on bare labels, and read what 462 real forms still leave empty. (#443)
+- Fill said "Yes" in a license number box, and "No" to "May you work here? We do not sponsor." Try rules on bare labels, and read every No they give on 462 real forms. (#499)
 - "❖ Experience" and "Client: Northwind Bank" lost a resume's jobs and school: our tests used one tidy layout. Try every way headings and jobs are written. (#440)
 - High school grads and "University of Nevada, Reno" got every school box left empty: the reader knew only college lines. Test with the people a job list is really for. (#438)
 - "Maya L. Torres (she/her)" put "L. Torres (she/her)" in every last name box. Try a reader on twenty ways people write one line, and look at what each form box gets. (#434)
