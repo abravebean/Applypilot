@@ -85,6 +85,18 @@ describe('paylocity', () => {
     expect(second.state.jobs.map((j) => j.pay?.min)).toEqual([22, 22]);
   });
 
+  it('reads a page once more when its saved text has words run together', async () => {
+    const answer = (url: string) => (url.includes('/All/') ? listPage(job(1), job(2)) : jobPage());
+    const first = await visit(answer, null, '2026-12-23');
+    const glued = first.state.jobs.find((j) => j.url.endsWith('/2'))!;
+    const whole = glued.description;
+    glued.description = 'Title: Senior TechnicianLocation: Raleigh, NC';
+    const again = await visit(answer, first.state, '2026-12-27');
+    expect(again.asked).toEqual([`All/${ID}`, 'Details/2']);
+    expect(again.state.jobs.find((j) => j.url.endsWith('/2'))!.description).toBe(whole);
+    expect((await visit(answer, again.state, '2026-12-28')).asked).toEqual([`All/${ID}`]);
+  });
+
   it('a careers page that is gone counts as gone', async () => {
     const { report } = await visit((url) => { throw new HttpError(302, url, 'redirected'); }, null, '2026-12-23');
     expect(report.boardsGone).toBe(1);

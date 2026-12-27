@@ -101,6 +101,22 @@ export function decodeEntities(s: string): string {
   });
 }
 
+/** Where a browser starts a new line though the text before it was never closed: "County</strong><p>Pay rate", "stairs<h4>Benefits". Paylocity has lines of its own making, <align-left>. */
+const BLOCK_EDGE = /<(?:(?:p|div|h[1-6]|ul|ol|dl|dt|dd|table|tr|pre|blockquote|section|article|header|footer|hr)\b[^>]*|\/(?:li|dt|dd|table|pre|blockquote|article|header|footer)|\/?align-\w+)>/gi;
+const EDGE = '\u0001';
+/** Between two cells of a table: a space, or a new line before a cell that starts with a label ("FLSA Status:"). */
+const CELL = '\u0002';
+const LABELED_CELL = /\u0002(?=[ \t\u00a0]*[A-Z][\w /&'-]{1,30}:(?!\d))/g;
+/** One line of text, broken at the edges that have text on both sides; a bullet stays with its words. */
+function atEdges(line: string): string[] {
+  const tidy = (part: string) => part.replace(/[ \t\u00a0]+/g, ' ').trim();
+  line = line.replace(LABELED_CELL, EDGE).replaceAll(CELL, ' ');
+  if (!line.includes(EDGE)) return [tidy(line)];
+  const parts = line.split(EDGE).map(tidy).filter(Boolean);
+  if (parts[0] === '-' && parts.length > 1) parts.splice(0, 2, `- ${parts[1]}`);
+  return parts.length ? parts : [''];
+}
+
 /**
  * Converts posting HTML to readable plain text. Handles HTML that was itself
  * entity-escaped (Greenhouse returns `&lt;p&gt;` in `content`).
@@ -110,15 +126,16 @@ export function htmlToText(html: string): string {
   if (/&lt;[a-z/]/i.test(s)) s = decodeEntities(s);
   s = s
     .replace(/<(script|style)[\s\S]*?<\/\1>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<li[^>]*>/gi, '\n- ')
-    .replace(/<\/li>/gi, '') // the next <li> already starts a new line
+    .replace(/<br\b[^>]*>/gi, '\n') // text pasted from a chat has <br data-start="219">
+    .replace(/<li\b[^>]*>/gi, '\n- ')
     .replace(/<\/(p|div|ul|ol|h[1-6]|tr|section)>/gi, '\n')
+    .replace(BLOCK_EDGE, EDGE)
+    .replace(/<\/t[dh]>/gi, CELL)
     .replace(/<[^>]+>/g, '');
   s = decodeEntities(s);
   return s
     .split('\n')
-    .map((line) => line.replace(/[ \t ]+/g, ' ').trim())
+    .flatMap(atEdges)
     .filter((line, i, arr) => line !== '' || (i > 0 && arr[i - 1] !== ''))
     .join('\n')
     .trim();
@@ -395,6 +412,9 @@ const WISHED_IN_THE_END =
   /^(?![^.\n;]*\b(?:degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|CPA|MBA|PMP|bilingual|additional|plus)\b)(?:(?!\b(?:required|must)\b|, (?!or )\w+ industry (?:exposure |experience )?preferred)[^.\n;(]){3,200}?(?:\bpreferred,? but (?:is )?not (?:required|necessary|mandatory)\b|\bor [^,.;\n(]{2,60}\((?:strongly |highly )?(?:preferred|desired)\)\s*\.?\s*(?:\n|$))/i;
 const ONLY_PREFERRED = /\b(preferred|preferable|nice to have|a plus|desired|desirable|ideally|bonus)\b/i;
 
+/** "1 year of customer service experience is considered an asset": the rules above know it as "is preferred". */
+const AN_ASSET = /\b(is|are|would be) (?:considered )?(?:an? (?:strong |definite |added )?(?:asset|advantage)|beneficial|helpful|advantageous)\b/gi;
+
 /** A line without its bullet, spaces and marks, to find it again. */
 const lettersOf = (line: string): string => line.toLowerCase().replace(/[^a-z\d]+/g, '');
 
@@ -407,7 +427,7 @@ const lettersOf = (line: string): string => line.toLowerCase().replace(/[^a-z\d]
  * Returns null when the posting states none.
  */
 export function extractYearsRequired(text: string): number | null {
-  text = lowestLevel(inYears(text));
+  text = lowestLevel(inYears(text)).replace(AN_ASSET, '$1 preferred');
   const plain: number[] = [];
   const byDegree: Array<{ n: number; degree: string }> = [];
   const drives = DRIVES_FOR_WORK.test(text);

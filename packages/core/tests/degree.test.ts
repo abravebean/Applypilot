@@ -116,6 +116,9 @@ describe('a high school diploma, spelled in ways that hold the word "degree", is
     'Applicants without a college degree will not be considered',
     'Degree in Accounting or Finance with CPA certification',
     'Experience in sales and a bachelor’s degree',
+    'Bachelor’s or master’s degree in engineering (MBA is an asset)',
+    'Bachelor’s degree required, an advanced degree is an asset',
+    'Bachelor’s degree in finance or real estate; asset management experience is helpful',
   ])('a note: %s', (line) => expect(note(line)).toBe(true));
 });
 
@@ -133,6 +136,11 @@ describe('a degree that is named but not asked for', () => {
     'Share a caseload with an experienced BA in the center who serves as a mentor and coach',
     'While a degree in education is highly valued, applicants with relevant experience may be considered.',
     'Obtain a BSN degree within five (5) years of job entry date.',
+    'A post-secondary degree or diploma is an asset',
+    'A relevant degree in market research, business, economics or a related discipline is beneficial.',
+    'A bachelor’s degree or diploma in marketing, event management, or a related field is an asset',
+    'Technical degree (not required) or technical background',
+    'College degree/advanced degree: not required',
   ])('%s', (line) => expect(note(line)).toBe(false));
   it('is the classroom aide’s one way in of three', () => {
     const aide = ['Requirements:', '- Associate degree or higher; or', '- 48 college credits; or', '- a passing score on the ParaPro assessment'].join('\n');

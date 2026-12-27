@@ -327,8 +327,8 @@ export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'descriptio
 /** Job pages read on one visit to a board, newest first; the rest wait for the next visit. BambooHR has several times the boards of the others in the same one-second lane. */
 export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 10, oracle: 12, isolved: 20 } as const;
 
-/** The systems whose job pages say when a job is entry level. */
-const TELLS_LEVEL: ReadonlySet<string> = new Set(['bamboohr', 'jazzhr']);
+/** The systems whose job pages may be worth reading once more (see `again`). */
+const READ_AGAIN: ReadonlySet<string> = new Set(['bamboohr', 'jazzhr', 'paylocity']);
 
 /**
  * Fills in what a board's list leaves out from each job's own public page: once per job, a few per visit. `queue`
@@ -343,7 +343,7 @@ async function readPages(
 ): Promise<void> {
   const here = queue.filter((p) => countryOf(p.locations) !== 'intl' && trustedUrl(seed, p));
   const unread = here.filter((p) => !known?.(p.sourceJobId, p.title));
-  const reread = new Set(here.filter((p) => TELLS_LEVEL.has(seed.ats) && known?.(p.sourceJobId, p.title) && again?.(p.sourceJobId)));
+  const reread = new Set(here.filter((p) => READ_AGAIN.has(seed.ats) && known?.(p.sourceJobId, p.title) && again?.(p.sourceJobId)));
   const rushed = unread.length > 0;
   unread.push(...reread);
   if (!unread.length || (await allowed?.(page(unread[0]!))) === false) return;
