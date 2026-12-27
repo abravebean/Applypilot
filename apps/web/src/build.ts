@@ -1304,7 +1304,7 @@ if (usedLogos.size) {
   // Together in one file, the companies with the most jobs first, up to a size a page can load: for lists made from a
   // resume, where asking for each would tell which jobs matched.
   const jobsWith = new Map<string, number>();
-  for (const j of jobs) if (j.logo?.endsWith('.webp')) jobsWith.set(j.logo, (jobsWith.get(j.logo) ?? 0) + 1);
+  for (const j of jobs) if (j.logo) jobsWith.set(j.logo, (jobsWith.get(j.logo) ?? 0) + 1);
   const together: Array<[string, Uint8Array]> = [];
   let room = LOGO_PACK_BYTES;
   for (const [f] of [...jobsWith].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
