@@ -401,6 +401,11 @@ describe('jobs a board calls remote', () => {
   it('a title that says hybrid settles it', () => expect(settleWorkplace('Paralegal / Hybrid Schedule', '', 'remote')).toBe('hybrid'));
 });
 
+describe('a posting that says it is done in person', () => {
+  it.each(['This onsite, second-shift opportunity is ideal for a steady hand.', 'This role is for in-person sessions at our office in Castle Rock, CO.'])('%s', (text) => expect(settleWorkplace('Mental Health Therapist', text, 'remote')).toBe('onsite'));
+  it('not one that names a team or a choice', () => expect(settleWorkplace('Engineer', 'This onsite or remote role is yours to shape.', 'remote')).toBe('remote'));
+});
+
 describe('hands-on work a board calls remote', () => {
   const at = ['Tampa, Florida, United States', 'Remote (United States)'];
   it.each(['Professional Painter', 'Field Inspector 1099 Contractor', 'Bucket Operator - Chapin, SC', 'Driver / Operator', 'Home Infusion RN - Independent Contractor', 'Real Estate Photographer', 'Field Property Claims Adjuster II', 'Handyman Technician', 'Field Services Technician', 'CDL Fleet Milk Driver', 'Heavy Haul Driver - Class A CDL', 'Certified Nursing Assistant', 'Field Service Technician I', 'Caregiver- Butler County', 'Truck Driver-Warehouse Associate', 'Solar Journeyman Electrician', 'Direct Support Professional (DSP) Marion County', 'HVAC Service Technician – Mobile', 'Part-Time In-Home Behavior Technician (BT/RBT)', 'Swing, Driver- Benefits Day One', 'Tugboat Captain', 'Commercial Construction Foreman', 'Traveling Senior Superintendent', 'Arborist Trainee / Climber - Transmission', 'Heavy Equipment Operator - 100% Travel', 'Appliance Repair Technician', 'Underground Private Utility Locators'])('%s is in its town', (t) =>

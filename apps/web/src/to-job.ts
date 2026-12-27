@@ -7,7 +7,7 @@ import { availableParallelism } from 'node:os';
 import { inThreads } from '@applypilot/crawler/src/threads.ts';
 import { applyMinutes } from '@applypilot/core/apply/form-time.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { bodyWork, boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, outThere, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
+import { bodyWork, boundToPlace, countryOf, fieldOf, handsOnPlaces, isHandsOn, levelFor, levelOf, neverSaysRemote, outThere, remoteByText, settleWorkplace, statesIn } from '@applypilot/crawler/src/classify.ts';
 import { openAcrossUS } from './anywhere.ts';
 import { hiresOnlyAbroad, mustLiveAbroad, mustLiveIn, openElsewhere, placesToLive, type LivesIn } from './live-in.ts';
 import { FROM_HOME, placesIn, townsOnLine } from './place-words.ts';
@@ -201,6 +201,9 @@ function homeInTitle({ title, locations }: Pick<IndexedJob, 'title' | 'locations
 const livesIn = (posting: IndexedJob): LivesIn | null => (posting.workplace === 'remote' && settleWorkplace(posting.title, posting.description, 'remote') === 'remote' ? (mustLiveIn(posting.description) ?? homeInTitle(posting) ?? openElsewhere(posting.description)) : null);
 const namesState = (locations: readonly string[]): boolean => locations.some((l) => statesIn(l).length > 0);
 
+/** "Millwright Foreman - Iowa", "Primary Care Physician: Mercer County, NJ". */
+const STATE_AT_END = new RegExp(String.raw`(?:,\s*([A-Z]{2})|\s[-–|]\s*(${Object.values(STATE_NAMES).join('|')}))$`);
+
 /** Where hands-on work a board calls remote is done: the towns it lists, or else the one its title ends with ("Certified Caregiver | Greater Orlando"). */
 function handsOnAt(p: IndexedJob): string[] | null {
   const listed = handsOnPlaces(p.title, p.description, p.locations);
@@ -210,8 +213,14 @@ function handsOnAt(p: IndexedJob): string[] | null {
   const towns = town ? [] : townsInTitle(title);
   if (town) return [town];
   if (towns.length && towns.length <= 3) return towns;
-  // A field technician sent all over the country: no town, and no work from home either.
-  if (!outThere(p.title) || countryOf(p.locations) !== 'us') return null;
+  // A field technician or a deckhand sent all over the country: no town, and no work from home either.
+  if ((!outThere(p.title) && !neverSaysRemote(p.description)) || countryOf(p.locations) !== 'us') return null;
+  // "Orchard Park", "Buffalo": towns listed without their state are found on the map later.
+  const near = p.locations.filter((l) => !/\bremote\b/i.test(l) && !JUST_US.test(l.trim()) && !STATE_NAMES[l.trim()]);
+  if (near.length) return near;
+  const inTitle = STATE_AT_END.exec(title);
+  const named = inTitle && (inTitle[1] ? STATE_NAMES[inTitle[1]] : inTitle[2]);
+  if (named) return [`${named}, United States`];
   const state = p.locations.flatMap((l) => (STATE_NAMES[l.trim()] ? [`${STATE_NAMES[l.trim()]}, United States`] : []));
   return state.length ? state : ['United States'];
 }
