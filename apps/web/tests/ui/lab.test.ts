@@ -55,8 +55,9 @@ describe('mission control', () => {
     await page.locator('#lab-rail .agent.done[data-agent="skills"]').click();
     expect(await page.locator('#panel-skills').getAttribute('class')).toContain('picked');
     expect(await page.locator('#lab-rail .agent.sel').getAttribute('data-agent')).toBe('skills');
-    await page.locator('#lab-jump a[data-to="panel-evidence"]').click();
-    expect(await page.locator('#lab-jump a.on').textContent()).toBe('Evidence');
+    await page.locator('#lab-jump a[data-to="panel-proof"]').click();
+    expect(await page.locator('#lab-jump a.on').textContent()).toBe('Resume');
+    await page.locator('#lab-rail .agent.done[data-agent="evidence"]').click();
     // A heatmap square says what it compares and stays outlined.
     const cell = page.locator('#panel-evidence td.hcell').first();
     if (await cell.count()) {
@@ -87,12 +88,11 @@ describe('mission control', () => {
     // Each result reads at a glance: a heading and one line; the details fold away.
     expect(await page.locator('.p-pilot .glance').textContent()).toMatch(/^\d+ filled for you · \d+ for you to answer$/);
     expect(await page.locator('.p-evidence details.tech').getAttribute('open')).toBeNull();
-    expect(await page.locator('.arena-say').textContent()).toContain('review your resume against this job');
     expect(await page.locator('.wall button').isDisabled()).toBe(true);
     expect(await page.locator('.p-pilot .ask').count()).toBeGreaterThanOrEqual(2);
     // Three plain numbers: match score, keywords on the resume, interview chances.
     expect(await page.locator('#lab-report .kv').count()).toBe(3);
-    expect(await page.locator('#lab-report .kl').allTextContents()).toEqual(['match score', 'job keywords on your resume', expect.stringMatching(/^interview chances/)]);
+    expect(await page.locator('#lab-report .kl').allTextContents()).toEqual(['match score', 'keywords matched', expect.stringMatching(/^interview chances/)]);
     // Without the model, evidence isn't claimed, so the call is "Almost there", in plain words; the reasons fold under "Why?".
     expect(await page.locator('#lab-report .vc').textContent()).toBe('Almost there');
     expect(await page.locator('#lab-report .verdict').textContent()).toContain('Fix the few things below, then apply');
@@ -105,13 +105,13 @@ describe('mission control', () => {
     expect(await page.locator('#lab-radar .beam').count()).toBe(12);
     expect(await page.locator('#lab-radar .boss-hp').getAttribute('aria-label')).toBe('Boss health 0%');
     expect(await page.locator('#lab-rail .agent .ar').first().textContent()).toBe('Posting reader');
-    // What's missing comes first: keywords and requirements, each one click to copy, then risk, odds and the posting date.
+    // What's missing comes first: keywords and requirements, each one click to copy, then the risk.
     const gc = page.locator('#lab-report .gapcard');
-    expect(await gc.locator('h4').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('Missing keywords'), 'Risk, odds and date']));
+    expect(await gc.locator('h4').allTextContents()).toEqual(expect.arrayContaining([expect.stringContaining('Missing keywords'), 'Recruiter scan']));
     // An empty "Missing requirements" box isn't shown; the results follow steps 4 and 5.
     expect(await gc.locator('h4', { hasText: 'Missing requirements 0' }).count()).toBe(0);
     expect(await page.locator('#lab-report h3.rs').allTextContents()).toEqual(['4 Add what you really have', '5 Get your new resume']);
-    expect(await gc.textContent()).toContain('Posted:');
+    expect(await gc.textContent()).toMatch(/deal-breaker/);
     const copy = gc.locator('button.copy').first();
     if (await copy.count()) {
       await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
@@ -148,7 +148,7 @@ describe('mission control', () => {
     await page.waitForFunction((s) => document.querySelector('#lab-report .added')?.textContent?.includes(s), skill, { timeout: 20_000 });
     await done(page);
     // The retry is a what-if: it says so, and points to the rewrite for when it's all true.
-    expect(await page.locator('#lab-report .whatif').textContent()).toMatch(/score would go \d+ → \d+.*If it’s all true/);
+    expect(await page.locator('#lab-report .whatif').textContent()).toMatch(/score would go \d+ → \d+.*only if it’s all true/);
     expect(await page.locator(`#lab-report button[data-add="${skill}"]`).count()).toBe(0);
     expect(await page.locator('#lab-report .waddles .wd-say').textContent()).toMatch(/Keywords matched went \d+ → \d+ of \d+/);
     const rewrite = (await page.locator('#panel-proof').textContent()) ?? '';
@@ -160,7 +160,7 @@ describe('mission control', () => {
     await page.click('#lab-add-all');
     await page.waitForFunction(() => document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });
     expect(await page.locator('#lab-report button[data-add]').count()).toBe(0);
-    expect(await page.locator('#lab-report .gapcard').textContent()).toContain('Every skill the posting names is on the resume.');
+    expect(await page.locator('#lab-report .gapcard').textContent()).toContain('None.');
     if (missingReqs) expect(await page.locator('#lab-report button[data-addreq]').count()).toBeLessThan(missingReqs);
     await page.click('#lab-undo');
     await page.waitForFunction(() => !document.querySelector('#lab-report .added') && document.body.dataset.mission === 'done', null, { timeout: 20_000 });

@@ -86,7 +86,7 @@ describe('jobs without a description', () => {
 
   it('the fit report says only the title was checked, and does not say the posting asks for skills', () => {
     const r = fitReport(job(), null, profile);
-    expect(r.gaps.join(' ')).toMatch(/haven’t read the posting/);
+    expect(r.gaps.join(' ')).toMatch(/Only the job title was checked/);
     expect(r.reasons.join(' ')).toContain('skills in the job title');
     expect(r.reasons.join(' ')).not.toMatch(/it asks for/);
     const read = fitReport(job(), 'Requirements: Python and SQL', profile);
@@ -112,10 +112,10 @@ describe('jobs without a description', () => {
     const about = await page.locator('.job-body').textContent();
     expect(about).toContain('Full description on Bare Co’s page');
     expect(about).toContain('haven’t read the posting');
-    expect(await page.locator('.job-body a', { hasText: 'Read the full posting' }).count()).toBe(1);
+    expect(await page.locator('.job-body a', { hasText: 'Read it on' }).count()).toBe(1);
     expect(await page.locator('.desc').count()).toBe(0);
     // With a profile saved, the score is labelled as a title-only estimate.
-    expect(await page.locator('.match-box').first().textContent()).toContain('Estimated from the job title alone');
+    expect(await page.locator('.match-box').first().textContent()).toContain('Only the job title was checked');
     await page.close();
   }, 30_000);
 

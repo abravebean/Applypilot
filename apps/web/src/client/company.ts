@@ -15,7 +15,7 @@ function render(c: CompanyFacts) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'btn ghost big';
-  const draw = () => (btn.textContent = getHiddenCompanies().includes(c.name) ? 'Show its jobs again' : 'Hide this company');
+  const draw = () => (btn.textContent = getHiddenCompanies().includes(c.name) ? 'Show again' : 'Hide company');
   btn.addEventListener('click', () => {
     const others = getHiddenCompanies().filter((x) => x !== c.name);
     setHiddenCompanies(getHiddenCompanies().includes(c.name) ? others : [...others, c.name]);

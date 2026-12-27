@@ -155,7 +155,7 @@ describe('report a wrong job', () => {
         sent = r.request().postDataJSON() as Record<string, string>;
         return r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ success: String(works) }) });
       });
-      await page.click('[data-report]'); // from the foot of the page
+      await page.click('#report summary');
       expect(await page.locator('.report-in').isVisible()).toBe(true);
       await page.click('.report-in button'); // no reason yet: nothing goes
       await expect.poll(() => page.locator('.report-said').textContent()).toContain('Tap what’s wrong first');

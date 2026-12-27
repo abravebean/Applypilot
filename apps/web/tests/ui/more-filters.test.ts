@@ -48,7 +48,7 @@ describe('more filters', () => {
     await listReady(page);
     await page.goto(await page.locator('#rows .row-link').first().evaluate((a) => (a as HTMLAnchorElement).href));
     await page.locator('.facts > div').first().waitFor();
-    expect(await page.locator('.facts').textContent()).toContain('DegreeExperience will do instead');
+    expect(await page.locator('.facts').textContent()).toContain('DegreeOr work experience');
     await clean();
   });
 
@@ -87,8 +87,8 @@ describe('more filters', () => {
 
   it('a company can be hidden from its own page', async () => {
     const { page, clean } = await open(browser, '/company/?name=Hope+Health');
-    await page.getByRole('button', { name: 'Hide this company' }).click();
-    await page.getByRole('button', { name: 'Show its jobs again' }).waitFor();
+    await page.getByRole('button', { name: 'Hide company' }).click();
+    await page.getByRole('button', { name: 'Show again' }).waitFor();
     await page.goto(new URL('/', page.url()).href);
     await listReady(page);
     expect(await page.locator('#hidden-cos').textContent()).toContain('Hope Health');

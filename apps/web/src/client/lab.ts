@@ -5,7 +5,7 @@
  * The engine is loaded after the page paints, so the page itself stays small. Nothing typed here is stored
  * or sent anywhere.
  */
-import { decodeIndex, esc, fromPack, idsIn, LIST_FILES, packOf, postedLabel, readList, safeUrl, type Job } from '../shared.ts';
+import { decodeIndex, esc, fromPack, idsIn, LIST_FILES, packOf, readList, safeUrl, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import { isNote, isSkillList } from '../fit.ts';
 import { sameThing } from '@applypilot/core/ranking/same-thing.ts';
@@ -383,7 +383,7 @@ function judge(m: Mission) {
   if (!m.coverage || !m.unsure.length) return '';
   const ev = m.evidence;
   const yesN = m.unsure.filter((r) => proven.has(ev.units[ev.pairs[r]!.unit!]!.text)).length;
-  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Does your resume show it?</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>I matched each thing the job asks for to a line on your resume. Tap <b>Yes</b> if that line shows you can do it. Yes lines go into your new resume.</p></div>
+  return `<div class="judge" data-met="${m.coverage.met}" data-total="${m.coverage.total}"><h4>Does your resume show it?</h4><div class="wd-tip"><img class="wd-mini" src="${base}waddles.svg" alt="" width="44" height="52"><p class="small"><span class="sr-only">Choco says: </span>Tap <b>Yes</b> if your line shows it.</p></div>
 <ul>${m.unsure.map((r) => {
     const p = ev.pairs[r]!;
     return `<li data-line="${esc(ev.units[p.unit!]!.text)}"><span class="pq"><small>The job asks</small>${esc(cut(ev.reqs[r]!.text, 80))}</span><span class="pa"><small>Your line</small>${esc(cut(ev.units[p.unit!]!.text, 90))}</span><span class="jb" role="group" aria-label="Does this line show it?"><button type="button" class="btn ghost small" data-judge="yes" aria-pressed="${proven.has(ev.units[p.unit!]!.text)}">✓ Yes</button><button type="button" class="btn ghost small" data-judge="no" aria-pressed="false">✗ No</button></span></li>`;
@@ -414,7 +414,7 @@ function onJudge(e: Event) {
 /** No percentage: the numbers behind it are guesses until real outcomes are recorded, so only the direction is shown. */
 function oddsSentence(odds: number): string {
   const how = Math.abs(odds - 1) < 0.05 ? 'About as likely as a typical application' : odds > 1 ? '<b>Better</b> than a typical application' : '<b>Lower</b> than a typical application';
-  return `${how} to get an interview <span class="muted">(a rough guess from general hiring patterns, not from real results)</span>.`;
+  return `${how} to get an interview <span class="muted">(a rough guess)</span>.`;
 }
 /** A 0.25×–4× scale (log), with the weak / okay / strong bands and this job's marker. */
 function oddsGauge(odds: number): string {
@@ -585,15 +585,15 @@ function report(m: Mission, fast: boolean) {
   // Three plain numbers anyone can read: how well it matches, how many of the job's keywords are on the resume, the odds.
   const kpis: Array<[number, (n: number) => string, string]> = [
     [m.fit.score, (n) => `${Math.round(n)}/100`, 'match score'],
-    kwTotal ? [m.keywords.matched.length, (n) => `${Math.round(n)} of ${kwTotal}`, 'job keywords on your resume'] : [0, () => '—', 'job keywords on your resume'],
-    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview chances vs. a typical applicant' : m.odds ? 'interview chances (a deal-breaker applies)' : 'interview chances (add your work answers on Add my resume)'],
+    kwTotal ? [m.keywords.matched.length, (n) => `${Math.round(n)} of ${kwTotal}`, 'keywords matched'] : [0, () => '—', 'keywords matched'],
+    [m.odds?.kind === 'ranked' ? m.odds.odds : 0, (n) => (m.odds?.kind === 'ranked' ? `${n.toFixed(1)}×` : '—'), m.odds?.kind === 'ranked' ? 'interview chances vs. typical' : m.odds ? 'interview chances (a deal-breaker applies)' : 'interview chances (needs your work answers)'],
   ];
   $('#lab-report').className = `card lab-report v-${v.call}`;
   $('#lab-report-body').innerHTML = `<p class="verdict"><span class="vc">${v.call === 'review' && v.thin ? 'Some gaps' : CALL[v.call]}</span> ${esc(v.text)}.</p><details class="why"><summary>Why?</summary><ul>${v.why.map((w) => `<li>${esc(w)}</li>`).join('')}<li>${plural(v.left, 'question')} on the form left for you</li></ul></details>
 <div class="kpis">${kpis.map(([, , label], i) => `<div><span class="kv" data-k="${i}">0</span><span class="kl">${esc(label)}</span></div>`).join('')}</div>
 ${gapsCard(m)}
 <h3 class="rs"><span class="sn">5</span> Get your new resume</h3>
-${(adds.length || addedReqs.length) && fromFit !== null ? `<p class="whatif">With what you added, your score would go <b>${fromFit} → ${m.fit.score}</b>. That’s a what-if. <b>If it’s all true</b>, rewrite your resume with it below.</p>` : ''}
+${(adds.length || addedReqs.length) && fromFit !== null ? `<p class="whatif">With what you added, your score would go <b>${fromFit} → ${m.fit.score}</b>. Keep it <b>only if it’s all true</b>.</p>` : ''}
 <div class="rw-row">${document.getElementById('panel-proof') ? '<p class="rw-cta"><a class="btn solid rewrite" href="#panel-proof">Rewrite my resume for this job →</a></p>' : ''}${waddles(m, v.call)}</div>`;
   kpis.forEach(([to, fmt], i) => countUp(document.querySelector<HTMLElement>(`[data-k="${i}"]`)!, to, fmt, fast));
   $('#lab-trace').hidden = false;
@@ -609,7 +609,7 @@ ${(adds.length || addedReqs.length) && fromFit !== null ? `<p class="whatif">Wit
     const el = document.getElementById(id);
     if (el) panels.append(el);
   }
-  const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-odds', 'Risk & odds'], ['panel-skills', 'Skills'], ['panel-evidence', 'Evidence'], ['panel-optimizer', 'Optimizer'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form']];
+  const jumps: Array<[string, string]> = [['lab-report', 'Report'], ['panel-proof', 'Resume'], ['panel-writer', 'Letter'], ['panel-pilot', 'Form'], ['panel-skills', 'Skills']];
   $('#lab-jump').innerHTML = jumps.filter(([id]) => document.getElementById(id)).map(([id, label]) => `<a href="#${id}" data-to="${id}">${label}</a>`).join('');
   lastMission = m;
   if (!adds.length && !addedReqs.length) [lastFit, fromFit] = [m.fit.score, null];
@@ -670,28 +670,24 @@ function gapsCard(m: Mission): string {
   const fromScan = m.keywords.missing.map((skill) => ({ skill, context: 'other' as const }));
   const seen = new Set(m.keywords.missing.flatMap((k) => sameThing(k.toLowerCase())));
   const kw = [...fromScan, ...m.asked.filter((a) => !a.have && !seen.has(a.skill.toLowerCase())).map(({ skill, context }) => ({ skill, context }))];
-  const kwHave = m.keywords.matched.length ? `<p class="muted small">On your resume: ${m.keywords.matched.map(esc).join(', ')}</p>` : '';
-  const extTip = `<p class="muted small">For the fullest keyword scan, open the job on the company’s site with the free ApplyPilot Chrome extension. ${ext ? `<a href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome</a>` : `<a href="${base}about/#extension">About the extension</a>`}</p>`;
+  const extTip = `<p class="muted small">Our free Chrome extension finds more. ${ext ? `<a href="${esc(ext)}" rel="noopener" target="_blank">Add to Chrome</a>` : `<a href="${base}about/#extension">About the extension</a>`}</p>`;
   const notes = m.fit.gaps.filter(isNote);
   const reqs = [...new Set([...m.critic.gaps, ...m.fit.gaps.filter((g) => !isNote(g) && !isSkillList(g))])];
-  const o = m.odds;
   const risk = m.checks.length
     ? `<p class="stopline"><strong>${plural(m.checks.length, 'deal-breaker')}:</strong> ${m.checks.map((c) => esc(c.title)).join('; ')}</p>`
-    : '<p class="okline">No deal-breakers: no clearance, citizenship, sponsorship or degree-only wording.</p>';
-  const odds = !o ? 'Odds skipped (needs your work-authorization answers)' : o.kind === 'excluded' ? 'Excluded by a deal-breaker' : `${o.odds.toFixed(1)}× a typical application · ${esc(o.tier)}`;
-  const posted = m.job.posted ? `${new Date(`${m.job.posted}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })} (${postedLabel(m.job.posted, day)})` : 'date not listed';
+    : '<p class="okline">✓ No deal-breakers</p>';
   const copyBtn = (what: string, text: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(text)}" aria-label="Copy ${what}">Copy</button>`;
-  const step4 = `<h3 class="rs"><span class="sn">4</span> Add what you really have</h3><p class="lab-tip"><img src="${base}waddles.svg" alt="" width="34" height="40"><span><span class="sr">Choco says: </span>${kw.length || reqs.length ? 'Tap a keyword only if you <b>really</b> have it. I’ll ask where you used it, then press Retry.' : 'Nothing missing. Nice! Go to step 5.'}</span></p>`;
+  const step4 = `<h3 class="rs"><span class="sn">4</span> Add what you really have</h3><p class="lab-tip"><img src="${base}waddles.svg" alt="" width="34" height="40"><span><span class="sr">Choco says: </span>${kw.length || reqs.length ? 'Tap one only if you <b>really</b> have it.' : 'Nothing missing. Nice!'}</span></p>`;
   return `<div class="gapcard">${step4}
-${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">What if I had ${kw.length + reqs.length === 1 ? 'it' : `all ${kw.length + reqs.length}`}? See my score</button> <span class="muted small">A what-if, never saved. Rewrite your resume with them only if they’re true.</span></p>` : ''}
-<div class="gc-cols"><div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">Every skill the posting names is on the resume.</p>'}${kwHave}${extTip}<form class="kw-add" id="mc-kw-form" hidden><p class="small"><strong>Where did you use <span id="mc-kw-name"></span>?</strong></p>
+${kw.length || reqs.length ? `<p class="add-all"><button type="button" class="btn solid small" id="lab-add-all" data-kw="${esc(JSON.stringify(kw.map((k) => k.skill)))}" data-reqs="${esc(JSON.stringify(reqs))}">What if I had ${kw.length + reqs.length === 1 ? 'it' : `all ${kw.length + reqs.length}`}? See my score</button> <span class="muted small">Just a what-if.</span></p>` : ''}
+<div class="gc-cols"><div class="gc-col"><h4>Missing keywords <span class="n">${kw.length}</span>${kw.length ? copyBtn('missing keywords', kw.map((k) => k.skill).join(', ')) : ''}</h4>${kw.length ? `<ul class="chips">${kw.slice(0, 8).map((k) => `<li><button type="button" class="chip miss c-${k.context}" data-add="${esc(k.skill)}" aria-pressed="false">+ ${esc(k.skill)}</button></li>`).join('')}${kw.length > 8 ? `<li class="muted small">+${kw.length - 8} more</li>` : ''}</ul>` : '<p class="okline small">None.</p>'}${extTip}<form class="kw-add" id="mc-kw-form" hidden><p class="small"><strong>Where did you use <span id="mc-kw-name"></span>?</strong></p>
 <label class="sr" for="mc-kw-where">Where</label><select id="mc-kw-where"></select>
 <label class="sr" for="mc-kw-line">Line for your resume</label><input id="mc-kw-line" type="text" autocomplete="off"><div id="mc-kw-ex" class="kw-ex"></div>
 <p><button class="btn solid small" type="submit">Add</button> <button class="btn ghost small" type="button" id="mc-kw-cancel">Cancel</button> <span class="muted small" id="mc-kw-note" role="status" aria-live="polite"></span></p></form>
 ${adds.length || addedReqs.length ? `<p class="added small">Added by you: ${[...adds.map((a) => a.kw), ...addedReqs.map((r) => cut(r, 60))].map(esc).join(', ')} <button type="button" class="btn ghost small" id="lab-undo">Undo</button></p>` : ''}</div>
 ${reqs.length ? `<div class="gc-col"><h4>Missing requirements <span class="n">${reqs.length}</span>${reqs.length ? copyBtn('missing requirements', reqs.map((r) => `- ${r}`).join('\n')) : ''}</h4>${reqs.length ? `<ul class="gc-reqs">${reqs.slice(0, 5).map((r) => `<li><button type="button" class="chip miss req" data-addreq="${esc(r)}" aria-pressed="false">+ ${esc(cut(r, 110))}</button></li>`).join('')}${reqs.length > 5 ? `<li class="muted">+${reqs.length - 5} more ("I have all of these" adds them all)</li>` : ''}</ul>` : `<p class="okline small">${m.critic.usable ? 'Nothing required is left without a line on the resume.' : 'None found by years or skills (turn on the on-device model to check each line).'}</p>`}</div>` : ''}
-<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}${notes.length ? `<h4>Good to know</h4><ul class="notes small">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}<h4>Risk, odds and date</h4>${risk}<p><strong>Odds:</strong> ${odds}</p><p><strong>Posted:</strong> ${posted}</p></div></div>
-<p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">See my score with <span>0</span> added</button> <span class="muted small">A what-if: it shows your score <b>if</b> these are true.</span></p>
+<div class="gc-col gc-meta"><h4>Recruiter scan</h4>${atsLines(m)}${notes.length ? `<h4>Good to know</h4><ul class="notes small">${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${risk}</div></div>
+<p class="add-row" hidden><button type="button" class="btn solid small" id="lab-retry">See my score with <span>0</span> added</button></p>
 </div>`;
 }
 /** Shows "Retry with N added" when there are keywords or requirements added since the last run. */
@@ -783,9 +779,9 @@ function onAdd(e: Event) {
 function atsLines(m: Mission): string {
   const { title, company } = m.ats;
   const cp = (t: string) => `<button type="button" class="btn ghost small copy" data-copy="${esc(t)}" aria-label="Copy ${esc(t)}">Copy</button>`;
-  const t = title.found === 'exact' ? `<li class="ok">✓ Role title “${esc(title.text)}”</li>` : `<li class="${title.found === 'role' ? 'mid' : 'no'}">${title.found === 'role' ? `≈ Has “${esc(title.role)}”, not the exact title` : '✗ Role title missing'}: “${esc(title.text)}” ${cp(title.text)}</li>`;
+  const t = title.found === 'exact' ? `<li class="ok">✓ Role title “${esc(title.text)}”</li>` : `<li class="${title.found === 'role' ? 'mid' : 'no'}">${title.found === 'role' ? `≈ Close: “${esc(title.role)}”, not` : '✗ Role title missing'}: “${esc(title.text)}” ${cp(title.text)}</li>`;
   const c = company.text === NO_COMPANY ? '' : company.found ? `<li class="ok">✓ Company “${esc(company.text)}”</li>` : `<li class="no">✗ Company name missing: “${esc(company.text)}” ${cp(company.text)}</li>`;
-  return `<ul class="ats">${t}${c}</ul>${title.found === 'exact' && (company.found || company.text === NO_COMPANY) ? '' : '<p class="muted small">Scanners search for both words as written. Add them to your summary or cover letter, only where true.</p>'}`;
+  return `<ul class="ats">${t}${c}</ul>${title.found === 'exact' && (company.found || company.text === NO_COMPANY) ? '' : '<p class="muted small">Add them only where true.</p>'}`;
 }
 async function onCopy(e: Event) {
   const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button.copy');
@@ -917,7 +913,7 @@ async function launch(scroll: boolean) {
   for (const el of stages) (el.classList.remove('on'), el.classList.add('did'));
   report(m, fast || !pace);
   $('#lab-trace').onclick = () => exportTrace(m);
-  status.textContent = `Done: ${m.agents.length} agents, ${m.agents.reduce((n, a) => n + a.lines.length, 0)} trace lines, ${ms(m.totalMs)} of compute in your browser.`;
+  status.textContent = 'Done.';
   document.body.dataset.mission = 'done';
 }
 

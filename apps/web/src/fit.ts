@@ -113,48 +113,48 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
     else (ctx >= REQUIRED ? missReq : missNice).push(skill);
   }
   const noText = description === null;
-  if (held.length) reasons.push(noText ? `Your resume names ${held.length} of ${asked.size} skills in the job title: ${list(held)}` : `Your resume names ${held.length} of ${asked.size} skills it asks for: ${list(held)}`);
+  if (held.length) reasons.push(`${held.length} of ${asked.size} skills${noText ? ' in the job title' : ''} match`);
   // A license or certification is checked before anything else, so it leads and is never lost in a long list.
   const isCredential = (skill: string) => SKILL_KIND.get(skill) === 'credential';
   const missCredential = missReq.filter(isCredential);
   const missOther = missReq.filter((s) => !isCredential(s));
-  if (missCredential.length) gaps.push(`Asks for a license or certification your resume doesn’t name: ${list(missCredential)}`);
-  else if (lacksLicense(job, p)) gaps.push('This work usually needs a license your resume doesn’t name');
-  if (missOther.length) gaps.push(`Asks for skills your resume doesn’t name: ${list(missOther)}`);
-  if (missNice.length) gaps.push(`Nice-to-haves your resume doesn’t name: ${list(missNice)}`);
-  if (noText) gaps.push('We haven’t read the posting, so only the job title was checked; open it for the real requirements');
-  else if (asked.size === 0) gaps.push('The posting doesn’t name specific skills, so skill fit can’t be judged');
-  else if (weight < MIN_EVIDENCE) gaps.push('The posting names only a few skills, so skill fit is a rough guess');
+  if (missCredential.length) gaps.push(`License or certification not on your resume: ${list(missCredential)}`);
+  else if (lacksLicense(job, p)) gaps.push('This work usually needs a license');
+  if (missOther.length) gaps.push(`Not on your resume: ${list(missOther)}`);
+  if (missNice.length) gaps.push(`Nice to have: ${list(missNice)}`);
+  if (noText) gaps.push('Only the job title was checked');
+  else if (asked.size === 0) gaps.push('The posting names no skills');
+  else if (weight < MIN_EVIDENCE) gaps.push('Few skills named, so this is a rough guess');
 
   // ---- title and field
   const myFields = fieldsOf(p);
   const studying = studiesFor(job, p, myFields);
   const closest = titlesWanted(p).find((t) => jobFit(job, p, new Set(), [t]) >= 0.6);
-  if (closest) reasons.push(`Close to a role you’ve held or want: ${closest}`);
-  else if (jobFit(job, p, myFields) >= 0.3 && myFields.has(job.field) && job.field !== 'other') reasons.push('Same field as roles on your resume');
+  if (closest) reasons.push(`Close to ${closest}`);
+  else if (jobFit(job, p, myFields) >= 0.3 && myFields.has(job.field) && job.field !== 'other') reasons.push('Same field as your past work');
   else if (studying) reasons.push('In the field you study');
-  else if (jobFit(job, p, myFields) < 0.3) gaps.push('A different line of work from the roles on your resume');
+  else if (jobFit(job, p, myFields) < 0.3) gaps.push('Different from your past work');
 
   // ---- years and level
   if (job.yearsMin !== null) {
-    const line = job.yearsMin === 0 ? 'Open to people with no experience' : `Asks for ${job.yearsMin}+ years; your resume shows about ${p.years}`;
+    const line = job.yearsMin === 0 ? 'No experience needed' : `${job.yearsMin}+ years asked, you have about ${p.years}`;
     (job.yearsMin <= p.years ? reasons : gaps).push(line);
   }
-  if (job.level === 'lead' && p.years < 5) gaps.push(`Lead-level role; your resume shows about ${p.years} years`);
-  else if (job.level === 'senior' && p.years < 3) gaps.push(`Senior-level role; your resume shows about ${p.years} years`);
-  else if (job.level === 'intern' && p.years >= 2 && !studying) gaps.push('An internship; your resume shows more experience than most interns have');
+  if (job.level === 'lead' && p.years < 5) gaps.push(`Lead role, you have about ${p.years} years`);
+  else if (job.level === 'senior' && p.years < 3) gaps.push(`Senior role, you have about ${p.years} years`);
+  else if (job.level === 'intern' && p.years >= 2 && !studying) gaps.push('An internship');
 
   // ---- location
   if (job.country === 'intl') gaps.push('Outside the US');
-  else if (shutOut(job, p)) gaps.push(closedStates(job.states).length ? `Remote, but they don’t hire in ${inWords(closedStates(job.states))}` : `Remote, but only for people living in ${job.states.length > 5 ? `${job.states.length} states, and not yours` : inWords(job.states)}`);
-  else if (job.workplace === 'remote') (p.remoteOk ? reasons : gaps).push(p.remoteOk ? 'Remote' : 'Remote, and you turned remote jobs off');
+  else if (shutOut(job, p)) gaps.push(closedStates(job.states).length ? `Remote, but not in ${inWords(closedStates(job.states))}` : `Remote, but only in ${job.states.length > 5 ? `${job.states.length} states, and not yours` : inWords(job.states)}`);
+  else if (job.workplace === 'remote') (p.remoteOk ? reasons : gaps).push(p.remoteOk ? 'Remote' : 'Remote, which you turned off');
   else if (p.states.length) {
     const hit = job.states.filter((s) => p.states.includes(s));
-    if (hit.length) reasons.push(`In a state you picked (${hit.join(', ')})`);
-    else gaps.push(`Not in a state you picked (${job.states.join(', ') || 'location not listed'})`);
+    if (hit.length) reasons.push(`In ${hit.join(', ')}`);
+    else gaps.push(`${job.states.length ? `In ${job.states.join(', ')}, not a state you picked` : 'Location not listed'}`);
   } else if (homeState(p)) {
-    if (job.states.includes(homeState(p))) reasons.push(`In ${homeState(p)}, where you want to work`);
-    else gaps.push(`${job.states.length ? `In ${job.states.join(', ')}` : 'Location not listed'}; you want to work near ${p.near}`);
+    if (job.states.includes(homeState(p))) reasons.push(`In ${homeState(p)}`);
+    else gaps.push(`${job.states.length ? `In ${job.states.join(', ')}` : 'Location not listed'}, not near ${p.near}`);
   }
 
   return { reasons, gaps };
@@ -162,6 +162,6 @@ export function fitReport(job: Job, description: string | null, p: MatchProfile)
 
 /** A gap that says how sure the match is or where the job is: worth knowing, but nothing a person could add to a resume. */
 export const isNote = (gap: string) =>
-  /^(?:We haven’t read the posting|The posting (?:doesn’t name specific|names only a few) skills|A different line of work|An internship;|Outside the US|Remote, but only for people living in|Not in a state you picked)|; you want to work near /.test(gap);
+  /^(?:Only the job title was checked|The posting names no skills|Few skills named|Different from your past work|An internship$|Outside the US|Remote, |Location not listed)|, not a state you picked$|, not near /.test(gap);
 /** A gap that only lists skills, which stand one by one among the missing keywords already. */
-export const isSkillList = (gap: string) => /^(?:Asks for skills|Nice-to-haves) your resume doesn’t name: /.test(gap);
+export const isSkillList = (gap: string) => /^(?:Not on your resume|Nice to have): /.test(gap);

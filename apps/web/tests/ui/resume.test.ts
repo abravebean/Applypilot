@@ -134,7 +134,7 @@ State University, B.S. Biology
     await page.waitForSelector('.match-box');
     const fit = await page.locator('#fit-h').textContent();
     expect(fit).toMatch(/\d+%/);
-    expect((await page.locator('.ok-list').textContent())!.toLowerCase()).toContain('bls');
+    expect(await page.locator('.fit-lines .ok').first().textContent()).toMatch(/^\d+ of \d+ skills match$/);
     await clean();
   });
 

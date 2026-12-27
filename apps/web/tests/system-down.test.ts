@@ -73,7 +73,7 @@ describe('jobs on a system that is offline', () => {
     await page.goto(`${base}/saved/`);
     await page.evaluate(([id, day]) => localStorage.setItem('ap.tracked.v1', JSON.stringify({ [id!]: { state: 'saved', day, job: { id, title: 'QA Engineer', company: 'Down Co', location: 'Austin, TX', url: 'https://jobs.gem.com/downco/j1' } } })), [gemJob, today]);
     await page.reload();
-    expect(await page.locator('.gone').textContent()).toBe('Its application site is offline right now. Try again in a few days.');
+    expect(await page.locator('.gone').textContent()).toBe('Its site is offline. Try again later.');
     await page.close();
   });
 });

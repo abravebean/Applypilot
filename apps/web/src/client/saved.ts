@@ -28,7 +28,7 @@ root.before(moved);
 /** A job applied to somewhere else goes on the same list. The form sits outside the list, so a redraw never clears it. */
 const add = document.createElement('details');
 add.className = 'add-job';
-add.innerHTML = `<summary class="btn ghost sm">+ Add a job from another site</summary><form novalidate>
+add.innerHTML = `<summary class="btn ghost sm">+ Add a job</summary><form novalidate>
 <label>Job title<input name="title" required maxlength="150" autocomplete="off"></label>
 <label>Company<input name="company" required maxlength="100" autocomplete="off"></label>
 <label>Link (optional)<input name="url" inputmode="url" maxlength="1000" autocomplete="off"></label>
@@ -38,8 +38,6 @@ moved.before(add);
 let undo: { id: string; was: Tracked } | null = null;
 /** Skills the saved jobs ask for, once the job list has loaded (null until then). */
 let gaps: Array<[string, number]> | null = null;
-/** True when some skill is asked for by more than one of them: without one there is nothing to say the resume shows. */
-let sharedSkills = false;
 /** Saved jobs the job list no longer has, once every list file has loaded; empty until then, so none is marked by mistake. */
 let gone = new Set<string>();
 
@@ -97,18 +95,18 @@ function item(id: string, t: Tracked): string {
   const next = NEXT[t.state];
   return `<li data-li="${esc(id)}">${jobLink(id, t, `<strong>${esc(t.job.title)}</strong> · ${esc(t.job.company)}${t.job.location ? ` · <span class="muted">${esc(shortPlace(t.job.location))}</span>` : ''}`)}
 <span class="muted small">${esc(when(t))}</span>
-${t.state === 'saved' && gone.has(id) && isDown(t) ? '<span class="gone small">Its application site is offline right now. Try again in a few days.</span>' : t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed: closed, or posted over 60 days ago. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check the company’s page</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
+${t.state === 'saved' && gone.has(id) && isDown(t) ? '<span class="gone small">Its site is offline. Try again later.</span>' : t.state === 'saved' && gone.has(id) ? `<span class="gone small">No longer listed. ${t.job.url && safeUrl(t.job.url) !== '#' ? `<a href="${esc(safeUrl(t.job.url))}" target="_blank" rel="noopener">Check</a> · ` : ''}<a href="${esc(similar(t.job.title))}">Similar jobs</a></span>` : ''}
 ${needsFollowUp(t, day) && !t.followed && !dueStep(t, day) ? followBtn(id, t) : ''}
 ${t.state === 'interview' ? `<button class="btn ghost sm" data-thanks="${esc(id)}" type="button" aria-label="Write a note about ${esc(t.job.title)}">Write a note</button>` : ''}
 ${t.state === 'offer' ? `<button class="btn ghost sm" data-offer="${esc(id)}" type="button" aria-label="Reply to the offer for ${esc(t.job.title)}">Reply to the offer</button>` : ''}
 ${t.state === 'closed' ? `<a class="btn ghost sm" href="${esc(similar(t.job.title))}">Similar jobs</a>` : ''}
 ${next ? `<button class="btn ghost sm" data-move="${next[0]}" data-id="${esc(id)}" type="button">${next[1]}</button>` : ''}
 ${t.state === 'closed' ? `<button class="btn ghost sm" data-move="applied" data-id="${esc(id)}" type="button" aria-label="Back to Applied: ${esc(t.job.title)}">Back to Applied</button>` : ''}
-${t.state === 'applied' || t.state === 'interview' || t.state === 'offer' ? `<button class="btn ghost sm" data-move="closed" data-id="${esc(id)}" type="button" aria-label="Not selected for ${esc(t.job.title)}">Not selected</button>` : ''}
-<button class="btn ghost sm" data-remove="${esc(id)}" type="button" aria-label="Remove ${esc(t.job.title)}">Remove</button>
-<details class="notes"${t.notes || t.next ? ' open' : ''}><summary>Notes and next step</summary>
+<details class="notes"${t.notes || t.next ? ' open' : ''}><summary aria-label="More for ${esc(t.job.title)}">More</summary>
 <label class="sr" for="n-${esc(id)}">Notes for ${esc(t.job.title)}</label><textarea id="n-${esc(id)}" data-notes="${esc(id)}" rows="2" maxlength="2000" placeholder="Who you talked to, what's next…">${esc(t.notes ?? '')}</textarea>
-<span class="next-row"><label>Next step on <input type="date" data-next="${esc(id)}" value="${esc(t.next ?? '')}"></label>${t.next ? `<button class="btn ghost sm" type="button" data-ics="${esc(id)}">Add to calendar</button>` : ''}</span></details></li>`;
+<span class="next-row"><label>Next step on <input type="date" data-next="${esc(id)}" value="${esc(t.next ?? '')}"></label>${t.next ? `<button class="btn ghost sm" type="button" data-ics="${esc(id)}">Add to calendar</button>` : ''}
+${t.state === 'applied' || t.state === 'interview' || t.state === 'offer' ? `<button class="btn ghost sm" data-move="closed" data-id="${esc(id)}" type="button" aria-label="Not selected for ${esc(t.job.title)}">Not selected</button>` : ''}
+<button class="btn ghost sm" data-remove="${esc(id)}" type="button" aria-label="Remove ${esc(t.job.title)}">Remove</button></span></details></li>`;
 }
 
 /** Saved jobs with a page here to apply from, newest first: not closed ones, nor one typed in from another site. */
@@ -144,7 +142,7 @@ function draw() {
   const inOffers = offers?.contains(document.activeElement) ? (document.activeElement as HTMLInputElement) : null;
   const caret = inOffers instanceof HTMLInputElement ? inOffers.selectionStart : null;
   if (!all.length) {
-    root.innerHTML = `<p>Nothing saved yet. Open any job and press <strong>Save for later</strong> or <strong>Mark as applied</strong>. <a href="${base}">Browse jobs →</a></p>${restoreHtml()}`;
+    root.innerHTML = `<p>Nothing saved yet. <a href="${base}">Browse jobs →</a></p>${restoreHtml()}`;
     return;
   }
   const at = (state: TrackState) => all.filter(([, t]) => t.state === state);
@@ -164,19 +162,20 @@ function draw() {
   const stale = all.length >= 3 && (!last || (Date.parse(day) - Date.parse(last)) / 86_400_000 > 14);
   root.innerHTML =
     todoHtml(all) +
-    (stale ? `<div class="callout backup-nudge"><b>Keep a copy.</b> This list is stored only in this browser: clearing browsing data deletes it. <button class="btn solid sm" data-backup type="button">Download a backup</button></div>` : '') +
+    (stale ? `<div class="callout backup-nudge"><b>Keep a copy</b> of this list. <button class="btn solid sm" data-backup type="button">Download a backup</button></div>` : '') +
     `<p class="stages muted small">${(['saved', 'applied', 'interview', ...(at('offer').length ? (['offer'] as const) : [])] as const).map(count).join(' → ')}${at('closed').length ? ` · ${count('closed')}` : ''}</p>` +
-    weekHtml() +
-    resultsHtml() +
-    gapsHtml() +
+    (getGoal() ? weekHtml() : '') +
     group('offer') +
     offersHtml(at('offer')) +
     group('interview') +
     group('applied') +
     group('saved') +
     group('closed') +
+    (getGoal() ? '' : weekHtml()) +
+    gapsHtml() +
+    resultsHtml() +
     logHtml() +
-    `<p class="export"><button class="btn ghost sm" data-export type="button">Download for Excel (CSV)</button> <button class="btn ghost sm" data-backup type="button">Back up (file)</button> ${restoreHtml()}</p>`;
+    `<p class="export"><button class="btn ghost sm" data-export type="button">Excel (CSV)</button> <button class="btn ghost sm" data-backup type="button">Back up</button> ${restoreHtml()}</p>`;
   // Only while its button is still there: a follow-up belongs to an applied job, a thank-you to an interview.
   for (const { box, id, kind } of notes) root.querySelector(`[data-${kind}="${CSS.escape(id)}"]`)?.closest('li')!.append(box);
   const fresh = root.querySelector<HTMLElement>('.offers');
@@ -201,7 +200,7 @@ function weekHtml(): string {
   const met = goal > 0 && n >= goal;
   return `<div class="week"><p>${goal ? `Applied this week: <strong>${n} of ${goal}</strong>${met ? ' ✓ Goal met' : ''}` : `Applied this week: <strong>${n}</strong>`}</p>
 ${goal ? `<progress max="${goal}" value="${Math.min(n, goal)}" aria-label="Applied this week">${n} of ${goal}</progress>` : ''}
-<details class="goal"${root.querySelector<HTMLDetailsElement>('.goal')?.open ? ' open' : ''}><summary>${goal ? 'Change goal' : 'Set a weekly goal'}</summary><label>Jobs a week <input type="number" inputmode="numeric" min="0" max="${MAX_GOAL}" value="${goal || ''}" data-goal></label> <span class="muted small">Empty means no goal.</span></details></div>`;
+<details class="goal"${root.querySelector<HTMLDetailsElement>('.goal')?.open ? ' open' : ''}><summary>${goal ? 'Change goal' : 'Set a goal'}</summary><label>Jobs a week <input type="number" inputmode="numeric" min="0" max="${MAX_GOAL}" value="${goal || ''}" data-goal></label></details></div>`;
 }
 
 /** The week's applications as a record to copy, for states that ask for one with an unemployment claim. */
@@ -211,8 +210,8 @@ function logHtml(): string {
   const weeks = logWeeks(all, day);
   const week = logWeek && weeks.includes(logWeek) ? logWeek : weeks[0]!;
   const rows = weekLog(all, week);
-  return `<details class="card card-pad log"${root.querySelector<HTMLDetailsElement>('.log')?.open ? ' open' : ''}><summary>Job search log for unemployment</summary>
-<p class="small">What you marked as applied, one week at a time. Check it, then copy it into your state’s form. Some states also ask who you contacted, or count other steps like job fairs.</p>
+  return `<details class="card card-pad log"${root.querySelector<HTMLDetailsElement>('.log')?.open ? ' open' : ''}><summary>Log for unemployment</summary>
+<p class="small">Check it, then copy it into your state’s form. Some states ask for more.</p>
 <label class="log-week">Week <select data-log-week>${weeks.map((w) => `<option value="${w}"${w === week ? ' selected' : ''}>${weekName(w)}</option>`).join('')}</select></label>
 ${rows.length ? `<ol class="log-rows">${rows.map((r) => `<li><strong>${esc(r.company)}</strong> · ${esc(r.title)}<span class="muted small">${esc(shortDay(r.day, day))} · ${esc(r.result)}${r.link ? ` · ${esc(new URL(r.link).host)}` : ''}</span></li>`).join('')}</ol><button class="btn solid sm" type="button" data-copy-log><span data-copy-label>Copy this week</span></button>` : '<p>Nothing marked as applied this week.</p>'}
 </details>`;
@@ -228,10 +227,10 @@ function offersHtml(offers: Array<[string, Tracked]>): string {
     const input = (k: OfferField) => `<label>${OFFER_LABELS[k]} <input type="text" inputmode="decimal" maxlength="12" autocomplete="off" data-offer-in="${k}" value="${o[k] ?? ''}"${k === 'hours' ? ' placeholder="40"' : ''}></label>`;
     return `<fieldset data-offer-of="${esc(id)}"><legend>${esc(t.job.company)} · ${esc(t.job.title)}</legend>${input('pay')}<label>Per <select data-offer-in="per"><option value="hour"${o.per === 'hour' ? ' selected' : ''}>hour</option><option value="year"${o.per === 'year' ? ' selected' : ''}>year</option></select></label>${input('hours')}${input('health')}${input('commute')}<p class="small" data-offer-sum>${offerSum(o)}</p></fieldset>`;
   };
-  return `<section class="card card-pad offers" aria-labelledby="offers-h"><h2 id="offers-h">Compare your offers</h2><div class="offer-grid">${offers.map(box).join('')}</div><p role="status" data-offers-say>${esc(compared(offers))}</p><p class="muted small">Hours, people, growth and time off count too. Your numbers stay in this browser.</p></section>`;
+  return `<section class="card card-pad offers" aria-labelledby="offers-h"><h2 id="offers-h">Compare your offers</h2><div class="offer-grid">${offers.map(box).join('')}</div><p role="status" data-offers-say>${esc(compared(offers))}</p><p class="muted small">Your numbers stay in this browser.</p></section>`;
 }
 
-const restoreHtml = () => `<label class="btn ghost sm restore">Restore from backup<input type="file" accept="application/json,.json" data-restore hidden></label>`;
+const restoreHtml = () => `<label class="btn ghost sm restore">Restore<input type="file" accept="application/json,.json" data-restore hidden></label>`;
 
 /** Which applications led to an interview, once there are enough to compare. Their own counts, never a prediction. */
 function resultsHtml(): string {
@@ -239,15 +238,14 @@ function resultsHtml(): string {
   if (!r) return '';
   const pct = (x: { applied: number; interviews: number }) => Math.round((100 * x.interviews) / x.applied);
   return `<section class="card card-pad results"><h2>What’s getting you interviews</h2><p class="small"><strong>${r.interviews} of ${r.applied}</strong> applications led to an interview (${pct(r)}%).${r.interviews ? '' : ' Recent ones may still be waiting for a reply.'}</p>${
-    r.roles.length ? `<ul class="results-list small">${r.roles.map((x) => `<li><a href="${esc(similar(x.role))}">${esc(x.role)}</a>: ${x.interviews} of ${x.applied} (${pct(x)}%)</li>`).join('')}</ul><p class="muted small">Small numbers move a lot. Treat this as a hint about where to look next, not proof.</p>` : ''
+    r.roles.length ? `<ul class="results-list small">${r.roles.map((x) => `<li><a href="${esc(similar(x.role))}">${esc(x.role)}</a>: ${x.interviews} of ${x.applied} (${pct(x)}%)</li>`).join('')}</ul><p class="muted small">A hint, not proof.</p>` : ''
   }</section>`;
 }
 
 function gapsHtml(): string {
-  if (!getProfile()) return `<p class="muted small gaps">Add your resume to see which skills your saved jobs ask for that it doesn't show. <a href="${base}resume/">Add my resume</a></p>`;
-  if (!gaps) return '';
-  if (!gaps.length) return !sharedSkills ? '' : `<p class="muted small gaps">Your resume shows every skill your saved jobs ask for more than once.</p>`;
-  return `<section class="card card-pad gaps"><h2>Skills your saved jobs ask for</h2><p class="small">Asked for by more than one of your saved jobs, and not on your resume. Worth learning, or worth adding if you really have them.</p><ul class="chips">${gaps.map(([s, n]) => `<li class="chip">${esc(s)} <span class="n">${n} jobs</span></li>`).join('')}</ul></section>`;
+  if (!getProfile()) return `<p class="muted small gaps"><a href="${base}resume/">Add my resume</a> to see skills worth learning.</p>`;
+  if (!gaps?.length) return '';
+  return `<details class="card card-pad gaps"${root.querySelector<HTMLDetailsElement>('details.gaps')?.open ? ' open' : ''}><summary>Skills your jobs ask for</summary><ul class="chips">${gaps.map(([s, n]) => `<li class="chip">${esc(s)} <span class="n">${n} jobs</span></li>`).join('')}</ul></details>`;
 }
 
 const notIn = (files: ReadonlyArray<Parameters<typeof idsIn>[0]>, ids: readonly string[]): string[] => {
@@ -284,7 +282,6 @@ async function loadGaps() {
     const n = new Map<string, number>();
     for (const j of parts.flatMap((part) => jobsIn(part, ids))) for (const s of new Set(j.skills)) n.set(s, (n.get(s) ?? 0) + 1);
     const shared = [...n].filter(([, c]) => c >= 2);
-    sharedSkills = shared.length > 0;
     gaps = shared.filter(([s]) => !have.has(s.toLowerCase())).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 12);
     render();
   } catch {
@@ -350,9 +347,9 @@ root.addEventListener('click', (e) => {
     const job = t[noteId]!;
     const kind = el.dataset.thanks !== undefined ? 'thanks' : el.dataset.offer !== undefined ? 'offer' : 'follow';
     const { tip, label } = {
-      thanks: { tip: 'Answer an invite the same day, and send thanks within a day of the interview. Fill in the line in [brackets], then copy.', label: 'Your note' },
-      follow: { tip: 'A short note can move you up the pile. Edit, then copy.', label: 'Follow-up note' },
-      offer: { tip: 'Fill in the parts in [brackets], then copy.', label: 'Reply to the offer' },
+      thanks: { tip: 'Fill in the [brackets], then copy.', label: 'Your note' },
+      follow: { tip: 'Edit, then copy.', label: 'Follow-up note' },
+      offer: { tip: 'Fill in the [brackets], then copy.', label: 'Reply to the offer' },
     }[kind];
     const first = el.dataset.first ?? '';
     const says = Object.entries(SAY[kind]).sort((a, b) => Number(b[0] === first) - Number(a[0] === first));

@@ -27,7 +27,7 @@ browser like a visitor would; none of them check internals.
 
 | Area | What is checked | File |
 |---|---|---|
-| Home page for someone new | asks “What kind of work do you want?”; eight coloured tiles, each with a true count and the same list as its link, drawn in the page (no picture is downloaded); one-tap starts give the same list as their links, “Near me” asks for a place; tiles stay on a later visit and are gone with a resume | `ui/home-look` |
+| Home page for someone new | asks “What kind of work do you want?”; eight light blue tiles, each with a true count and the same list as its link, drawn in the page (no picture is downloaded); one-tap starts give the same list as their links, “Near me” asks for a place; tiles stay on a later visit and are gone with a resume | `ui/home-look` |
 | Long words | a pasted link in the search boxes, a 300-letter title on a job page, in My jobs and in the job fit report: no sideways scroll, desktop and phone | `ui/long-words` |
 | Dark mode | follows the device, the header button is kept from page to page, 23 pages pass axe in the dark with and without a resume | `ui/home-look` |
 | Browse | /browse/ lists every field, role, city, state, level and pay with counts; home page keeps the popular searches; footer is one row | `e2e.test.ts`, `ui/city-pages`, `ui/site` |
