@@ -292,6 +292,7 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ['Dana Reyes brings more than ten years of agency ownership experience', null],
     ['The ideal candidate brings 5+ years of experience', 5],
     ["Requirements:\n- Bachelor's degree or 4 years of experience", 4],
+    ["- Must have a Bachelor's Degree with 5 years, Master's Degree with 3 years, or in lieu of degree with 9 years of experience.", 5],
     ["Requirements:\n- Bachelor's degree, or 8+ years of professional field sales leadership experience\n- 4+ years of experience as a manager of managers", 4],
     ["Requirements:\n- Bachelor's degree and 3 years of experience, or 7 years of experience", 3],
     ['5 years of experience in sales. Education may be substituted for experience.', 5],

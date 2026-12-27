@@ -236,6 +236,27 @@ const orYearsFor = (lines: DescriptionLine[]): number => {
   return ways;
 };
 
+/** The line goes on in the next one: "Practical Nursing Diploma Required or", "an AA degree, or;". Not a text cut short ("or…"). */
+const GOES_ON = /\bor[\s,;:]*$/i;
+const GOES_ON_FIRMLY = /[,;]\s*or[\s,;:]*$|\bOR[\s,;:]*$/;
+/** Something other than a degree that a posting takes: a diploma, college credits, a test, years of work. */
+const NO_DEGREE_WAY = /\bdiploma|\bcertificat|\b(?:high school|ged)\b|\bcoursework\b|\b(?:credits?|semester hours)\b|\bpassing score\b|\bassessment\b|\blicen[sc]e\b|\b(?:years?|yrs)\b[^.;]*\bexperience\b/i;
+/** Lines whose degree is one way in among others, each on its own line: "Nursing Diploma Required or", "Associate's Degree Required". */
+const oneWayAmongOthers = (lines: DescriptionLine[]): Set<number> => {
+  const ways = new Set<number>();
+  for (let at = 0; at < lines.length - 1; at++) {
+    if (!GOES_ON.test(lines[at]!.text)) continue;
+    let end = at + 1;
+    while (end < lines.length - 1 && GOES_ON.test(lines[end]!.text)) end++;
+    const list = lines.slice(at, end + 1);
+    const other = (text: string) => !DEGREE.test(text.replace(SCHOOL_DEGREE, ' ')) && !/\b(?:ph\.?\s?d|psy\.?d|m\.?d\.?|j\.?d|pharm\.?d|doctor\w*|masters?)\b/i.test(text) && !PREFERRED.test(text) && NO_DEGREE_WAY.test(text);
+    // What stands before a degree is a way in by itself; what follows one may only go on about it, unless a comma parts them.
+    if (list.some(({ text }, i) => other(text) && (i < list.length - 1 || GOES_ON_FIRMLY.test(list[i - 1]!.text)))) for (let i = at; i <= end; i++) ways.add(i);
+    at = end;
+  }
+  return ways;
+};
+
 /**
  * Hard blockers send a job to the review queue regardless of score. Errs toward
  * flagging: a false positive costs one manual review, a false negative could
@@ -247,6 +268,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
     if (!found.has(kind)) found.set(kind, { kind, evidence });
   };
   let askedAt = 5; // the lowest degree firmly asked for
+  const oneWay = oneWayAmongOthers(lines);
   for (const [at, { text: line, context }] of lines.entries()) {
     // Who may be hired is often said under the pay or the benefits, so those rules are read everywhere.
     const aside = context === 'ignore';
@@ -268,7 +290,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
         !DEGREE_ONLY_WISHED.test(text) &&
         !(DEGREE_IDIOM.test(text) && !/\b(bachelor|master|b\.?s\.?|b\.?a\.?)\b/i.test(text))
       ) {
-        add('degree', quote(text));
+        if (!oneWay.has(at)) add('degree', quote(text));
         askedAt = Math.min(askedAt, DEGREE_LEVELS.find(([, re]) => re.test(text))?.[0] ?? 2);
       }
       // "Security clearance:" with "None" after it, or on the next line, asks for nothing.
@@ -323,12 +345,13 @@ export const asksCollegeCredits = (lines: DescriptionLine[]): boolean => lines.s
 export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
   let best: DegreeLevel | null = null;
   let least = 5; // the lowest degree named anywhere, also where it is only one way in
-  for (const { text: line, context, ownPlus } of lines) {
+  const oneWay = oneWayAmongOthers(lines);
+  for (const [at, { text: line, context, ownPlus }] of lines.entries()) {
     for (const text of DEGREE.test(line) ? sentences(line) : []) {
       if (!NOT_A_DEGREE.test(text) && !SCHOOLS_OWN.test(text)) least = Math.min(least, DEGREE_LEVELS.find(([, re]) => re.test(text))?.[0] ?? 5);
     }
     // Under "Preferred" nothing is asked for. A line of the requirements that says "preferred" may mean only its extra.
-    if (context === 'ignore' || (context === 'preferred' && !ownPlus)) continue;
+    if (context === 'ignore' || (context === 'preferred' && !ownPlus) || oneWay.has(at)) continue;
     if (ownPlus && DEGREE_EQUIVALENT.test(line)) continue;
     let wished = false; // a sentence after "X is preferred" goes on about the wish
     let asks: DegreeLevel | null = null; // what this line asks for
