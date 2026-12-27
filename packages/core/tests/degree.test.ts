@@ -35,6 +35,16 @@ describe('requiredDegree', () => {
     'Relevant work experience may be considered in lieu of formal education',
     '3+ years in test engineering; in lieu of a degree, 7+ years of hands-on experience required',
     'Employer will accept any suitable combination of education, training, or experience.',
+    'OR a combination of education and experience',
+    'We may consider an equivalent combination of knowledge, skills, education, and experience to meet minimum qualifications.',
+    'Other combinations of education and/or experience may be considered.',
+    'Equivalent work experience may be considered.',
+    'Five (5) years of direct work experience may be considered as a substitute for a degree.',
+    'Extensive technical background in lieu of a college degree is considered.',
+    'Degree Equivalency Clause: Four years of direct experience for a bachelor’s degree.',
+    'May substitute two (2) years experience for the degree.',
+    'Bachelor’s degree in Engineering or equivalent work experience.',
+    'Bachelor’s Degree and minimum 4 years of prior experience. Graduate Degree and a minimum of 2 years. In lieu of a degree, minimum of 8 years of prior experience.',
   ])('asks for no degree when another line says experience will do: %s', (line) => {
     const text = `Requirements:\n- Bachelor's degree in Engineering.\n- Writes clear reports.\n- ${line}`;
     expect(level(text)).toBeNull();
@@ -45,6 +55,10 @@ describe('requiredDegree', () => {
     '6 years of experience may be substituted for a Master’s degree.',
     'Experience may not be substituted for a degree.',
     'A Master’s degree may be substituted for two years of experience.',
+    'Your pay is based on your particular combination of education, skills and experience.',
+    'A mix of teaching education or work experience is welcome.',
+    'Bachelor’s degree and 4 years of experience in energy trading or relevant experience.',
+    'Bachelor’s degree in a STEM field and 12 years of relevant military/professional experience.',
     'Experience shown by professional work, student projects, or a combination of both.',
   ])('still asks for one: %s', (line) => {
     expect(level(`Requirements:\n- Bachelor's degree in Engineering.\n- Writes clear reports.\n- ${line}`)).toBe(2);

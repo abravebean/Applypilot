@@ -17,7 +17,7 @@ export interface Blocker {
 const DEGREE =
   /\bbachelor|\bmaster(['’]s|s degree| of (science|arts|engineering))\b|\b(bs|ms|ba|b\.\s?s\.|b\.\s?a\.|m\.\s?s\.)(?=\s+(in|or|degree)\b)|\b(college|university) degree\b|\bdegree\b/i;
 const DEGREE_EQUIVALENT =
-  /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bexperience equivalency\b|\bor (a )?combination of education and experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
+  /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bexperience equivalen(?:cy|ce)\b|\bor (a )?combination of (?:relevant )?education and (?:(?:relevant|related|work|professional) )?experience\b|\bor (?:four|five|six|seven|eight|nine|ten|\w+) \(\d+\)\+? years\b|\bdegree\b(?:(?!\b(?:with|and|plus)\b)[^.;]){0,80}\bor (?:(?:similar|sufficient|applicable|work|military|direct|industry) ){1,3}experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
 /** "No experience or degree required", "degree not required". */
 const DEGREE_NEGATED =
   /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b|\bdegree(?: in [\w ]{2,40})? (?:(?:may|can|will) (?:be )?substitut\w*|(?:may|can) be used|accounts? for|counts? (?:as|for|toward))\b|\bpoints for\b|\bif applicable\b/i;
@@ -164,14 +164,20 @@ export function sentences(text: string): string[] {
  */
 const STANDS_IN = new RegExp(
   [
-    String.raw`\b(?:years?|yrs|experience)\b[^.;]{0,120}\b(?:(?:may|can|will|could) (?:also )?(?:be )?(?:substitut\w+|accepted|considered|used) (?:for|instead of)|in lieu of|in place of) (?:an? |the |any )?(?:(?:formal|required|college|university|four-year|4-year) )?(?:degree|education|bachelor|ba ?\/ ?bs|bs ?\/ ?ba|b\.?s\.?\b|b\.?a\.?\b)`,
-    String.raw`(?:^|;)\W*in lieu of (?:an? |the )?(?:(?:formal|required|college|university|bachelor['’]?s?) )?(?:degree|education)\b[^.;]*\b(?:years?|yrs|experience)\b`,
+    String.raw`\b(?:years?|yrs|experience|background)\b[^.;]{0,120}\b(?:(?:may|can|will|could) (?:also )?(?:be )?(?:substitut\w+|accepted|considered|used) (?:(?:as a substitute|for substitution) )?(?:for|instead of)|in lieu of|in place of) (?:an? |the |any )?(?:(?:formal|above|stated|required|college|university|four-year|4-year|associate['’]?s?) ){0,3}(?:degree|education|bachelor|ba ?\/ ?bs|bs ?\/ ?ba|b\.?s\.?\b|b\.?a\.?\b)`,
+    String.raw`(?:^|[.;])\W*in lieu of (?:an? |the )?(?:(?:formal|required|college|university|associate['’]?s?|bachelor['’]?s?) )?(?:degree|education)\b[^.;]*\b(?:years?|yrs|experience)\b`,
     String.raw`\b(?:equivalent|suitable|acceptable) combinations? of (?:(?:relevant|related|formal) )?(?:education|training|experience)\b[^.;]*\bexperience\b`,
+    // "OR a combination of education and experience", "Any equivalent combination of knowledge, skills, education, and experience", "Other combinations of education and/or experience may be considered"
+    String.raw`(?:^\W*(?:or\W+)?(?:an? )?|\bor (?:an? )?|\b(?:any|other|unique|equivalent) (?:[a-z]+ )?)combinations? of (?=[^.;]*\beducation\b)(?=[^.;]*\bexperience\b)`,
+    // "Equivalent work experience may be considered"
+    String.raw`\bequivalent (?:[\w/-]+,? ){0,4}?experience\b[^.;]{0,60}\b(?:considered|accepted|acceptable|substitut\w+)\b`,
+    // "May substitute two years experience for a degree", "Substitution of a Bachelor's degree is allowable", "Degree Equivalency Clause"
+    String.raw`\bsubstitute (?:[\w()+-]+ ){1,3}years?['’]? (?:of )?(?:[\w-]+ ){0,3}?experience for\b[^.;]{0,30}\b(?:degree|education)\b|\bsubstitution of an? (?:bachelor|associate)['’]?s? degree is allow|\bdegree equivalency clause\b`,
   ].join('|'),
   'i',
 );
 /** Not a way in: what the pay goes by, or experience in place of a further degree only. */
-const NOT_A_WAY_IN = /\b(?:salary|pay|compensation|wages?|offer(?:ed)?|bonus)\b|\b(?:for|in lieu of|in place of|instead of) (?:an? |the )?(?:master|m\.?s\b|ph\.?\s?d|doctora|advanced|graduate)|\bnot\b/i;
+const NOT_A_WAY_IN = /\b(?:salary|pay|compensation|wages?|offer(?:ed)?|bonus)\b|\b(?:for|in lieu of|in place of|instead of) (?:an? |the )?(?:required )?(?:master|m\.?s\b|ph\.?\s?d|doctora|advanced|graduate)|\bnot\b/i;
 const experienceStandsIn = (lines: DescriptionLine[]): boolean =>
   lines.some(({ text }) => STANDS_IN.test(text) && sentences(text).some((s) => STANDS_IN.test(s) && !NOT_A_WAY_IN.test(s)));
 
@@ -185,6 +191,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
   const add = (kind: BlockerKind, evidence: string) => {
     if (!found.has(kind)) found.set(kind, { kind, evidence });
   };
+  let askedAt = 5; // the lowest degree firmly asked for
   for (const [at, { text: line, context }] of lines.entries()) {
     // Who may be hired is often said under the pay or the benefits, so those rules are read everywhere.
     const aside = context === 'ignore';
@@ -205,6 +212,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
         !(DEGREE_IDIOM.test(text) && !/\b(bachelor|master|b\.?s\.?|b\.?a\.?)\b/i.test(text))
       ) {
         add('degree', quote(text));
+        askedAt = Math.min(askedAt, DEGREE_LEVELS.find(([, re]) => re.test(text))?.[0] ?? 2);
       }
       // "Security clearance:" with "None" after it, or on the next line, asks for nothing.
       const none = /\bclearance(?: (?:level|required|requirements?|needed))?\W*$/i.test(text) && ANSWERED_NO.test(line.slice(line.lastIndexOf(text) + text.length).trim() || (lines[at + 1]?.text ?? ''));
@@ -216,7 +224,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
     }
   }
   // Asked last, and only of a posting that names a degree.
-  if (found.has('degree') && experienceStandsIn(lines)) found.delete('degree');
+  if (found.has('degree') && (experienceStandsIn(lines) || workWillDoFor(lines) <= askedAt)) found.delete('degree');
   return [...found.values()];
 }
 
@@ -283,7 +291,7 @@ export function requiredDegree(lines: DescriptionLine[]): DegreeLevel | null {
     if (asks !== null && (best === null || asks < best)) best = asks;
   }
   if (best === 1 && otherWaysIn(lines)) return null;
-  return best !== null && (least < best || experienceStandsIn(lines)) ? null : best;
+  return best !== null && (least < best || workWillDoFor(lines) <= best || experienceStandsIn(lines)) ? null : best;
 }
 
 /** "Bachelor's degree in Finance or equivalent work experience": the choice in the degree's own sentence. "Or equivalent" alone may mean another degree. */
@@ -291,6 +299,19 @@ const DEGREE_OR_WORK =
   /\b(?:bachelor(?:['’]?s)?|degree|bs|ba|b\.s\.|b\.a\.|associate(?:['’]?s)?)(?![a-z])[^.;]*?(?:(?<!\d ?\+? ?)\bor|\/|\band ?\/ ?or)\)? ?\(?(?:an? |the |at least |a minimum of )?(?:\d+\+? years?['’]? (?:of )?)?(?:(?:equivalent|equal|comparable|relevant|related|similar|commensurate|practical|professional|work|industry|job|hands-on|real-world|technical|development|full-time|on-the-job|years? of|(?:combination|mix) of|education|training|and|or|\/|,|amount of|level of|in)\)? ?)*(?:equivalent|comparable|relevant|related|work|practical|professional|industry|hands-on|real-world|job|technical|development|years of|education and) experience\b/i;
 /** Read last in such a sentence: "or related experience preferred", "plus related experience" ask for more, not less. */
 const MORE_THAN_A_CHOICE = /\bexperience (?:is )?(?:preferred|a plus|desired)\b/i;
+/** "Degree and 4 years of experience in energy trading or relevant experience", "12 years of military/professional experience": the choice is about the years. */
+const KIND_OF_YEARS = /\b(?:and|with|plus)\b[^.;]{0,30}\byears?\b[^.;]*(?:\bor\b|\w\/\w)(?![^.;]*(?:\d|equivalent|combination))|\bif \w+ or more years\b/i;
+const experienceWillDo = (sentence: string): boolean => DEGREE_OR_WORK.test(sentence) && !PREFERRED.test(sentence) && !MORE_THAN_A_CHOICE.test(sentence) && !KIND_OF_YEARS.test(sentence) && !NOT_A_WAY_IN.test(sentence);
+/** The lowest degree that a line lets work experience stand in for ("Bachelor's degree or equivalent work experience"), or 5: another line may name the same degree alone. */
+const workWillDoFor = (lines: DescriptionLine[]): number =>
+  Math.min(
+    5,
+    ...lines
+      .filter((l) => l.context !== 'ignore' && l.context !== 'preferred' && DEGREE.test(l.text))
+      .flatMap((l) => sentences(l.text))
+      .filter((s) => !NOT_A_DEGREE.test(s) && experienceWillDo(s))
+      .flatMap((s) => DEGREE_LEVELS.find(([, re]) => re.test(s))?.[0] ?? []),
+  );
 
 /**
  * The posting names a degree and says in its own words that work experience will do instead. False when it firmly
@@ -299,6 +320,6 @@ const MORE_THAN_A_CHOICE = /\bexperience (?:is )?(?:preferred|a plus|desired)\b/
 export function takesExperience(lines: DescriptionLine[]): boolean {
   const said = lines.filter((l) => l.context !== 'ignore' && !(l.context === 'preferred' && !l.ownPlus) && DEGREE.test(l.text));
   if (!said.length || requiredDegree(lines) !== null) return false;
-  const inOneSentence = said.some((l) => sentences(l.text.replace(/;(?=\s*\(?or\b)/gi, ',')).some((s) => DEGREE_OR_WORK.test(s) && !PREFERRED.test(s) && !MORE_THAN_A_CHOICE.test(s) && !NOT_A_DEGREE.test(s) && !NOT_A_WAY_IN.test(s) && !APPLICANT_STUDIES.test(s)));
+  const inOneSentence = said.some((l) => sentences(l.text.replace(/;(?=\s*\(?or\b)/gi, ',')).some((s) => experienceWillDo(s) && !NOT_A_DEGREE.test(s) && !APPLICANT_STUDIES.test(s)));
   return inOneSentence || (said.some((l) => !PREFERRED.test(l.text)) && experienceStandsIn(lines));
 }
