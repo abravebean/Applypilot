@@ -173,3 +173,19 @@ it('reads part-time and temporary in titles where the words stand for the job', 
   for (const t of ['Temporary Merchandise Associate', 'Temporary Help Pool - HVAC Technician', 'Seasonal Inventory Runner', 'ADKX Seasonal Exhibit Assistant']) expect(isTemporary(t), t).toBe(true);
   for (const t of ['Associate Buyer (Seasonal Decor)', 'Seasonal Merchandise Planner', 'Temporary Structure Installer', 'Temporary Housing Inspector']) expect(isTemporary(t), t).toBe(false);
 });
+
+describe('"No experience required" beside a line that asks for some', () => {
+  it.each([
+    ['0-2 years of experience.\n- Proven experience in cold calling and lead generation', 0],
+    ['Entry level, no experience required.\n- Previous manufacturing experience required', null],
+    ['0-2 years in a hospital.\n- Phase 1 PACU experience required', 0],
+    ['0-3 years.\nMust have experience with CFR DOT Part 192.', 0],
+  ])('%s', (text, years) => expect(needsNoExperience(text, years)).toBe(false));
+  it.each([
+    ['- 0-2 years of phlebotomy experience required', 0],
+    ['0-1 years of experience.\n- Demonstrated experience (projects, internships, coursework) in a programming language', 0],
+    ['No experience required.\nWork Experience Required: none', null],
+    ['No restaurant experience required, we will train you.', null],
+    ['0-1 years.\n- Must have 0-1 years of related experience', 0],
+  ])('still: %s', (text, years) => expect(needsNoExperience(text, years)).toBe(true));
+});

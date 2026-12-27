@@ -35,7 +35,7 @@ import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, i
 import { payHere } from './pay-here.ts';
 import { fieldBySeries } from './federal.ts';
 import { fieldByText } from './field-by-text.ts';
-import { fieldAtSchool } from './school-jobs.ts';
+import { fieldAtSchool, withoutSchoolYear } from './school-jobs.ts';
 import type { Line } from './read-before.ts';
 import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from './place.ts';
 import { degreeOf, FEDERAL, FLAG, minutesFlag, OFFER, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
@@ -354,11 +354,11 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && (needsNoExperience(j.description, j.yearsMin) || (j.yearsMin === null && LEARNED_ON_THE_JOB.has(field) && !NEEDS_LICENSE.test(raw.title) && experienceIsAPlus(j.description)));
   const entry = noExperience || ((j.yearsMin ?? 0) <= 2 && saysEntryLevel(j.description));
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
-  const flags = postingFlags(j.description) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
+  const flags = postingFlags(withoutSchoolYear(j)) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
   const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);
   const edgeFlag = edge === 'most' ? FLAG.payMost : edge === 'least' ? FLAG.payLeast : 0;
   // Nothing says it: the site says the type isn't stated.
-  const type = workTypeOf(raw.title, raw.workType, j.description);
+  const type = workTypeOf(raw.title, raw.workType, withoutSchoolYear(j));
   const shifts = shiftsOf(raw.title, raw.description);
   const typeFlags =
     (type ? (type.part ? FLAG.partTime : 0) | (type.full ? FLAG.fullTime : 0) | (type.contract ? FLAG.contract : 0) : 0) |

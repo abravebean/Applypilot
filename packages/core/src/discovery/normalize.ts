@@ -497,9 +497,15 @@ const ONE_TOPIC = /\b(?:interest(?:ed)? in|familiar(?:ity)? with|knowledge of|ex
 /** Asked for elsewhere in the same posting, so the waiver can't be about the whole job. */
 const ASKS_ELSEWHERE = /\b(?:proven|demonstrated|extensive|significant|substantial|deep) (?:[\w/-]+ ){0,3}experience\b/i;
 
+/** Experience of some kind asked for outright: "Previous manufacturing experience required", "Must have experience with ASME B31". A heading ("Work Experience Required:") is not. */
+const ASKS_OUTRIGHT = /(?:^|[\n.;:•*(]\s*|\s-\s)(?![^\n.;:•*(]{0,80}\b(?:no|not|without|zero|little|if|whether|or|education|minimum|any|0(?:\.\d)?\+?|n['’]t)\b)[^\n.;:•*(]{0,80}\b(?!(?:work|and|years?|of|job|level|the|some|this) experience)[\w/&-]{3,} experience (?:is |are )?(?:strictly |absolutely )?(?:required|mandatory|a must)\b(?! (?:for|to|in|level|at|by|depend\w*|var\w*)\b|\s*[:?])|\bmust have (?!(?:no|not|either|a|0|zero)\b)(?:[\w/&-]+ ){0,4}experience\b(?![^.\n;•]{0,40}\b(?:or|preferred|not)\b)/im;
+
+/** The same at the start of a line, below "0-2 years": "- Proven experience in cold calling". What a student may bring (projects, internships) counts for none. */
+const ASKS_FOR_PROOF = /(?:^|\n)\W*(?:proven|demonstrated|extensive|significant|substantial) (?!(?:[\w/-]+ ){0,3}or )(?:[\w/-]+ ){0,3}experience\b(?![^\n]{0,120}\b(?:internships?|projects?|course\w*|academic|or 0|may|preferred|plus)\b)/i;
+
 /** "Previous housekeeping experience is a plus but not required": said of the job's own kind of work, no years are asked. */
 const PLUS_ONLY = new RegExp(String.raw`(?:^|[\n.;•*-]\s*|: ?)(?:some |any )?(?:(?:prior|previous|past|relevant|related|similar|housekeeping|janitorial|care|caregiver|detailing|dishwashing|serving|assembly|production|line cook|cook|classroom|tutoring|${ANY_WORK})[ ,/]+(?:or )?){0,3}experience(?: (?:in|as|with|working)\b[^.\n;•]{0,70}?)?,? (?:is |are |would be )?(?:a (?:big |huge )?plus|preferred|helpful|beneficial|desired|an asset|nice|great|welcome)[ ,–—-]*(?:but |though |and )?(?:it is |is )?not (?:required|necessary|needed|mandatory)\b`, 'im');
-export const experienceIsAPlus = (text: string): boolean => PLUS_ONLY.test(text) && !ASKS_ELSEWHERE.test(text);
+export const experienceIsAPlus = (text: string): boolean => PLUS_ONLY.test(text) && !ASKS_ELSEWHERE.test(text) && !ASKS_OUTRIGHT.test(text);
 /** "This entry-level position will…", "This is an entry level role": said of the job itself. */
 const SAID_ENTRY = /\b(?:this|our) (?:is (?:an?|our) )?(?:[\w-]+,? ){0,3}entry[- ]level (?:[\w-]+ ){0,3}(?:position|role|job|opportunity|opening)\b|(?:^|\n)\W*entry[- ]level (?:position|role|job|opportunity)\b/i;
 export const saysEntryLevel = (text: string): boolean => SAID_ENTRY.test(text) && !/\b(?:not|isn['’]t|beyond|than) (?:an? )?entry[- ]level\b/i.test(text);
@@ -514,7 +520,8 @@ const NOT_WITHOUT = /\b(?:cannot|can['’]t|can not|won['’]t be able to) do (?
 export function needsNoExperience(text: string, yearsMin: number | null): boolean {
   text = text.replace(TAGGED, '');
   if (NOT_WITHOUT.test(text)) return false;
-  if (yearsMin !== null) return yearsMin === 0;
+  if (ASKS_OUTRIGHT.test(text)) return false;
+  if (yearsMin !== null) return yearsMin === 0 && !ASKS_FOR_PROOF.test(text);
   const said = [...text.matchAll(NO_EXPERIENCE)].some((m) => !ONE_TOPIC.test(text.slice(Math.max(0, m.index - 100), m.index)));
   return said && !ASKS_ELSEWHERE.test(text);
 }
