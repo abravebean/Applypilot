@@ -36,7 +36,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
-- A saved job that turned 61 days old was told it "has closed" while its company still had it up: our list no longer having a job was read as the job being gone. Say only what was seen, and keep the reason. (#484)
+- A saved job that turned 61 days old was told it "has closed" while its company still had it up: our list no longer having a job was read as the job being gone. Say only what was seen, and keep the reason. (#485)
 - "More … jobs near …" on a job page found only the job itself on 45 of 100 pages, and every test of it passed: they used "Registered Nurse". Follow each link the site offers on random real jobs and count what it finds. (#481)
 - 90 towns with a state's name in theirs (Missouri City, Texas) stood in two states: the rule was only ever tried on the towns we thought of. Run a rule about places over every town in our list. (#479)
 - Every "Minnesota, United States" job lost its state: the misspelled-town rule read the state as a slip for the town of Minneota. Run a rule that corrects words over the names of all states and big cities first. (#477)

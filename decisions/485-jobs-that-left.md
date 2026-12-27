@@ -1,4 +1,4 @@
-# 484: what is said about a job that left the list
+# 485: what is said about a job that left the list
 
 **Decided:** the crawler keeps the title, company, places and kind of work of a job that left its board (`ClosedJob.was`), beside the
 key it already kept to notice reposts. The build writes them, with the jobs that passed 60 days, to `data/left/<last two of the id>.gz`
