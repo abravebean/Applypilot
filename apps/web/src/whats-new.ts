@@ -7,6 +7,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-27',
     things: [
+      { title: 'Search a kind of work', text: 'Type “finance” or “marketing” and see every job of that kind, not only titles with the word.', link: '?q=finance' },
+      { title: 'City and state in full', text: '“Finance jobs in Columbus, Ohio” now finds jobs in Columbus. Jobs only in your city come before ones listed everywhere.' },
       { title: 'Typos in a search', text: 'A slip like “costumer service” or “data analist remote” now gets “Did you mean” with the right jobs.' },
       { title: 'Tell us what’s missing', text: 'When a search finds nothing, one tap tells us what you were looking for.', link: 'feedback/' },
     ],

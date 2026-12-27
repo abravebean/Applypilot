@@ -92,6 +92,8 @@ export const lacksText = (j: { flags?: number }): boolean => ((j.flags ?? 0) & F
 /** "High school diploma", "High School/GED", "High school degree", "Education: High School; able to read". A teacher's "high school education" is no such thing. */
 const HIGH_SCHOOL_WILL_DO =
   /(?<!\bearn (?:a|an|their|your) )\bhigh[ -]?school (?:diploma|graduate|degree|\(?or (?:its |an? )?(?:ged|g\.e\.d|equivalent|equivalency)|education (?:or|(?:is )?(?:required|preferred))|graduation (?:or|required)|(?:& |and )?ged)\b|\bhigh school ?(?:\/|, ?|\() ?ged\b|\b(?:diploma or ged|ged required)\b|\bH\.?S\.? (?:diploma|graduate|or GED|\/ ?GED)\b|\beducation(?: level)?(?: required| requirements?)?: ?(?:minimum |a )?high school(?! \w+ (?:degree|teach\w*|instructor))\b/i;
+/** "On-site" said of something other than the job: a perk ("On-Site Chair Massage"), an interview, or a consultant's wide choice ("onsite with clients or within Acme"). */
+const NOT_WHERE_YOU_WORK = /\bon-?site (?:with (?:our |the )?clients? or (?:with)?in\b|(?:(?:employee|free|chair|health|wellness|medical|fitness) )*(?:massages?|coach(?:es|ing)?|clinics?|health (?:care|center|services)|wellness|fitness|gyms?|child ?care|day ?care|cafeterias?|caf[eé]s?|dining|parking|pharmac(?:y|ies)|laundry)\b)|\b(?:on-?site|in[- ]person) (?:final |panel |job )?interviews?\b/gi;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {
   let f = 0;
@@ -105,7 +107,7 @@ export function postingFlags(text: string): number {
   // Asking for high school and no more firmly than that is asking for no degree.
   else if (HIGH_SCHOOL_WILL_DO.test(t) && !asksCollegeCredits(lines) && !/\b(advanced|law|medical|professional) degree\b|\bJ\.?D\.?\b|\bM\.?D\.?\b/.test(t)) f |= FLAG.noDegree;
   if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
-  if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t)) f |= FLAG.onsite;
+  if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t.replace(NOT_WHERE_YOU_WORK, ' '))) f |= FLAG.onsite;
   return f;
 }
 
@@ -773,7 +775,9 @@ const publicEmployer = (q: string): Query['public'] => {
   const local = memo((company: string) => (kind !== 'county' && CITY.test(company)) || (kind !== 'city' && kind !== 'municipal' && COUNTY.test(company)) || (kind !== 'city' && kind !== 'county' && kind !== 'municipal' && STATE.test(company)));
   return /^(?:city|county|municipal)$/.test(kind) || /^(?:local|state)\b/i.test(q.trim()) ? local : (company) => FEDERAL_EMPLOYERS.has(company) || local(company);
 };
-interface Query { q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; /** For a search for software testing: whether a job is another kind of quality work. */ other: ((job: Job) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
+/** A search for a whole kind of work ("finance", "marketing jobs"): few titles say the word, so its category counts too. Only words that mean all of a category. */
+const KIND_ASKED: Record<string, Field> = { finance: 'finance', healthcare: 'healthcare', 'health care': 'healthcare', marketing: 'marketing', legal: 'legal', education: 'education', 'human resources': 'people', hr: 'people', it: 'it', 'information technology': 'it' };
+interface Query { /** The category the search names, when it names nothing else. */ kind: Field | null; q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; /** For a search for software testing: whether a job is another kind of quality work. */ other: ((job: Job) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
 /** The last searches asked about (the one typed, the sentence offered for it, a kind of it), newest first, with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
@@ -810,7 +814,7 @@ function readQuery(q: string): Query {
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  const read: Query = { q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherMeaning(q), words: qw, skills, without, found: new WeakMap() };
+  const read: Query = { kind: KIND_ASKED[(said.length ? said : all).join(' ')] ?? null, q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherMeaning(q), words: qw, skills, without, found: new WeakMap() };
   queries = [read, ...queries.slice(0, KEPT_QUERIES - 1)];
   return read;
 }
@@ -835,7 +839,7 @@ function findIn(j: Job, query: Query): string[] | typeof NOT_FOUND {
   if (without.length && ruledOut(j, without)) return NOT_FOUND;
   // A letter on its own, once more is typed after it, is a whole word: "t-mobile" is not "Territory Manager, Mobile, AL".
   const has = (w: string, i: number) => (w.length === 1 && i < qw.length - 1 && /\p{L}/u.test(w) ? haystack(j).text.includes(` ${w} `) : inListing(j, w));
-  if (isEmployer(j, query) || qw.every(has)) return BY_LISTING;
+  if (isEmployer(j, query) || j.field === query.kind || qw.every(has)) return BY_LISTING;
   const found = new Set<string>();
   for (const [i, w] of qw.entries()) {
     if (has(w, i)) continue;
@@ -923,7 +927,7 @@ function* siftInSteps(jobs: readonly Job[], f: Filters): Generator<undefined, re
       }
     }
     for (let i = 0; i < size; i++) {
-      if (keep[i] || employers[stretch.who[i]!]) left.push(jobs[n * STRETCH + i]!);
+      if (keep[i] || employers[stretch.who[i]!] || jobs[n * STRETCH + i]!.field === query.kind) left.push(jobs[n * STRETCH + i]!);
     }
   }
   SIFTED.set(jobs, [{ q: f.q, jobs: left }, ...before.slice(0, 2)]);
@@ -1225,10 +1229,14 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   const titleHit = f.q ? 0.4 * Math.min(...readQuery(f.q).words.map((w) => inTitle(j, w)), 1) : 0;
   // A job found only by a skill it asks for sits below every job whose title, company or place matched.
   const bySkill = f.q && !f.exact && skillsFoundBy(j, f.q).length > 0 ? -1.2 : 0;
-  const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill;
+  // Someone who picked a town wants jobs there: one posted in 42 cities at once comes after those, and so does one that names no employer.
+  const everywhere = (f.places.length || f.states.length) && j.otherPlaces.length >= MANY_PLACES ? -0.6 : 0;
+  const nobody = (j.flags ?? 0) & FLAG.unnamed ? -0.4 : 0;
+  const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill + everywhere + nobody;
   return match === undefined ? base : match / 100 * 3 + base * 0.5;
 }
 
+const MANY_PLACES = 9;
 /** Relevance a company's 2nd, 3rd … job gives up, so results mix companies. */
 export const COMPANY_REPEAT_PENALTY = 0.12;
 /** What a search for an employer by name gives its own jobs: more than all their repeats take away. */
