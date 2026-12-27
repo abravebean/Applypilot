@@ -31,7 +31,24 @@ it('deckhands, millwrights and surveillance investigators are not remote when no
   expect(read('Veterinarian', [US], `${LONG} You see pets by telehealth.`)[0]).toBe('remote');
 });
 
+it('whoever runs an office is in it, and a ship’s crew is at sea', () => {
+  const office = 'You keep our kitchen stocked, greet visitors and bring remote teams to San Diego twice a year.';
+  expect(read('Office Manager', ['San Diego, CA'], office).slice(0, 2)).toEqual(['onsite', 'San Diego, CA']);
+  expect(read('Workplace Manager', ['San Francisco, CA'], office)[0]).toBe('onsite');
+  expect(read('Office Manager', ['San Diego, CA'], `${office} This is a fully remote role.`)[0]).toBe('remote');
+  for (const title of ['Virtual Office Manager', 'Business Office Manager', 'Project Management Office Manager', 'Executive Assistant, Office of the CTO']) expect(read(title, ['San Diego, CA'], office)[0], title).toBe('remote');
+  expect(read('Engine Assistant', [US], 'Location: Shipboard\nYou help the engineers.')[0]).toBe('onsite');
+  expect(read('Cruise Ship Art Coordinator', [US])[0]).toBe('onsite');
+  expect(read('Director, Cruise Market', [US])[0]).toBe('remote');
+});
+
 it('jobs only for people abroad are abroad', () => {
+  expect(read('Mexico: Spanish Interpreter', ['Remote'], 'You interpret from your home office.')[2]).toBe('intl');
+  expect(read('Korean: Interpreter', ['Remote'], 'You interpret from your home office.')[2]).not.toBe('intl');
+  expect(read('International Remote Administrative Assistant', ['Oregon'], 'A family company on the Oregon Coast.')[2]).toBe('intl');
+  expect(read('Senior Laravel Developer + React - Remote, Latin America', ['Pennsylvania'])[2]).toBe('intl');
+  expect(read('Senior PostgreSQL DBA (Outside US)', ['Remote'])[2]).toBe('intl');
+  expect(read('Outside US Sales Representative', ['Remote'])[2]).not.toBe('intl');
   expect(read('Data Specialist', ['Remote (unspecified)'], 'Must be a Filipino citizen currently residing in the Philippines.')[2]).toBe('intl');
   expect(read('Scheduler', ['NIC', 'Remote (NIC)'])[2]).toBe('intl');
   expect(read('Data Specialist', ['Remote (unspecified)'], 'Must be a United States citizen currently residing in the United States.')[2]).not.toBe('intl');

@@ -1188,10 +1188,10 @@ const SAYS_REMOTE = /\b(?:fully|100%|completely) remote\b|\bremote (?:position|r
 const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking for|are seeking)\b[^.\n]{0,20}\bremote\b[^.\n]*/gi;
 
 /** "Fully on-site, no remote option available", "remote work is not an option for this position", "This is an onsite role based in our Boston office": plainer than a word about remote work elsewhere in the posting. */
-const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:(?:job|role|position|opportunity) )?(?:is not|isn['’]t) (?:an? )?(?:(?:hybrid|virtual) ?(?:or |\/))?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b/i;
-const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) not (?:a )?(?:fully|100%|completely|entirely) remote\b/i;
+const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:(?:job|role|position|opportunity) )?(?:is not|isn['’]t) (?:an? )?(?:(?:hybrid|virtual) ?(?:or |\/))?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:work )?(?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b|\bthis (?:role|position|job) will not be a remote\b|\bremote work (?:is )?not considered\b/i;
+const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) (?:hybrid and is )?not (?:a |eligible for )?(?:fully|100%|completely|entirely) remote\b/i;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
-const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) /i;
+const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) |^\W*hybrid:? [1-4][- ]days? (?:on-?site|in[- ](?:office|person))\b/i;
 const DAYS_ASKED = new RegExp(
   `\\b(?:requir(?:e|es|ed|ing)|requirement|must|expected|work model|minimum of)\\b[^.\\n]{0,40}?\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days?\\s*(?:(?:a|per|each|every|/)\\s*week|weekly),?\\s*(?:${IN_OFFICE}|(?:in|at)[- ]?(?:the |our )?office\\b|on-?site\\b)` +
     `|\\bon-?site ${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\s*days? (?:a|per) week\\b|\\b${N} days? (?:a|per) week in[- ]office requirement` +
@@ -1205,9 +1205,9 @@ const DAYS_ASKED = new RegExp(
  * "This role is hybrid, three days a week in person in our Cambridge office", "Must be able to work from the office 3+ days a
  * week": said of this job or to the reader, in any order. "We use a hybrid model" is said of the company, and not of its remote jobs.
  */
-const OFFICE_WEEK = new RegExp(`\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\+?\\s*(?:days?(?: (?:on-?site|in[- ](?:office|person)))?|x)\\s*(?:a|per|each|every|/)\\s*week\\b`, 'i');
+const OFFICE_WEEK = new RegExp(`\\b${N}(?:\\s*(?:-|–|to|or)\\s*${N})?\\+?[\\s-]*(?:days?(?: (?:on-?site|in[- ](?:office|person)))?|x)\\s*(?:a|per|each|every|/)\\s*week\\b`, 'i');
 const AT_WORK = /\b(?:office|on-?site|in[- ]person)\b/i;
-const OF_THIS_JOB = /\bthis (?:is an? \w+ )?(?:role|position|job)\b|\b(?:role|position) (?:requires|is based)\b|\bmust (?:be|work|live|come|commute)\b|\byou(?:['’]ll| will|['’]re| must| are)\b|\bhybrid role\b|^\W*(?:job )?location\s*:|\bwill be on-?site\b/i;
+const OF_THIS_JOB = /\bthis (?:is an? \w+ )?(?:role|position|job)\b|\b(?:role|position) (?:requires|is based)\b|\bmust (?:be|work|live|come|commute)\b|\byou(?:['’]ll| will|['’]re| must| are)\b|\bhybrid role\b|^\W*(?:job )?location\s*:|\bwill be on-?site\b|^\W*(?:[\p{L} ,.]{2,30}[—–-]\s)?(?:full[- ]time )?hybrid\b|^\W*in[- ]office \(|\bability to (?:commute to and )?work (?:on-?site|in[- ]person)\b/iu;
 const NOT_THE_OFFICE = /\b(?:primarily|mostly) remote\b|\b(?:clients?|customers?|lunch\w*|snacks|perks?|training|trainings|travel(?:ing)? (?:to|up to|\d)|up to|in the field|employees|if|or remote|remote or)\b/i;
 const NO_REMOTE_HIRES = /\b(?:unable to|cannot|can['’]t|do not|don['’]t|not (?:able to|currently|considering)|no)\b[^.\n]{0,40}\bremote\b(?: \w+)?/gi;
 
@@ -1225,6 +1225,23 @@ const onsiteHere = (text: string): boolean =>
   /\b(?:on-?site|in[- ](?:person|office))\b/i.test(text) &&
   !/\b(?:fully|100%|completely|entirely) remote\b|\bremote[- ]first\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i.test(text) &&
   text.split(/(?<=[.!?])\s+|\n+/).some((s) => HERE_ONSITE.test(s) && !/\b(?:remote|hybrid|travel\w*)\b/i.test(s) && !ONLY_SOME.test(s));
+
+/**
+ * "This role will be based in our San Francisco office", from an employer whose board calls the job remote: Brex did so with all
+ * its 133. Not "can be based in our office or remotely", nor "a remote position, based out of our headquarters".
+ */
+const BASED_HERE =
+  /^\W*(?:location\W+)?(?:this|the) (?:role|position|job) (?:is|will be) (?:an? (?:full[- ]time |permanent |salaried |exempt )*(?:position|role) )?(?:based|located) (?:in|at|out of) (?:our|the) [^.\n]{0,60}\b(?:offices?|headquarters|hq)\b|\b(?:role|position) (?:requires|is) (?:5|five) days (?:on-?site|in[- ]person|in[- ]office) (?:in|at) our\b|\brequires you to be in[- ]person (?:5|five) days a week in our\b|\bto work on-?site full[- ]time in our\b|\bposition requires the employee to be on-?site full[- ]time\b|\bwill be on-?site in the [^.\n]{2,40} office (?:5|five) days (?:a|per) week\b|\bability to work on-?site at our [^.\n]{2,50} office monday through friday is required\b/i;
+/** "Up to four weeks per year of fully remote work", "work remotely on Mondays": a perk of a job with an office. */
+const REMOTE_PERK = /\bwe are a remote[- ]first company, but\b|\b(?:weeks?|days?|months?)\b[^.\n]{0,40}\b(?:fully )?remote\b[^.!\n]*|\bremotely on (?:mon|tues|wednes|thurs|fri)days?\b/gi;
+const ANY_DAYS_HOME = /\bhybrid\b|\bdays? [^.\n]{0,30}\bper week\b|\bdays? (?:a|each) week\b|\bremote(?:ly)? (?:on )?(?:mon|tues|wednes|thurs|fri)days?\b|\bfrom home\b/i;
+function officeHere(whole: string): Workplace | null {
+  if (!/\b(?:based|located|on-?site|in[- ]person)\b/i.test(whole)) return null;
+  const text = whole.replace(REMOTE_PERK, ' ');
+  const here = text.split(/(?<=[.!?])\s+|\n+/).find((s) => BASED_HERE.test(s) && !/\bremote|\banywhere\b/i.test(s) && !ONLY_SOME.test(s));
+  if (!here || /\bopen to remote\b|\bremote(?:ly located| based|-based)? (?:candidates|applicants|option)\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i.test(text)) return null;
+  return !/\b(?:5|five) days\b|\bfull[- ]time in our\b|\bemployee to be on-?site\b|\bmonday through friday\b/i.test(here) && ANY_DAYS_HOME.test(whole) ? 'hybrid' : 'onsite';
+}
 
 /** Days in the office asked of everyone in a job its board calls remote: hybrid, or on-site for all five. */
 function daysAsked(whole: string): Workplace | null {
@@ -1337,16 +1354,20 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
     return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
+    if (AT_SEA.test(title) || AT_SEA.test(text)) return 'onsite';
     const said = text.replace(REMOTE_ELSEWHERE, ' ');
     if (lineSettles(said, false)) return 'onsite';
     // "San Francisco, CA (in office 3 days a week)", though the company calls itself remote-first further down.
     const lines = whereLines(said);
     if (!lines.some((l) => LINE_FROM_HOME.test(l)) && lines.some((l) => TOWN_SOME_DAYS.test(l) && !NOT_SETTLED.test(l))) return 'hybrid';
     if (says(NO_REMOTE, said) || onsiteHere(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
-    return daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : OPEN_TO_REMOTE.test(said) || SAYS_REMOTE.test(said) ? workplace : (lineSaysHere(said) ?? workplace));
+    return officeHere(said) ?? daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : OPEN_TO_REMOTE.test(said) || SAYS_REMOTE.test(said) ? workplace : (lineSaysHere(said) ?? workplace));
   }
   return workplace;
 }
+
+/** "Location: Shipboard", "Cruise Ship Art Coordinator": home is where the crew is not. */
+const AT_SEA = /\blocation:\s*(?:shipboard|on ?board)\b|^cruise ship\b/i;
 
 /** Work done with the hands, where the customer, the building or the truck is. */
 const HANDS_ON =
@@ -1390,7 +1411,9 @@ const NOT_BOUND = /\b(?:remote|virtual|tele\w*|online|wfh|triage|utilization|rev
 const FROM_AFAR = /\bremote|\bhybrid\b|\bfrom home\b|\bvirtual|\btele(?!vision|scop)|\bhome[- ]?(?:based|office)|\banywhere\b|\bwfh\b|(?<!\b(?:patients|members|customers|clients|people|families|practices|clinics|offices|stores|schools|locations|communities) )\bnationwide\b|\bdistributed (?:team|company|workforce)\b/i;
 /** A text long enough to have said that a school nurse's job is done from home, and it doesn't. */
 export const neverSaysRemote = (text: string): boolean => text.length >= 600 && !FROM_AFAR.test(text);
-export const boundToPlace = (title: string, text: string): boolean => PLACE_BOUND.test(title) && !NOT_BOUND.test(title) && neverSaysRemote(text);
+/** Whoever opens the office, orders its coffee and greets its visitors is in it, also at a company that calls itself remote. */
+const RUNS_THE_OFFICE = /(?<!\b(?:business|management|project|program|proposal|front|back|medical|dental) )\b(?:office|workplace) (?:manager|admin(?:istrator)?)\b/i;
+export const boundToPlace = (title: string, text: string): boolean => !NOT_BOUND.test(title) && ((PLACE_BOUND.test(title) && neverSaysRemote(text)) || (RUNS_THE_OFFICE.test(title) && !TEXT_SAYS_REMOTE.test(text)));
 
 /** Ladders, attics, 50 pounds or more to lift: nobody does that from home. "Climbing the ladder" is a career. */
 const BODY_WORK = /\bclimb\w*[^.\n]{0,40}\bladders\b|\bclimb (?:a|tall|extension) [^.\n]{0,20}\bladder\b|\b(?:attics?|crawl ?spaces?|rooftops)\b|\b(?:lift|carry)\w*[^.\n]{0,60}(?<![\d,.$])(?:[5-9]\d|1\d\d)\s?\+?\s?(?:lbs?|pounds)\b|\bjob ?sites?\b|\bcompany (?:vehicle|truck|van)\b/gi;

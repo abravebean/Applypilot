@@ -43,6 +43,7 @@ describe('a posting reads as text', () => {
     ['rows of tags', 'We are hiring.\n#nowhiring #OhioJobs, #RN\n[Hashtags]\n#INDL\nNext', 'We are hiring.\n\nNext'],
     ['rows of dashes', 'Hybrid.\n---------------------\nWho we are ------------ See below', 'Hybrid.\n\nWho we are\nSee below'],
     ['a list item with nothing in it', 'You will:\n- Read prints\n- undefined\n- Lay in wire\n* undefined', 'You will:\n- Read prints\n- Lay in wire'],
+    ['Oracle’s own words for its fields', 'Shift: Day\nWorkplace: ORA_ON_SITE\nRecruiting Type: ORA_HOURLY\nSell shoes.', 'Shift: Day\nWorkplace: On-site\nSell shoes.'],
     ['a note to the recruiter', '<The following paragraphs should always be included at the end of every job posting:>\nInterested? undefinedRequisition 5', 'Interested? Requisition 5'],
     ['a paragraph said twice', `${'We build boats. '.repeat(12)}\nYou will weld.\n${'We build boats. '.repeat(12)}`, `${'We build boats. '.repeat(12).trim()}\nYou will weld.`],
     ['codes written twice', 'the job&amp;#39;s duties &amp;amp; hours', "the job's duties & hours"],
