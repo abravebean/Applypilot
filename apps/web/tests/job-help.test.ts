@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { recruiterNote } from '../src/follow-up.ts';
 import { linkedinRecruitersUrl, linkedinJobTitleUrl } from '../src/linkedin.ts';
 import { explainWords, JOB_WORDS } from '../src/job-words.ts';
-import { CHECK_COMPANIES, payCheck, payNote } from '../src/pay-check.ts';
+import { CHECK_COMPANIES, isFullTimePay, payCheck, payNote } from '../src/pay-check.ts';
 import { FLAG, type Job } from '../src/shared.ts';
 import type { TypicalPay } from '../src/typical-pay.ts';
 
@@ -18,6 +18,21 @@ describe('is this pay usual?', () => {
     expect(payCheck(pay(75_000, 85_000, 'year'), typical())).toBe('more');
     // A few cents under the edge is not low pay.
     expect(payCheck(pay(19.5), typical())).toBe('usual');
+  });
+
+  it('knows full-time pay on a part-time job', () => {
+    const job = { ...pay(41_600, 51_000, 'year'), title: 'Part-Time Banker (20 Hours)', level: 'mid' as const, flags: FLAG.partTime };
+    const says = [
+      'Salary shown is for full-time positions and will be prorated for part-time hires based on number of hours worked.',
+      'Salaries for part-time roles will be prorated based upon the agreed upon number of hours to be regularly worked.',
+      '$41,600 - $51,000 - Dependent upon years of teaching experience - Pro-rated for part time position',
+      'Pay: $41,600 - $51,000 a year, to be prorated based on schedule',
+    ];
+    for (const line of says) expect(isFullTimePay(job, `Our bank.\n${line}`), line).toBe(true);
+    for (const line of ['Paid time off will be prorated based on your start date.', 'Salary: $37,948 - $56,355 prorated based on start date', 'Salary: Prorated to part time (.5) $30,188.89 - $36,683.03', 'ORCA card, Paid Time Off (255 hours per year for full-time, pro-rated for part-time)', 'Pay: $41,600 a year. Part-time, 20 hours a week.', 'Salary: 41,600. 12 sick days, to be prorated'])
+      expect(isFullTimePay(job, line), line).toBe(false);
+    expect(isFullTimePay({ ...job, title: 'Banker', flags: FLAG.fullTime }, says[0]!)).toBe(false);
+    expect(isFullTimePay({ ...job, ...pay(20) }, says[0]!)).toBe(false);
   });
 
   it('says nothing with too few companies, no figure, or pay that can’t be compared', () => {

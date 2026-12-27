@@ -35,6 +35,9 @@ What changed for people using ApplyPilot, newest first.
 - **"Entry level" read in the job's own words**: about 730 jobs that say "is an entry-level position", "entry-level candidates welcome" or "Seniority level: Entry-Level" were listed as mid level.
 - **Degree notes that weren't true**: Comcast's 106 jobs take coursework and experience instead of the degree; a line about deans or degree plans asks for none.
 - **"Driver's license required, CDL preferred"**: 122 jobs now say they ask for a driver's license; the wish for a CDL had hidden it.
+- **Long-term substitutes are temporary jobs**: about 1,000 school jobs like "Long Term Substitute, Grade 4" now show under temporary work, not only full-time.
+- **Full-time pay on part-time jobs**: where a posting says its yearly pay is for full-time work (Citi, Capital One and schools, about 150 jobs), the job page says so beside the amount.
+- **Years asked, corrected**: "a degree, or 8+ years" beside "4+ years as a manager" asks 4 years, not 8 (SpaceX), and a posting for "Director: 10+ / Senior Director: 15+" asks 10.
 - **iSolved is offline**: since December 27 every employer on it answers "Unexpected Downtime", so Apply opened an error page on 26,000 jobs. They leave the lists until it answers again, by themselves; a saved one says its site is offline.
 - **Health insurance and 401(k) on more jobs**: about 8,700 more jobs show health insurance and 11,400 more a 401(k) or pension, on their page and in the benefits filter (Michaels, Macy's, Boeing, Lifepoint, RTX). The words were there, beside others such as "loan assistance" that made them look like the work itself.
 - **On-site and hybrid said**: about 1,170 jobs whose posting says "Remote: No" or "This is not a remote position" now say on-site, and about 415 that name a hybrid policy say hybrid. They said nothing before.

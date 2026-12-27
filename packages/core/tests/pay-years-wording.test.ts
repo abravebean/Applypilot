@@ -292,6 +292,8 @@ describe('years that are not an ask for work: a degree’s stand-in, school, a l
     ['Dana Reyes brings more than ten years of agency ownership experience', null],
     ['The ideal candidate brings 5+ years of experience', 5],
     ["Requirements:\n- Bachelor's degree or 4 years of experience", 4],
+    ["Requirements:\n- Bachelor's degree, or 8+ years of professional field sales leadership experience\n- 4+ years of experience as a manager of managers", 4],
+    ["Requirements:\n- Bachelor's degree and 3 years of experience, or 7 years of experience", 3],
     ['5 years of experience in sales. Education may be substituted for experience.', 5],
     ['Minimum Experience (Total Years): 15', 15],
     ['Experience (years): 6', 6],
@@ -344,7 +346,13 @@ describe('one posting for several levels asks what its lowest level asks', () =>
     ['Requirements\n- Junior Level - 2+ years of related experience\n- Mid Level - 8+ years of related experience\n- Senior Level - 12+ years of related experience', 2],
     ['- Inspector Level I ($27.00-$39.00): 1-5 years’ experience in manufacturing\n- Inspector Level II ($36.50-$45.00): 5-10 years’ experience in manufacturing', 1],
     ['- Senior: Bachelor’s degree with 5+ years of relevant experience\n- Staff: Bachelor’s degree with 7+ years of relevant experience', 5],
+    ['- Director: 10+ years in the industry, including 5+ years in project management\n- Senior Director: 15+ years of experience', 10],
+    ['- Experienced, Level 3: 5+ years of related work experience\n- Lead, Level 4: 9+ years of related work experience', 5],
+    ['Principal Systems Engineer: 5 years of experience\nSr Principal Systems Engineer: 8 years of experience', 5],
     // One level, or requirements that only start with such a word.
+    ['- Certified Pharmacy Technician - NHA within 1 Year Required or\n- Certified Pharmacy Technician - PTCB within 1 Year Required', null],
+    ['- Level 1 – Bachelor’s degree and one (1) year of investigative work; OR\n- Level 2 – Bachelor’s degree and two (2) years of investigative work', 1],
+    ['- People leadership: 2+ years of experience\n- Backend engineering: 6+ years of experience', 6],
     ['- Senior level: 8+ years of experience in testing\n- 3+ years of experience with SQL', 8],
     ['- 8+ years of experience in testing\n- Lead experience: 2+ years', 8],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));

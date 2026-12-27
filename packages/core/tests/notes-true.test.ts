@@ -174,8 +174,8 @@ describe('a wish is no demand', () => {
 it('reads part-time and temporary in titles where the words stand for the job', () => {
   expect(typeFromTitle('Part-Time Student - Manufacturing Engineering')).toMatchObject({ part: true });
   expect(typeFromTitle('Part-time Student Recruiter')?.part ?? false).toBe(false);
-  for (const t of ['Temporary Merchandise Associate', 'Temporary Help Pool - HVAC Technician', 'Seasonal Inventory Runner', 'ADKX Seasonal Exhibit Assistant']) expect(isTemporary(t), t).toBe(true);
-  for (const t of ['Associate Buyer (Seasonal Decor)', 'Seasonal Merchandise Planner', 'Temporary Structure Installer', 'Temporary Housing Inspector']) expect(isTemporary(t), t).toBe(false);
+  for (const t of ['Long Term Substitute - Grade 4', 'Long-Term Math Substitute Teacher', 'LONG TERM SUB - English Teacher', 'Music Teacher (Leave Replacement)', 'Temporary Merchandise Associate', 'Temporary Help Pool - HVAC Technician', 'Seasonal Inventory Runner', 'ADKX Seasonal Exhibit Assistant']) expect(isTemporary(t), t).toBe(true);
+  for (const t of ['Substitute Teacher', 'Long Term Care Nurse', 'Long Term Disability Specialist', 'Associate Buyer (Seasonal Decor)', 'Seasonal Merchandise Planner', 'Temporary Structure Installer', 'Temporary Housing Inspector']) expect(isTemporary(t), t).toBe(false);
 });
 
 describe('"No experience required" beside a line that asks for some', () => {

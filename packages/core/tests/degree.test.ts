@@ -21,10 +21,15 @@ describe('requiredDegree', () => {
     expect(level('Led by Dana Smith, MD, PhD, the lab studies sleep.\nRequirements:\n- Two years of lab work.')).toBeNull();
     expect(level("Requirements:\n- Master's degree in social work.\nThe University offers bachelor's degrees in more than 200 areas.")).toBe(3);
   });
+  it('knows a list of wishes by its heading', () => {
+    for (const heading of ["What we'd also like you to have", 'An ideal candidate also has', 'Additional Preferences', 'Additional Skills/Preferences'])
+      expect(level(`Requirements:\n- 2 years of SQL\n${heading}:\n- Bachelor's degree in business`), heading).toBeNull();
+  });
   it('leaves unreadable postings null, never guessing', () => {
     expect(level("Requirements:\n- Develops degree plans for bachelor's degree students.\n- Reports to the Associate Dean of degree programs.")).toBeNull();
     expect(level('Requirements:\n- Degree required.')).toBeNull();
     expect(level("Requirements:\n- Bachelor's degree or equivalent experience.")).toBeNull();
+    expect(level("Requirements:\n- Bachelor's degree in business and/or a minimum of 6 months work experience in a hospitality setting")).toBeNull();
     expect(level("Requirements:\n- Master's degree preferred.")).toBeNull();
     expect(level('Requirements:\n- 3 years of SQL')).toBeNull();
     expect(level('Requirements:\n- Master new tools quickly.')).toBeNull();
