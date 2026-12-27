@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- "Bachelor's" found no match in "Bachelors" or "Bachelor’s Degree", so Fill left a box it knew. Compare a form's choices by meaning, and run them against 462 real forms. (#506)
 - Testers called the site "built with AI": pale blue, white cards, pills, emoji, Inter. Before adding a box, pill or emoji, ask if plain words on the page do the same. (#489)
 - A tester's "finance" in Columbus found 9 jobs, most posted in 42 cities: only titles were searched. Search one plain word in a mid-size city, and read the live first page after a fix too. (#484)
 - "Costumer service" found 0 jobs with no "Did you mean": the nearest word was "costume". Type real slips and plurals ("nurses") on the live list, not only in tests. (#480)
@@ -116,4 +117,3 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - "Maya L. Torres (she/her)" put "L. Torres (she/her)" in every last name box. Try a reader on twenty ways people write one line, and look at what each form box gets. (#434)
 - A resume that says "LinkedIn | Portfolio" lost both addresses: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#430)
 - "Assistant Cafe Manager" stood under office work: one word decided for the whole title. Read random rows of every group, the leftovers first, then every row a fix moved. (#429)
-- "Field Technician" and "Truck Driver" stood under Remote: their employers meant "no office". Ask what a visitor expects of a label, not what the board's box is called. (#426)

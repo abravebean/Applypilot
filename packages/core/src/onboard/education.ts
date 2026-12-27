@@ -186,3 +186,20 @@ export function diplomaOption(options: readonly string[], degree: string): strin
   const own = fits.filter((o) => !ged(o));
   return own.length === 1 ? own[0]! : !own.length && fits.length === 1 ? fits[0]! : null;
 }
+
+/**
+ * The one choice of a list that names this college degree: "Bachelors", "Bachelor’s Degree", "4-year degree" for "Bachelor's".
+ * Null when none or several do ("Bachelor of Arts" beside "Bachelor of Science"), or when a choice says more than that degree.
+ */
+export function collegeOption(options: readonly string[], degree: string): string | null {
+  const levels: ReadonlyArray<readonly [string, RegExp]> = [
+    ['associate', /\bassociate/i],
+    ['bachelor', /\bbachelor|\b(?:4|four)[- ]year (?:college |university )?degree\b/i],
+    ['master', /\bmaster(?!ed)/i],
+    ['doctor', /\bdoctor|\bph\.? ?d\b/i],
+  ];
+  const level = levels.find(([name]) => degree.toLowerCase().startsWith(name));
+  if (!level) return null;
+  const fits = options.filter((o) => !NOT_DONE.test(o) && level[1].test(o) && levels.every((l) => l === level || !l[1].test(o)) && !/\b(?:high school|ged)\b/i.test(o));
+  return fits.length === 1 ? fits[0]! : null;
+}
