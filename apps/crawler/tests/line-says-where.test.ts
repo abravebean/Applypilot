@@ -36,3 +36,33 @@ describe('the title as the posting repeats it at its top', () => {
     ['onsite', 'Financial Analyst', 'We hire for a remote analyst too.\nFinancial Analyst', 'onsite'],
   ] as const)('%s, %s: %s', (board, title, text, want) => expect(settleWorkplace(title, text, board)).toBe(want));
 });
+
+describe('more ways a line says where', () => {
+  it.each([
+    ['onsite', 'Location: Primarily Remote. Candidates must be based in San Diego, CA.', 'remote'],
+    ['onsite', 'Job Location Type: Remote w/extensive travel', 'remote'],
+    ['onsite', 'Location Type: Remote - Must Reside in the United States', 'remote'],
+    ['onsite', 'Work Location Type: Remote', 'remote'],
+    ['onsite', 'Location: US-MI-REMOTE', 'remote'],
+    ['onsite', 'Location: Austin, San Jose, New York, Chicago (Remote)', 'remote'],
+    ['onsite', 'Location: Leesburg, VA (Remote; travel required as needed)', 'remote'],
+    ['hybrid', 'Location: Remote with travel as needed', 'remote'],
+    ['onsite', 'Location: This role is based onsite in Louisville, CO, with the option to work a few days a week remotely.', 'hybrid'],
+    ['onsite', 'Schedule: 24 hours/week (3 days in-person, with the option to work 1 of those days remotely)', 'hybrid'],
+    ['onsite', 'Position Type: 1 week remote 1 week onsite rotation', 'hybrid'],
+    ['onsite', 'Work Schedule: 50% Remote / 50% Onsite', 'hybrid'],
+    ['onsite', 'Work Schedule: Monday - Friday, 9 am-5 pm. Hybrid - Onsite 3 days & Remote 2 days per week.', 'hybrid'],
+    ['onsite', 'Location: Oakland / Hybrid', 'hybrid'],
+    ['remote', 'Location: Charlotte Metro Area (Fort Mill, SC) | Hybrid\nMany of our teams work remotely.', 'hybrid'],
+    ['remote', 'Location: Phoenix, AZ (onsite at client site)', 'onsite'],
+    // Offers, other kinds of hybrid, and places far from anything: as the board says.
+    ['onsite', 'Location: Houston, TX or Remote', 'onsite'],
+    ['onsite', 'Location: Austin, TX headquarters, but US remote is considered.', 'onsite'],
+    ['onsite', 'Location: San Diego, CA (no capabilities for remote or hybrid)', 'onsite'],
+    ['onsite', 'Location: Onsite / Hybrid', 'onsite'],
+    ['onsite', 'Location: Primarily remote sites in northern Alaska', 'onsite'],
+    ['onsite', 'Work Environment: Hybrid environment of office and in field for site visits.', 'onsite'],
+    ['onsite', 'Schedule: FT Hybrid 3:00 pm -11:30 pm shifts; 11:30 pm -7:00 am including weekends', 'onsite'],
+    ['remote', 'Location: Austin, TX (Hybrid)\nThis is a fully remote position.', 'remote'],
+  ] as const)('%s, %s: %s', (board, text, want) => expect(settleWorkplace('Analyst', `Acme is hiring.\n${text}\nRequirements`, board)).toBe(want));
+});
