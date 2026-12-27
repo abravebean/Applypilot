@@ -269,6 +269,16 @@ function stateAnswer(field: FormField, c: BotConfig): Answer {
   return { kind: 'text', value: name, key: 'state' };
 }
 
+/**
+ * "Where do you live?" over a list of states or countries: theirs, never a city. Two US states or more make it a list
+ * of states; with fewer, "Georgia" is the country.
+ */
+function widerPlace(f: FormField, c: BotConfig): Answer | null {
+  const states = f.options!.filter((o) => Object.values(STATE_NAMES).includes(o.trim()) || o.trim() in STATE_NAMES);
+  const a = states.length > 1 ? stateAnswer(f, c) : countryOption(f, c.profile.current_location.country);
+  return a.kind === 'option' ? a : null;
+}
+
 /** An education answer: the option that names it (e.g. "Bachelor's Degree" for "Bachelor's"), or the text. */
 function educationAnswer(field: FormField, value: string | undefined, key: string): Answer {
   if (!value) return field.required ? { kind: 'unknown', reason: `no education.${key} in answers.yaml`, key } : { kind: 'skip', reason: `no education.${key}`, key };
@@ -490,7 +500,7 @@ const RULES: Rule[] = [
   },
   {
     key: 'country',
-    test: /^country$|^country of residence$|(which|what|select the) country (where |in which |do )?you (currently )?(reside|live)|country (where|in which) you (currently )?(reside|live)|^(?:what|which) country are you (?:currently )?a resident of\s*\??$/i,
+    test: /^country$|^(?:current )?country of residence$|^(?:please select |what is )?your current country of residence\b|(which|what|select the) country (where |in which |do )?you (currently )?(reside|live)|country (where|in which) you (currently )?(reside|live)|^(?:what|which|in (?:what|which)) country are you (?:currently )?(?:a resident of|resident in|living in|based in|located in)\W*$/i,
     answer: (f, c) => countryOption(f, c.config.profile.current_location.country),
   },
   {
@@ -556,6 +566,10 @@ const RULES: Rule[] = [
     // A plain "City" box usually has "State" beside it. A type-to-search one needs the state to tell cities apart.
     answer: (f, c) => {
       const { city, state } = c.config.profile.current_location;
+      if (f.options?.length && !f.options.some((o) => o.toLowerCase().includes(city.toLowerCase()))) {
+        const wider = widerPlace(f, c.config);
+        if (wider) return wider;
+      }
       return text(/^(current )?city$/i.test(f.label.replace(/[\s*]+$/, '')) && !f.combobox ? city : `${city}, ${state}`, 'location', f);
     },
   },
