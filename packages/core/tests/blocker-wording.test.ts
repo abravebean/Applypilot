@@ -168,3 +168,17 @@ describe('a degree that stands in for experience, or experience that stands in f
     "- Bachelor's degree in nursing required\n- Internship experience may be considered",
   ])('still asked: %s', (text) => expect(asked(text)).toBe(true));
 });
+
+describe('the word "degree" that is no degree', () => {
+  const asked = (text: string) => findBlockers(classifyLines(`Requirements\n- ${text}`), { requiresSponsorship: false }).some((b) => b.kind === 'degree');
+  it.each([
+    'Must be able to speak English to the degree that allows for understanding and being understood by residents.',
+    'Your success in this position depends on the degree to which you are able to lead a team.',
+    'Actions and decisions impact operational and to some degree financial results.',
+    'Help residents keep bodily functions to the highest degree practicable.',
+    'High school diploma or equivalent degree',
+    'Graduation from high school or receipt of equivalent degree (GED).',
+    'Some of our roles require a degree or additional years of experience as a substitute.',
+  ])('not asked: %s', (text) => expect(asked(text)).toBe(false));
+  it.each(['Juris Doctor (JD) degree from an accredited law school', 'Progress to a graduate degree in biology required', 'A degree in accounting'])('asked: %s', (text) => expect(asked(text)).toBe(true));
+});
