@@ -21,7 +21,11 @@ const TEMPLATE_TITLE = /^\W*template\b(?!\s+(?:design|develop|maker|making|speci
 const POOL_MARK = /[-–—(|:]\s*(?:future (?:opportunit\w+|openings?|needs?|hir\w+|roles?|positions?)|talent pool(?: advert\w*)?)\W*$/i;
 
 /** "Art Teacher - Posted to Create Pool", "Position Pool: 2027-2028 Principal", "Aide (Pool for 2027-2028 School Year)", and a form for whatever may come. */
-const LIST_TITLE = /\bposted to create (?:an? )?(?:\w+ )?pool\b|\b(?:position|eligibility|application) pool\b|\bpool\b[\s|(–-]*(?:for )?(?:the )?20\d\d|^\W*general (?:employment |job )?applications?\W*$/i;
+const LIST_TITLE = /\bposted to create (?:an? )?(?:\w+ )?pool\b|\b(?:position|eligibility|application) pool\b|\bpool\b[\s|(–-]*(?:for )?(?:the )?20\d\d|^\W*general (?:employment |job )?applications?\W*$|\b(?:recruiting|recruitment) purposes only\b|^\W*request for proposals\b/i;
+/** "Basic Application", "Subcontractor Application", "Police/Sheriff Department Application": a form with no job named. "Summer 2027 Intern Application" names one. */
+const FORM_TITLE = /^\W*(?:basic|international|subcontractor|internal|(?:[\w&().'/-]+ ){0,4}(?:crew|personnel|employee|department|training program|transition|teacher|farm|free)) applications?\W*$/i;
+/** "Volunteers for 2026-27 School Year", "Three (3) Baseball Volunteers": unpaid. Not "Director of Volunteers". */
+const VOLUNTEERS = /^\W*volunteers? for\b|^(?!.*\b(?:of|with|manager|coordinator|director)\b).*\bvolunteers\W*$/i;
 /** On a school district's board (AppliTrack) every pool is such a list: "Custodian (Pool)". A hospital's "Nurse (Pool)" is real work by the shift, and so is a school's swimming pool. */
 const SCHOOL_BOARD = /^\W*Kind of job: /;
 const SCHOOL_POOL = /^(?!.*\b(?:aquatics?|swim\w*|lifeguards?|per diem|pool (?:manager|supervisor|operator|attendant|aquatics|maintenance|technician|cashier|custodian)s?)\b).*\bpool\b/i;
@@ -63,7 +67,7 @@ const NOT_NOW = [
 ];
 /** "(INTERNAL APPLICANTS ONLY)", "Internal Job Posting: ...", "NOC Admin - internal hire only": for people who work there already. */
 const STAFF_TITLE =
-  /^\W*internal (?:hires?|candidates?|posting)\s*[-–—:]|\binternal\b[^()|]{0,25}\bonly\b|\binternal (?:applicants?|candidates?|employees?|hires?|staff|transfers?)\s*[)\]*]|\binternal (?:job |interest )?(?:posting|opening|opportunity|position application)\b|\binternal (?:employee applying|referral program)\b|\bdepartment transfer request\b|\b(?:current|existing|returning) (?:employees?|staff)(?: members)? only\b|^returning (?:\w+ ){0,4}(?:staff|employees?)\b|\breturning staff application\b/i;
+  /^\W*internal (?:hires?|candidates?|posting)\s*[-–—:]|\binternal\b[^()|]{0,25}\bonly\b|\binternal (?:applicants?|candidates?|employees?|hires?|staff|transfers?)\s*[)\]*]|\binternal (?:job |interest )?(?:posting|opening|opportunity|position application)\b|\binternal (?:employee applying|referral program)\b|\bdepartment transfer request\b|\b(?:current|existing|returning) (?:employees?|staff)(?: members)? only\b|^returning (?:\w+ ){0,4}(?:staff|employees?)\b|\breturning staff application\b|\bopen to [^()]{3,80}\bemployees only\b|\b(?!(?:college|school|university|graduate|undergraduate|nursing|law|medical|mba|phd|local|current)\b)\w{3,} students only\b|\b(?:department|team|retirees|invitation) only\b|\bfilled within (?:the )?district\b/i;
 /** "Electrical Engineer - Former Intern", "Intern - Returning to Davenport Works": for people who were there before. */
 const FORMER_INTERNS = /[-–—(,|]\s*(?:(?:former|past|previous|returning) interns?(?: only)?|returning to\b[^()]*)\)?\s*$/i;
 /** "Swine Specialist - VISA TN (candidates from Mexico and Canada Only)": a visa job nobody here can take. */
@@ -164,7 +168,7 @@ const NO_JOB_FIRST = /^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:descripti
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
-  if (TAKEN_TITLE.test(title) || TEMPLATE_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title) || LIST_TITLE.test(title)) return true;
+  if (TAKEN_TITLE.test(title) || TEMPLATE_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title) || LIST_TITLE.test(title) || FORM_TITLE.test(title) || VOLUNTEERS.test(title)) return true;
   const text = plainOf(description);
   if (SCHOOL_POOL.test(title) && SCHOOL_BOARD.test(text)) return true;
   if (ON_A_LIST.test(text) || NO_JOB_FIRST.test(text.trimStart().slice(0, 200)) || (text.length < 400 && SIGNPOST.test(text))) return true;
@@ -193,20 +197,33 @@ const SIGNPOST = /\bplease (?:only use this|use (?:this (?:opening|posting|requi
 /** Under a title no stranger could read ("OH ISR Pivots"): moves between a company's own teams. */
 const PIVOTS = /\bpivots\W*$/i;
 
-const EVENT = /\b(?:(?:hiring|job|career|recruit(?:ing|ment)) (?:event|fair|day|party|expo)|open house|open interviews?)\b/i;
-const EVENT_DAY = /\b(\d{1,2})\/(\d{1,2})(?:\/((?:20)?\d\d))?\b(?!\/)/g;
+const EVENT = /\b(?:(?:hiring|job|career|recruit(?:ing|ment)) (?:events?|fairs?|days?|party|expo)|open house|open interviews?|walk-?in interviews?|interview (?:events?|days?))\b/i;
+/** "12/2", "12/22/26", "12-22-26", "12.15" */
+const EVENT_DAY = /(?<![\d$.\/-])(\d{1,2})(?:\/(\d{1,2})(?:\/((?:20)?\d\d))?|([.-])(\d{1,2})\4((?:20)?\d\d)|\.(\d\d))\b(?![\/%]|\.\d)/g;
 
 /** "Open Interviews for Assistant Teachers, December 10th" */
 const EVENT_DAY_NAMED = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?\b(?:,? (20\d\d))?/gi;
 
-/** "Security Officer Hiring Event 12/2" on December 24: the event is over. A day with no year is the nearest one. */
-export function eventOver(title: string, today: string): boolean {
+/** The days a line names. A day with no year is the nearest one. */
+const daysIn = (line: string, today: string): (string | null)[] => [
+  ...[...line.matchAll(EVENT_DAY)].map(([, m, d, y, , d2, y2, d3]) => ((y ?? y2) ? dayOf(`${m}/${d ?? d2}/${y ?? y2}`) : closest(`${m}/${d ?? d3}`, today))),
+  ...[...line.matchAll(EVENT_DAY_NAMED)].map(([said, , year]) => (year ? dayOf(said) : closest(said, today))),
+];
+/** Where a posting about an event says when it is: "Date: 12/16/2026", "WHEN: Saturday, January 9", "our hiring event on November 18th", "December 10 | 4:30 PM". */
+const EVENT_WHEN = new RegExp(
+  [
+    String.raw`^\W*(?:event |interview )?(?:dates?|when)\b[^\n]{0,90}`,
+    String.raw`${EVENT.source}[^\n.!]{0,70}`,
+    String.raw`\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?:,? 20\d\d)?\W{1,5}(?:from |at )?\d{1,2}(?::\d\d)? ?[ap]\.?m\b`,
+  ].join('|'),
+  'gim',
+);
+
+/** "Security Officer Hiring Event 12/2" on December 24, or a "Phlebotomist Hiring Event" whose text says December 17: the event is over. */
+export function eventOver(title: string, today: string, description = ''): boolean {
   if (!EVENT.test(title)) return false;
-  const named = [...title.matchAll(EVENT_DAY_NAMED)].map(([said, , year]) => (year ? dayOf(said) : closest(said, today)));
-  const days = [...title.matchAll(EVENT_DAY)].map(([, m, d, y]) => {
-    if (y) return dayOf(`${m}/${d}/${y}`);
-    return closest(`${m}/${d}`, today);
-  }).concat(named);
+  const inTitle = daysIn(title, today);
+  const days = inTitle.length ? inTitle : [...description.matchAll(EVENT_WHEN)].flatMap((m) => daysIn(m[0], today));
   return days.length > 0 && days.every((d) => d !== null && d < today);
 }
 

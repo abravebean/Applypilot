@@ -10,6 +10,9 @@ const PLACES: Array<[string, string, ReturnType<typeof countryOf>]> = [
   ['Neumunster, Schleswig-Holstein, DE', '', 'intl'],
   ['Wertheim, Baden-Württemberg, DE', '', 'intl'],
   ['Chennai, TN', '', 'intl'],
+  ['Bilu, North District, IL', '', 'intl'],
+  ['Charlottetown, PE, CA', '', 'intl'],
+  ['Chicago, Loop District, IL', 'IL', 'us'],
   ['Warsaw, IN', 'IN', 'us'],
   ['Wilmington, New Castle, DE', 'DE', 'us'],
   // Another country's own letters and names.

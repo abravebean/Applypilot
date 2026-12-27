@@ -11,6 +11,12 @@ describe('postings that are not a job to get now', () => {
     ['New York – Job Pool', ''],
     ['Reverse Engineer / Malware Analyst - FUTURE NEED', ''],
     ['Open to Opportunities', ''],
+    ['Basic Application', ''],
+    ['Police/Sheriff Department Application', ''],
+    ['Subcontractor Application', ''],
+    ['Venture Training Program Application', ''],
+    ['Three (3) Baseball Volunteers', ''],
+    ['Volunteers for 2026-27 School Year', ''],
     ['Keep me in mind for future growth', ''],
     ['Elementary Math Coach (Accepting Interest Only)', ''],
     ['School Psychologist (Posted to Create A Candidate Pipeline)', ''],
@@ -159,6 +165,11 @@ describe('postings that are not a job to get now', () => {
     ['Linguist', 'We are currently looking for experienced linguists to join our Finance Talent Community.'],
     ['Site Lead', 'Think of it as running a business rather than a single role in one.'],
     ['Senior Director, Portfolio & Pipeline', 'Terrana Biosciences is a cutting-edge agricultural company.'],
+    ['Summer 2027 Intern Application', ''],
+    ['Body Shop Technician Application', ''],
+    ['Director of Volunteers', ''],
+    ['Manager, Volunteers', ''],
+    ['Product Modeling Specialist - CPQ Application', ''],
   ])('keeps "%s": %s', (title, text) => expect(saysNotOpen(title, text)).toBe(false));
 });
 
@@ -442,7 +453,19 @@ describe('a hiring event that is over', () => {
     ['Open Interviews for Assistant Teachers / Teachers, December 10th', true],
     ['Open Interviews January 10th', false],
     ['May Hiring Event', false],
+    ['Security Officer Virtual Hiring Event 12-22-26', true], ['Oakland Hiring Event - 12.15', true], ['Daycare Lead Teacher - Walk-In Interviews 12/10 (4pm-6pm)', true], ['Virtual Data Center Security Officer Hiring Events 12/1 & 12/8', true],
+    ['Citywide Hiring Event - Cage Cashier 12.3.2026 - 10:00 AM - 3:00 PM', true], ['$23.50-$25.00 In Home Caregiver - Job Fair', false], ['Security Officer Virtual Hiring Event 12-30', false], ['Hiring Event for Drivers, $12.15/hour', false],
   ])('%s → %s', (t, want) => expect(eventOver(t, '2026-12-24')).toBe(want));
+  it.each([
+    ['Phlebotomist Hiring Event', 'We are hosting an event for Phlebotomists in Anaheim, CA.\nHiring event on Thursday, December 17, 2026, from 9:00 AM', true],
+    ['HIRING EVENT: Riverside Motors', 'When: Tuesday, October 27th - Wednesday, October 28th\nTime: 1:00', true],
+    ['Virtual Hiring Events', 'Dates: 12/15, 12/22, and 12/29\nTime: 10am', false],
+    ['Hiring Event for Grand Opening of New Grocery Store', 'Date: December 3, 2026\nTime: 3:00pm\nJoin us for our new store opening on January 20, 2027!', true],
+    ['Resort Sales Hiring Event', 'Thursday, December 10 | 4:30 PM – 6:30 PM\nMeet us in person', true],
+    ['Job Fair', 'We are hosting a Job Fair on January 7th at our plant. Founded December 1, 1950.', false],
+    ['Hiring Event', 'Open every day. Pay: $12.15 per hour', false],
+    ['Outside Sales Representative', 'Stop by our OPEN INTERVIEWS 12/22', false],
+  ])('%s, by its text → %s', (t, text, want) => expect(eventOver(t, '2026-12-24', text)).toBe(want));
 });
 
 describe('only for people who work there', () => {
@@ -461,6 +484,14 @@ describe('only for people who work there', () => {
     ['Solutions Engineer', '***Open to Current EWN Employees Only***', true],
     ['Camp Staff', 'This posting is for Returning YMCA Camp Staff ONLY', true],
     ['Returning Staff Application', '', true],
+    ['Campus Security - Open to Riverside High School District Regular and Substitute Employees Only', '', true],
+    ['RN - Cardiac ICU - Department Only', '', true],
+    ['Pre-Access Associate (PRN) - Open to Xavier Students Only', '', true],
+    ['Substitute Teacher - Michigan Public School Retirees Only', '', true],
+    ['Summer Academies - CLASSIFIED (To be filled within district)', '', true],
+    ['Micro Internship - STUDENTS ONLY', '', false],
+    ['Research Aide - College Students Only', '', false],
+    ['Cook - PRN only', '', false],
     ['Co-op', 'This position is open to current College Students only.', false],
     ['Loader', 'This application is considered current for ninety (90) days only.', false],
     ['Nurse', 'The 401k is open to current employees only after 90 days', false],

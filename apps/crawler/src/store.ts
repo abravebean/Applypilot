@@ -109,7 +109,7 @@ export function isLive(job: IndexedJob, today: string): boolean {
   // Evergreen postings a company leaves open for months are old listings: hide them.
   const posted = postedDay(job, today) ?? job.olderThan ?? job.firstSeen;
   if (daysSince(posted, today) > MAX_AGE_DAYS) return false;
-  if (seasonOver(job.title, today) || eventOver(job.title, today) || staffOnly(job.title, job.description) || ownStudentsOnly(job.title, job.description, job.company) || saysNotOpen(job.title, job.description) || startedLongAgo(job.description, today) || deadlinePassed(job.description, postedDay(job, today), today)) return false;
+  if (seasonOver(job.title, today) || eventOver(job.title, today, job.description) || staffOnly(job.title, job.description) || ownStudentsOnly(job.title, job.description, job.company) || saysNotOpen(job.title, job.description) || startedLongAgo(job.description, today) || deadlinePassed(job.description, postedDay(job, today), today)) return false;
   // Scam, survey and unpaid rules added later still clear jobs saved before them.
   return !looksLikeScam(job.title, job.description) && !looksLikeSurveyAd(job.title, job.description) && !looksUnpaid(job.title, job.description);
 }
