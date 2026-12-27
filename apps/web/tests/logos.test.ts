@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { FileStore } from '@applypilot/crawler/src/store.ts';
 import { describe, expect, it } from 'vitest';
 import { boardOfCompany, boardPage, logoUrl, sniff } from '../scripts/fetch-logos.ts';
+import { packLogos, readLogos } from '../src/logo-pack.ts';
 import { logoBadge } from '../src/render.ts';
 
 describe('company logos', () => {
@@ -35,6 +36,12 @@ describe('company logos', () => {
     expect(logoUrl('<img alt="Acme logo" src="http://insecure.example/a.png">', 'https://jobs.lever.co/x')).toBeNull();
   });
 
+  it('keeps every logo in one file, and reads each back', () => {
+    const files = [['a.png', Uint8Array.of(1, 2, 3)], ['é.png', Uint8Array.of()], ['b.png', Uint8Array.of(9)]] as const;
+    const back = readLogos(packLogos(files) as Uint8Array<ArrayBuffer>);
+    expect([...back].map(([n, b]) => [n, [...b]])).toEqual([['a.png', [1, 2, 3]], ['é.png', []], ['b.png', [9]]]);
+  });
+
   it('tells image types from their bytes', () => {
     expect(sniff(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe('png');
     expect(sniff(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('jpg');
@@ -45,6 +52,7 @@ describe('company logos', () => {
     const j = { company: 'Astranis', logo: '0123456789abcdef.png' };
     expect(logoBadge(j, '/')).toContain('<img src="/logos/0123456789abcdef.png"');
     expect(logoBadge(j, '/', false)).not.toContain('<img');
+    expect(logoBadge(j, '/', false)).toContain('data-logo="0123456789abcdef.png"'); // for fillLogos
     expect(logoBadge({ company: 'Acme Corp' }, '/')).toContain('>AC<');
   });
 });

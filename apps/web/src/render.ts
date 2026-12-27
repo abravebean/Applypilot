@@ -16,18 +16,21 @@ export function hue(company: string): number {
 
 /**
  * The company badge: its own logo (saved from its job board, served from this site) or its initials. Rows ranked by
- * the visitor's resume never load logos: which images a page asks for would tell the host how the resume matched.
+ * the visitor's resume never ask for a logo's own file: which images a page asks for would tell the host how the resume
+ * matched. They name it instead, and `fillLogos` takes the picture from one file that holds them all.
  */
 export function logoBadge(j: Pick<Job, 'company' | 'logo'>, base: string, allowImage = true): string {
   if (allowImage && j.logo) return `<span class="logo img" aria-hidden="true"><img src="${base}logos/${esc(j.logo)}" alt="" width="28" height="28" loading="lazy" decoding="async"></span>`;
-  return `<span class="logo" style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span>`;
+  return `<span class="logo"${j.logo ? ` data-logo="${esc(j.logo)}"` : ''} style="--h:${hue(j.company)}" aria-hidden="true">${esc(initials(j.company))}</span>`;
 }
 
 /** Companies on the companies page before "Show more": the page held all 28,000 at once, 5 MB that froze a phone. */
 export const COMPANIES_AT_ONCE = 200;
 /** A row of the companies page. */
-export const companyRowHtml = ([name, jobs, abroad]: readonly [name: string, jobs: number, abroad?: 1], base: string, href = companyUrl(base, name)): string =>
-  `<li><a href="${esc(href)}">${logoBadge({ company: name }, base)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
+/** A company in the list of companies: its name, its jobs, whether they are all abroad, and its logo's file. */
+export type CompanyRow = readonly [name: string, jobs: number, abroad?: 0 | 1, logo?: string];
+export const companyRowHtml = ([name, jobs, abroad, logo]: CompanyRow, base: string, href = companyUrl(base, name), allowImage = true): string =>
+  `<li><a href="${esc(href)}">${logoBadge({ company: name, ...(logo ? { logo } : {}) }, base, allowImage)}${esc(name)}</a><span class="n">${jobs.toLocaleString('en-US')}${abroad ? ' abroad' : ''}</span></li>`;
 
 /** Said wherever a time is shown. */
 export const TIME_NOTE = 'Our estimate, from the questions this form requires and with your resume ready';

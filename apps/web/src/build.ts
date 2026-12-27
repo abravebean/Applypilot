@@ -20,7 +20,8 @@ import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { nameCompanies, NO_NAME, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
-import { COMPANIES_AT_ONCE, companyRowHtml, moreHtml, rowHtml } from './render.ts';
+import { packLogos, smallLogo } from './logo-pack.ts';
+import { COMPANIES_AT_ONCE, companyRowHtml, type CompanyRow, moreHtml, rowHtml } from './render.ts';
 import { packAddOn } from './mcp/pack.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
 import { FORM_WORDS } from './spanish.ts';
@@ -265,7 +266,7 @@ const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const more = moreOf(job);
   // Some employers' own pages list their jobs without opening the one asked for: the form itself is one tap away.
   const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
-  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl', underAll.get(j.board)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}), ...(more ? { more } : {}) });
+  return JSON.stringify({ ...job, locations: places.get(j.id), description: packText(j.description, job.country === 'intl', underAll.get(j.board)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}), ...(more ? { more } : {}) });
 };
 const packBytes = await writePacks(out, [...packs].map(([file, pack]) => [file, () => `{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`]));
 lap('job packs');
@@ -916,10 +917,11 @@ const usCount = new Map<string, number>();
 for (const j of jobs) if (j.country !== 'intl') usCount.set(j.company, (usCount.get(j.company) ?? 0) + 1);
 for (const [name, n] of usCount) companiesHere.set(name, n);
 // Companies with jobs in the US or remote first; one with none here says so.
+const logoOf = new Map(jobs.filter((j) => j.logo).map((j) => [j.company, j.logo!]));
 const companyRows = [...companiesHere.entries()]
   .filter(([name]) => name !== NO_NAME)
   .sort((a, b) => Number(usCount.has(b[0])) - Number(usCount.has(a[0])) || b[1] - a[1] || a[0].localeCompare(b[0]))
-  .map(([name, n]): readonly [name: string, jobs: number, abroad?: 1] => (usCount.has(name) ? [name, n] : [name, n, 1]));
+  .map(([name, n]): CompanyRow => (logoOf.has(name) ? [name, n, usCount.has(name) ? 0 : 1, logoOf.get(name)!] : usCount.has(name) ? [name, n] : [name, n, 1]));
 writeFileSync(join(out, 'data', 'companies.js'), JSON.stringify(companyRows));
 write(
   'companies',
@@ -1299,6 +1301,11 @@ writeFileSync(join(out, 'style.css'), (await transform(readFileSync(join(here, '
 if (usedLogos.size) {
   mkdirSync(join(out, 'logos'), { recursive: true });
   for (const f of usedLogos) cpSync(join(stateDir, 'logos', f), join(out, 'logos', f));
+  // All of them, small, in one file: for lists made from a resume, where asking for each would tell which jobs matched.
+  const small = [...usedLogos].map((f) => [f, join(stateDir, 'logos', smallLogo(f))] as const).filter(([, at]) => existsSync(at));
+  const pack = packLogos(small.map(([f, at]) => [f, readFileSync(at)]));
+  writeFileSync(join(out, 'data', 'logos.js'), pack);
+  console.log(`logos: ${small.length} in one file, ${Math.round(pack.length / 1024)} KB`);
 }
 
 lap('pages');

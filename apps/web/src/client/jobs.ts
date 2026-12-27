@@ -9,6 +9,7 @@ import { isAnyJob, isSure, readNearMe, readPlain } from '../plain-search.ts';
 import { bigEmployer, FEDERAL_GOVERNMENT } from '../elsewhere.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
+import { fillLogos } from './logos.ts';
 import {
   decodeIndex,
   jobCount,
@@ -463,6 +464,7 @@ function renderRows() {
     : newestIn || olderComing
       ? `<li class="empty"><p><strong>Nothing in the newest jobs.</strong></p><p class="muted">Looking through older jobs…</p></li>`
       : emptyHtml();
+  fillLogos(rowsEl, base);
   showingEl.textContent = current.length ? `Showing ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(folded.rows.length)}${folded.more.size ? ' different jobs' : ''}` : '';
   pagerEl.hidden = pages < 2;
   prevBtn.disabled = pageNo === 0;

@@ -7,12 +7,13 @@
  * Results live in <state>/logos/ (logos.json + image files) and are reused: a company is looked up once, and a
  * board with no logo is tried again after 30 days. Stops at the time budget; the next run carries on.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { FileStore, isLive } from '@applypilot/crawler/src/store.ts';
+import { smallLogo } from '../src/logo-pack.ts';
 import { Robots } from '@applypilot/core/discovery/robots.ts';
 
 export interface LogoEntry {
@@ -35,6 +36,21 @@ export function shrink(body: Buffer): Buffer | null {
     if (r.status === 0 && r.stdout.length) return r.stdout;
   }
   return null;
+}
+
+/** A 48-pixel copy of a saved logo for the one file that holds them all, unless there is one. */
+export function saveSmall(dir: string, file: string): boolean {
+  const to = join(dir, smallLogo(file));
+  if (existsSync(to)) return true;
+  if (!existsSync(join(dir, file))) return false;
+  for (const tool of ['magick', 'convert']) {
+    const r = spawnSync(tool, ['-', '-resize', '48x48>', '-strip', '-quality', '75', 'webp:-'], { input: readFileSync(join(dir, file)), maxBuffer: 2_000_000 });
+    if (r.status === 0 && r.stdout.length) {
+      writeFileSync(to, r.stdout);
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Image type from the file's first bytes, for hosts that label every file application/octet-stream. */
@@ -101,6 +117,10 @@ async function main() {
   const indexPath = join(dir, 'logos.json');
   const known: Record<string, LogoEntry> = existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, 'utf8')) : {};
 
+  let smaller = 0;
+  for (const e of Object.values(known)) if (e.file && saveSmall(dir, e.file)) smaller++;
+  console.log(`logos: ${smaller} with a small copy`);
+
   const store = new FileStore(stateDir);
   const boards = await boardOfCompany(store, today);
   const todo = [...boards].filter(([c]) => !known[c] || (!known[c]!.file && daysBetween(known[c]!.checked, today) >= RETRY_DAYS));
@@ -146,6 +166,8 @@ async function main() {
             if (ext && body.length > 0 && body.length <= MAX_BYTES) {
               file = `${createHash('sha256').update(company).digest('hex').slice(0, 16)}.${ext}`;
               writeFileSync(join(dir, file), body);
+              rmSync(join(dir, smallLogo(file)), { force: true });
+              saveSmall(dir, file);
               saved++;
             }
           }
