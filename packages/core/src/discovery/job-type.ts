@@ -92,10 +92,17 @@ export function workTypeOf(title: string, field: string | null | undefined, text
   const said = typeStated(own);
   const board = typeFromField(field) ?? typeFromField(boardLine(text)?.[0]);
   // A board that names both was filled in on purpose.
-  const stated = said && (said.full || said.part) && !(board?.full && board.part) ? { ...said, contract: said.contract || (board?.contract ?? false) } : (board ?? said ?? typeFromText(own));
+  const stated = said && (said.full || said.part) && !(board?.full && board.part) ? { ...said, contract: said.contract || (board?.contract ?? false) } : ((partOnly(own) && board?.full && !board.part ? { ...board, full: false, part: true } : board) ?? said ?? typeFromText(own));
   const titled = typeFromTitle(title);
   const type = titled ? { ...titled, contract: stated?.contract ?? false } : stated;
   return !type?.contract && endsByText(own) ? { full: type?.full ?? false, part: type?.part ?? false, contract: true } : type;
+}
+
+/** A text that says "part-time" of the job and "full-time" nowhere: the board's "full-time" is what its form starts with. */
+function partOnly(text: string): boolean {
+  if (!/\bpart[- ]time\b/i.test(text) || FULL.test(text) || /\b(?:FT|forty|40 hours)\b/.test(text)) return false;
+  const t = typeFromText(text);
+  return !!t?.part && !t.full;
 }
 
 /** A posting's text without a first line "Job type: full-time" that its title or its own words contradict. */
@@ -126,8 +133,53 @@ export function typeFromText(text: string): WorkType | null {
   if (HIRING_PART.test(text) && !FULL.test(text)) return { full: false, part: true, contract: false };
   const passing = new Set([...text.matchAll(IN_PASSING)].map((m) => (m[1] ?? m[2])!.slice(0, 4).toLowerCase()));
   if (passing.size === 1) return { full: passing.has('full'), part: passing.has('part'), contract: false };
-  return typeInLines(text) ?? typeInSentences(text);
+  return typeInLines(text) ?? typeInSentences(text) ?? typeFromHours(text) ?? (/\bprn\b|\bdiem\b/i.test(text) && ON_CALL.test(text) ? { full: false, part: true, contract: false } : null);
 }
+
+const NUMBER = String.raw`(\d{1,2}(?:\.\d+)?)(?:\s?(?:-|–|to|or)\s?(\d{1,2}(?:\.\d+)?))?(\+)?`;
+const EACH = String.raw`(?:\s?(?:per|an?|each|every|in a|\/)\s?)`;
+/** "Hours Per Week: 40", "Schedule (Hours Per Week): 24", "Hrs / Pay Period: 72". */
+const HOURS_FIELD = new RegExp(String.raw`^\W{0,8}(?:[\w-]+ ){0,2}\(?(?:hours|hrs)\.?${EACH}(?:work ?)?(week|pay ?period|two weeks)\)?(?:\/FTE)?\s*:\s*${NUMBER}(?![\d:])`, 'gim');
+/** "40 hours per week", "72 Hours/Biweekly", "3.75 Hours/Day". */
+const HOURS_SAID = new RegExp(String.raw`(?<![\d.:$/])${NUMBER}\s?(?:hours|hrs)\.?(?:${EACH}(?:work ?)?(week|wk|pay ?period|two weeks|2 weeks|day)\b|[ /](weekly|bi-?weekly)\b)`, 'gi');
+/** Lines whose hours aren't the job's: overtime, benefits, time off, what the body must bear, a part of the work. */
+const OTHER_HOURS =
+  /\b(?:overtime|OT|after|over|excess|benefits?|insurance|coverage|eligib\w*|PTO|accru\w*|vacation|sick|leave|time off|paid|earn\w*|stand(?:s|ing)?|sit(?:s|ting)?|walk\w*|lift\w*|stoop\w*|push\w*|pull\w*|carry\w*|lbs|pounds|keyboard\w*|computer|screen|driv(?:e|ing)|travel\w*|commut\w*|on[- ]call|volunteer\w*|training|onboarding|orientation|qualify|education|teaching|instruction|field|direct|billable|telework|remote|office|on-?site|welfare|fringe|summers|if|who|employees|feet|physical\w*|supervis\w+|clients?|patients?|save\w*|every other)\b/i;
+const AT_MOST = /\b(?:up to|(?<!no )(?:less|fewer) than|under|max\w*|no more than)\W*$/i;
+const AT_LEAST = /\b(?:at least|min\w*|more than|no (?:fewer|less) than|start at)\b[^,.;]{0,25}$/i;
+/** "Overhead reach: up to 3 hours per day", "at your laptop (~2 hours a day)": one thing done in a day. */
+const PART_OF_A_DAY = /\b(?:ability|able|capable|reach\w*|respirator|wear\w*|spend\w*|laptop|(?:tele)?phone)\b/i;
+
+/** The hours of a week, when the posting counts them: 36 and more is full-time, under 30 is part-time. Between the two employers differ. */
+function typeFromHours(text: string): WorkType | null {
+  if (!/\b(?:hours|hrs)\b/i.test(text)) return null;
+  let [full, part] = [false, false];
+  const read = (from: string, to: string | undefined, unit: string, line: string, before: string, more: boolean): void => {
+    const weeks = /period|two|2|bi/i.test(unit) ? 2 : 1;
+    const days = /day/i.test(unit) ? 5 : 1;
+    const [low, high] = [(Number(from) * days) / weeks, (Number(to ?? from) * days) / weeks];
+    // "8 hours a day" may be three days a week; three hours a day are part-time however many days.
+    if (days > 1 && (high >= 30 || PART_OF_A_DAY.test(line))) return;
+    if (low >= 36 && high <= 80 && !AT_MOST.test(before)) full = true;
+    else if (high > 0 && high < 30 && !more && !AT_LEAST.test(before)) part = true;
+    else [full, part] = [true, true];
+  };
+  for (const m of text.matchAll(HOURS_FIELD)) read(m[2]!, m[3], m[1]!, '', '', false);
+  if (!full && !part)
+    for (const line of text.split('\n')) {
+      if (line.length > 160 || !/\b(?:hours|hrs)\b/i.test(line) || OTHER_HOURS.test(line)) continue;
+      for (const m of line.matchAll(HOURS_SAID)) read(m[1]!, m[2], m[4] ?? m[5]!, line, line.slice(0, m.index), !!m[3]);
+    }
+  return full === part ? null : { full, part, contract: false };
+}
+
+const PRN = String.raw`(?:per[- ]diem|PRN)`;
+const CARER = String.raw`(?:registered|licensed|certified|credentialed|emergency|physical|occupational|speech|respiratory|nurses?|RN|LPN|LVN|CNA|HHA|PTA?|OTA?|SLP|MRI|CT|phlebotom\w+|caregivers?|pharmac\w+)`;
+/** "As a PRN Registered Nurse, you", "a flexible per diem role", "Hours Per Week: Per Diem". Not "$75 per diem", "PRN medication", "per diem employees get". */
+const ON_CALL = new RegExp(
+  String.raw`\b(?:as an?|hiring(?: for)?(?: an?)?|seeking(?: an?)?|looking for an?|join our|consider our|this is an?|this|an?) (?:[\w-]+,? ){0,2}?${PRN} (?:\w+ )?(?:${CARER}|role|position|opportunity|job|team)\b|^\W{0,8}${PRN} (?:${CARER}\b|(?:role|position|opportunity)\b)|^\W{0,8}(?:job |work )?(?:shift|schedule|status|hours(?: per week)?|position|job)s?(?: type)?\s*:\s*${PRN}\b(?! (?:rate|pay))|\(${PRN}, `,
+  'im',
+);
 
 const TIME = String.raw`(?:full|part)[-‐-–\s]?time|per[- ]diem|PRN`;
 const TIMES = String.raw`(?:${TIME})(?:[\s,;/|&]*(?:\b(?:and|or)\b)?[\s,;/|&]*(?:${TIME}))*`;

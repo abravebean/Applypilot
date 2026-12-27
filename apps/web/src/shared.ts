@@ -1500,7 +1500,12 @@ export const siteOf = (j: { company: string; url: string }): string => (onUsajob
 
 /** The level in words, or '' for a job that is under Mid level only because neither its title nor its posting says anything ("Pharmacist"). */
 export const levelSaid = (j: Pick<Job, 'title' | 'level' | 'yearsMin'>): string =>
-  j.level !== 'mid' || j.yearsMin || /\bmid\b|\bjourney|\bintermediate\b|\b(?:ii|2)\b/i.test(j.title) ? LEVEL_LABELS[j.level] : '';
+  j.level !== 'mid' || j.yearsMin || /\bmid\b|\bjourney|\bintermediate\b|\bii\b/i.test(j.title) || rankTwo(j.title) ? LEVEL_LABELS[j.level] : '';
+/** "Technician 2", "Level 2": a rank. Not the number in "Pre-K Teacher (1/2 day PM)", "Shift 2", "Grade 2 Teacher" or "2 positions". */
+const rankTwo = (title: string): boolean => {
+  const before = /([\p{L})]+)[ -]+2(?=\s*(?:$|[,:;(|/–—-]))/u.exec(title)?.[1];
+  return !!before && !/^(?:shift|grade|team|crew|unit|site|store|building|plant|floor|ward|zone|district|region|route|week|year|phase|group|section|room|school|station|days?|of|to|and|or|\)?no)$/i.test(before);
+};
 
 /** "Ohio, Indiana or Michigan". */
 /** A remote job open to all but one to three states: those. */

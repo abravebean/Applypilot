@@ -54,6 +54,11 @@ describe('AppliTrack, where school districts post jobs', () => {
     expect(read({ more, apply: "applyForOutsideDistrict('OAK'," })).toEqual([]);
   });
 
+  it('speaks of the town shown only when a town is shown', () => {
+    const [p] = parseAppliTrack(script(job({})), 'pinehollow', { name: 'Pine Hollow School District', place: 'Indiana' }, TODAY);
+    expect(p!.description).toMatch(/^Kind of job: .+\nSchool or building: Maple Elementary School\n/);
+  });
+
   it('takes the town from the foot of the district’s page', () => {
     expect(parseDistrict(page('GAINESVILLE, GA 30505'))).toEqual({ name: 'Pine Hollow School District', place: 'Gainesville, GA' });
     expect(parseDistrict(page("Coeur d'Alene, ID 83814")).place).toBe("Coeur d'Alene, ID");

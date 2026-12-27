@@ -308,6 +308,8 @@ describe('first jobs', () => {
     expect(levelSaid({ title: 'Pharmacist', level: 'mid', yearsMin: 2 })).toBe('Mid level');
     expect(levelSaid({ title: 'Software Engineer II', level: 'mid', yearsMin: null })).toBe('Mid level');
     expect(levelSaid({ title: 'Cashier', level: 'entry', yearsMin: null })).toBe('Entry level');
+    for (const title of ['Technician 2', 'Machinist 2 - Nights', 'Nurse - Level 2']) expect(levelSaid({ title, level: 'mid', yearsMin: null }), title).toBe('Mid level');
+    for (const title of ['Pre-K Teacher (1/2 day PM)', 'Grade 2 Teacher', 'Operator, Shift 2', 'Teacher (2 positions)']) expect(levelSaid({ title, level: 'mid', yearsMin: null }), title).toBe('');
   });
   it('whose site it is reads right', () => {
     expect(['Acme', 'Road & Rail Services', "Chili's & Maggiano's", 'Macy’s', 'The Kroger Co.'].map(whose)).toEqual(['Acme’s', 'Road & Rail Services’', "Chili's & Maggiano's", 'Macy’s', 'The Kroger Co.’s']);

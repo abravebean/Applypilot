@@ -101,7 +101,7 @@ export function parseAppliTrack(js: string, slug: string, district: { name?: str
     const place = elsewhere ? STATE_NAMES[/, ([A-Z]{2})$/.exec(district.place ?? '')?.[1] ?? ''] : district.place;
     const facts = [
       type && `Kind of job: ${type}`,
-      school && !NO_SCHOOL.test(school) && `School or building: ${school}${place && !elsewhere ? ` (the town shown is the district office's)` : ''}`,
+      school && !NO_SCHOOL.test(school) && `School or building: ${school}${/, [A-Z]{2}\b/.test(place ?? '') && !elsewhere ? ` (the town shown is the district office's)` : ''}`,
       isoDay(closes) && `Application deadline: ${closes}`,
     ].filter(Boolean);
     postings.push({

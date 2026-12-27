@@ -14,6 +14,12 @@ describe('remote, and the posting says anywhere in the US', () => {
     'Location: Remote - United States',
     'Candidates may be located anywhere in the continental US.',
     'This role can be fully remote in the US or hybrid in our Reno office.',
+    '- Work Location: This is a remote position open to candidates who are authorized to work in the US and reside in the contiguous 48 states.',
+    'This is a full-time, remote position. Candidates must live within the United States.',
+    'Location: Remote, must be based in the U.S.\nSchedule: Full-time',
+    'This is a fully remote position open to candidates based in the United States.',
+    'This is a full-time, remote position based in the continental United States',
+    'This is remote work. The candidate must reside within the continental US.',
   ])('yes: %s', (text) => expect(open(text)).toBe(true));
 
   it.each([
@@ -29,6 +35,14 @@ describe('remote, and the posting says anywhere in the US', () => {
     'This role is remote in the US.\nCandidates in Austin come to the office on Mondays.',
     'Work from anywhere in the US.\nYou will cover our Texas accounts.',
     'We are a remote company.',
+    'This is a remote role with up to 10% travel within the continental United States.',
+    'Candidates must reside in the United States. Sponsorship is not available.',
+    'The role is remote and must be based in the U.S. Pacific time zone.',
+    'This role is remote-friendly but candidates must reside in the U.S. Northeast.',
+    'Remote candidates must be based in the US and near our Reno office.',
+    'We lead remote teams for customers based in the United States.',
+    'Remote roles: Remote staff must be based in the U.S. and overlap with our team.',
+    'This is a remote role open to candidates based in the United States [CA, CO, FL, NC, NY].',
   ])('no: %s', (text) => expect(open(text)).toBe(false));
 
   it('work bound to a license, a sales area or the town in the title keeps its place', () => {
