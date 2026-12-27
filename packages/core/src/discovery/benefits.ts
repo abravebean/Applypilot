@@ -4,15 +4,32 @@
  */
 const HEALTH = new RegExp(
   [
-    String.raw`\b(?:health|medical|healthcare|health[- ]care)(?: ?(?:,|/|&|\band\b|\+|\|)? ?(?:dental|vision|rx|prescription|life|disability|dependent|std|ltd|hospital|group))*[\s,/&+|-]*(?:and |& )?(?:insurance|coverage|benefits?|plans?)\b`,
-    String.raw`\b(?:health|medical|healthcare|health care)\s*(?:\([^)\n]{1,30}\)\s*)?(?:,|/|&|\band\b|\+|\||[-–—•·*])\s*(?:rx|prescription|dental|vision)\b`,
+    String.raw`\b(?:health|medical|healthcare|health[- ]care)(?: ?(?:,|/|&|\band\b|\+|\|)? ?(?:dental|vision|rx|prescription|life|disability|dependent|std|ltd|hospital|group|pharmacy|optical|welfare|wellness|wellbeing|well-being|financial))*[\s,/&+|-]*(?:and |& )?(?:insurance|coverage|benefits?|plans?)\b`,
+    String.raw`\b(?:health|medical|healthcare|health care)\s*(?:\([^)\n]{1,50}\)\s*)?(?:,|/|&|\band\b|\+|\||[-–—•·*])\s*(?:rx|prescription|dental|vision)\b`,
     String.raw`\b(?:dental|vision)\s*(?:,|/|&|\band\b|\+|\|)\s*(?:(?:dental|vision|and|&)[\s,/]*)*(?:health|medical)\b`,
     String.raw`\b(?:paid|sponsored|premium|comprehensive|full) (?:employee )?(?:healthcare|health care)\b`,
     String.raw`\b(?:full|comprehensive|great|excellent|competitive|group|paid|company[- ]paid) (?:health|medical)(?:care)? (?:insurance|benefits|coverage|plan)`,
+    // One item of a list of perks: "401(k) matching, medical, paid time off".
+    String.raw`\b(?:health|medical)(?: care)?\s*(?:,|/|&|\band\b|\|)\s*(?:paid time off|time off|pto\b|paid vacation|vacation|paid leave|retirement\b|401|403|life\b(?! sciences?)|disability\b|pharmacy\b|prescriptions?\b|hsa\b|fsa\b)`,
+    String.raw`\b(?:medical|health) (?:hmo|ppo|hsa)\b|\bmedical with [\w ]{3,30}, dental\b`,
+    String.raw`\b(?:pto|paid time off|vacation|paid leave|401\s?\(?k\)?|retirement)\s*(?:,|/|&|\band\b|\|)\s*(?:health|medical)\s*(?:,|/|&|\band\b|\|)(?!\s*flex)`,
   ].join('|'),
   'gi',
 );
-const RETIREMENT = /\b40[13]\s?-?\s?\(?[kb]\)?(?!\w)|\b(?:retirement|pension) (?:savings )?(?:plans?|benefits?|program|savings|match\w*|contributions?)\b|\bpension\b/gi;
+const PERK = String.raw`(?:medical|dental|vision|health(?: ?care)?|insurance|pto|(?:paid |flexible )?time off|vacation|paid holidays|holidays|sick leave|paid leave|parental leave|tuition(?: \w+)?|disability|wellness|equity|life|family (?:support|forming|planning))`;
+const RETIREMENT = new RegExp(
+  [
+    String.raw`\b40[13]\s?-?\s?\(?[kb]\)?s?(?!\w)`,
+    String.raw`\b(?:retirement|pension) (?:savings )?(?:plans?|benefits?|programs?|packages?|savings?|match\w*|contributions?|options|systems?|funds?|accounts? (?:support|with|and))\b`,
+    String.raw`\b(?:PERA|PERF|FRS|PERS|IMRF|teachers?) retirement\b|\bfrom retirement to health|\bretirement (?:planning )?with (?:an? )?(?:company|employer|\d)|\bretirement and employee stock`,
+    String.raw`\bpension\b`,
+    // One item of a list of perks: "Medical, dental, vacation, retirement, employee discounts". A line of its own: "- Retirement: we match 5%".
+    String.raw`\b${PERK}\s*(?:,|/|&|\band\b|\|)\s*(?:and )?retirement\b(?=\s*(?:planning\b|[;.|&]|,(?! (?:and )?(?:investment|wealth|asset|financial))|/|and (?!(?:investment|wealth|asset|financial|insurance)\b)|$))`,
+    String.raw`\bretirement\s*(?:,|/|&|\band\b|\|)\s*(?:and )?${PERK}\b`,
+    String.raw`(?<=^[^\p{L}\n]{0,4})retirement(?: (?:&|and) (?:savings|financial \w+))?\s*(?::|$)`,
+  ].join('|'),
+  'gimu',
+);
 /** The people are considered, not their history: "criminal history will be considered" is a warning. */
 const PEOPLE = String.raw`(?:applicants?|candidates?|individuals?|people|persons?|those|anyone|everyone|job ?seekers?|applications(?= with\b))`;
 const HISTORY = String.raw`(?:arrests?|convictions?|convicted|criminal|felon(?:y|ies)|felons?)`;
@@ -35,6 +52,9 @@ const DENIED = /\b(?:no|not(?! (?:be )?limited)|without|isn['’]t|aren['’]t|d
 const IS_THE_WORK =
   /\b(?:experience|knowledge|understanding|familiar\w*|sell\w*|sales|verif\w+|bill\w*|process\w*|claims?|customers?|clients?|patients?|members?['’]?|residents?|submit\w*|administ\w*|manag\w*|explain\w*|assist\w*|coordinat\w*|provider of|leader in|products?|test\w*|develop\w*|design\w*|audit\w*|review\w*|obtain\w*|collect\w*|maintain\w*|payroll|reconcil\w*|report\w*|for (?:a|our|the) (?:\w+ )?(?:health|medical)\w*)\b[^.!?;:•\n]{0,35}$/i;
 const NOT_AFTER = /^[^.!?;•\n]{0,30}\b(?:claims?|billing|verification|industr\w*|companies|carriers?|providers?|clients?|customers?|sales|agents?|administrat\w*|experience|accounts?|products?|not (?:provided|offered|included|available))\b/i;
+/** Names of perks and of the people who get them, with words in them that would otherwise say the insurance is the work: "loan assistance and 401(k)", "401(k) match, flexible spending accounts". */
+const OTHER_PERKS = /\b(?:team|crew|staff) members?\b|\bassistance(?! (?:with|to|for|in|from)\b)|\b(?:spending|savings?|reimbursement|retirement|flex|[hf]sa)(?: \([^)\n]{1,8}\))? accounts?\b|\b(?:employee|product|merchandise|associate|store) (?:product )?discounts?\b|\b(?:professional|career|personal|leadership|learning and|training and|learning &|training &) development\b|\bin the industry\b/gi;
+const plain = (words: string): string => words.replace(OTHER_PERKS, (w) => '_'.repeat(w.length));
 /** A record that keeps the person out: "a criminal record may disqualify", "must have no convictions". */
 const KEEPS_OUT = /\b(?:must (?:not )?|no |clean|free of|free from|without|disqualif\w*|unable to|cannot|won['’]t|(?:do|does|will|may|can|are|is) not|never|bar(?:s|red)?|prohibit\w*|ineligible|unless|except)\b[^.;\n]{0,80}$/i;
 
@@ -66,7 +86,7 @@ function onlyFullTime(text: string, at: number): boolean {
 const offers = (text: string, re: RegExp, partTime: boolean): boolean =>
   [...text.matchAll(re)].some((m) => {
     const before = beforeOf(text, m.index);
-    if (DENIED.test(before) || IS_THE_WORK.test(before) || NOT_AFTER.test(text.slice(m.index + m[0].length, m.index + m[0].length + 45))) return false;
+    if (DENIED.test(before) || IS_THE_WORK.test(plain(before)) || NOT_AFTER.test(plain(text.slice(m.index + m[0].length, m.index + m[0].length + 60)).slice(0, 45))) return false;
     return !partTime || !onlyFullTime(text, m.index);
   });
 

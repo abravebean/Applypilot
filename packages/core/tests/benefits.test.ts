@@ -33,6 +33,37 @@ describe('what a posting offers', () => {
     yes(offersRetirement, ['401(k) with company match', '401k match', '- 401-K', '403(b) plan', 'Pension', 'including but not limited to 401k and PTO', 'Retirement plan with employer contributions']);
     no(offersRetirement, ['Interns are not eligible for 401(k).', 'Work with clients on their retirement plans', 'Audit 401(k) plans', 'Room 401 King Street', 'Retirement community dining aide']);
   });
+  it('one perk of a list, beside others with "assistance", "members" or "accounts" in their names', () => {
+    yes(offersRetirement, [
+      'Tuition assistance, loan assistance and 401(k) retirement package and company match.',
+      'Team members may have access to a 401(k) with employer match',
+      'Short-term disability, long-term disability, 401(k) match, flexible spending accounts, employee assistance program',
+      'Medical, dental, vacation, retirement, employee discounts and more!',
+      '- Retirement: we match the first 5% of your contributions',
+      'Benefits include: PERA retirement, paid time off',
+      'From retirement to health care, from total well-being to your daily commute',
+      'Professional development grants, 401k plan and many other benefits',
+    ]);
+    yes(offersHealth, [
+      'Benefit programs, generally including health insurance, flexible spending accounts, health savings accounts',
+      'Team members may have access to medical, dental, and vision coverage',
+      'Benefits Package: 401(k) matching, medical, paid time off (after 1 year) and EAP.',
+      'Enjoy comprehensive health and wellness coverage and a 401(k) match',
+      'Benefits include health, pharmacy, optical and dental care benefits',
+      'Medical with wellness incentives, dental, and vision',
+      'Health, 401(k), PTO & Sick Leave',
+    ]);
+  });
+  it('words of a list that are the employer’s business or its rules', () => {
+    no(offersRetirement, [
+      'We offer property and casualty insurance, retirement and investment solutions, and individual insurance.',
+      'Provide assistance with 401(k) enrollment to clients',
+      'Promotion, compensation, and retirement are based solely on merit',
+      'Marketing to health groups, retirement homes, nursing homes',
+      'No 401k.',
+    ]);
+    no(offersHealth, ['Assistance with health insurance claims', 'We handle the hard stuff: payroll, health insurance, 401(k)s, and HR', 'Files medical and financial records', 'Vacation and Health/Flex Time', 'Works with health and life sciences companies']);
+  });
   it('a record that is considered, not one that rules out', () => {
     yes(considersRecord, [
       'We will consider for employment qualified applicants with arrest and conviction records.',
