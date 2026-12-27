@@ -5,6 +5,13 @@
 export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
 export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
+    day: '2026-12-27',
+    things: [
+      { title: 'Typos in a search', text: 'A slip like “costumer service” or “data analist remote” now gets “Did you mean” with the right jobs.' },
+      { title: 'Tell us what’s missing', text: 'When a search finds nothing, one tap tells us what you were looking for.', link: 'feedback/' },
+    ],
+  },
+  {
     day: '2026-12-26',
     things: [
       { title: 'After an interview', text: 'No word for 10 days? My jobs reminds you once, with a short note ready to copy.', link: 'saved/' },

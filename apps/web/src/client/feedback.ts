@@ -13,6 +13,15 @@ if (id) {
   msg.setSelectionRange(msg.value.length, msg.value.length);
 }
 
+// From a search that found nothing. After the #, so no server sees it until the person presses Send.
+const search = new URLSearchParams(location.hash.slice(1)).get('search')?.trim().slice(0, 100);
+if (search && !id) {
+  const msg = document.querySelector<HTMLTextAreaElement>('#fb-msg')!;
+  msg.value = `I searched for “${search}” and found no jobs.\nI was looking for: `;
+  msg.focus();
+  msg.setSelectionRange(msg.value.length, msg.value.length);
+}
+
 /**
  * Sending by email takes the service several seconds, so the person is thanked right away and the message goes in the
  * background; "Sent" shows only once the service says so. If that fails, the form is posted the plain way, as it is

@@ -88,14 +88,16 @@ function pickView(error = '') {
   const have = Boolean(getProfile());
   if (!have) adding = false;
   const back = have ? `<p class="crumbs"><button type="button" class="linkish" id="keep-mine">← Back to my resume</button></p>${adding ? '<p class="small">This one is kept beside the resume you have. You choose which one to use.</p>' : '<p class="small">This one takes the place of the resume you have, once you save it.</p>'}` : '';
-  root.innerHTML = `${back}${googleBox()}
+  // Name and email from Google are an extra: the resume comes first, and the word that they are in stands above it.
+  const fromGoogle = Boolean(getGoogle());
+  root.innerHTML = `${back}${fromGoogle ? googleBox() : ''}
 <div class="card drop">
 <label class="file"><input type="file" id="pdf" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><span class="btn solid">Choose your resume (PDF or Word)</span></label>
 <p class="muted small">Your file isn’t uploaded or kept. What you confirm next is saved only in this browser.</p>
 <p class="start-cta"><strong>No resume yet?</strong> <button class="btn ghost" type="button" id="start">Start one here</button> <span class="muted small">2 minutes.</span></p>
 <details><summary>Or paste your resume as text</summary><label class="sr" for="paste">Resume text</label><textarea id="paste" rows="10" placeholder="Paste your resume here"></textarea><button class="btn ghost" type="button" id="use-text">Use this text</button></details>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
-</div>`;
+</div>${fromGoogle ? '' : googleBox()}`;
   wireGoogle();
   root.querySelector('#keep-mine')?.addEventListener('click', showMine);
   root.querySelector<HTMLInputElement>('#pdf')!.addEventListener('change', async (e) => {

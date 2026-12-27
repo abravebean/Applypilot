@@ -11,6 +11,12 @@ describe('a search with slips in it', () => {
   it('is left alone when its words are known, short, numbers, or like nothing listed', () => {
     for (const q of ['software engineer', 'rn', 'rm icu', 'zzzzzzz', 'c++', '401k', '', '日本語', 'elder']) expect(respell(q, seen), q).toBeNull();
   });
+  it('a slip many titles share is still one, and a word with a common neighbour or another form is not', () => {
+    const list = new Map([['customer', 9000], ['costumer', 12], ['costumers', 8], ['practitioner', 5000], ['practioner', 7], ['managers', 20], ['manager', 9000], ['nurse', 9000], ['purse', 6], ['service', 9000], ['trainers', 40], ['trainer', 900], ['engineering', 100], ['engineer', 9000]]);
+    expect(respell('costumer service', list)).toBe('customer service');
+    expect(respell('nurse practioner', list)).toBe('nurse practitioner');
+    for (const q of ['managers', 'purse', 'trainers', 'engineering']) expect(respell(q, list), q).toBeNull();
+  });
   it('keeps the words it can’t place', () => expect(respell('xyzzyx enginer', seen)).toBe('xyzzyx engineer'));
   it('counts slips: a swap is one', () => {
     expect([slips('nurse', 'nurse', 2), slips('nruse', 'nurse', 2), slips('nurse', 'nurses', 2), slips('nurse', 'warehouse', 2)]).toEqual([0, 1, 1, 3]);
