@@ -4,6 +4,8 @@
  * Nothing here invents a fact; a page exists only for a job or company the crawl holds today.
  */
 
+import { stateCode } from '@applypilot/core/config/states.ts';
+
 /** "Ledger & Co." → "ledger-and-co". Empty when the name has no letter or digit to make an address from. */
 export function companySlug(name: string): string {
   return name
@@ -48,6 +50,31 @@ export function steadyPick<T extends { id: string }>(jobs: readonly T[], most: n
     .sort((a, b) => a.n - b.n || a.j.id.localeCompare(b.j.id))
     .slice(0, most)
     .map((x) => x.j);
+}
+
+/** Words that stand where a town should and name none. */
+const NO_TOWN = /^(?:remote|hybrid|on-?site|united states(?: of america)?|usa?|u\.s\.a?\.?|nationwide|various|multiple|location|office)\b/i;
+
+/**
+ * schema.org PostalAddress for each place of a job, five at most. `towns` are "Austin, TX"; `asWritten` is what the posting
+ * says when no town in it is known. A state named alone is a region, never a town, and a place that names no town leaves
+ * the country alone: "Arizona" and "United States" went to search engines as towns.
+ */
+export function addressesOf(towns: readonly string[], asWritten: readonly string[], states: readonly string[]): Array<Record<string, string>> {
+  const at = (town: string, state: string) => ({ '@type': 'PostalAddress', ...(town ? { addressLocality: town } : {}), ...(state ? { addressRegion: state } : {}), addressCountry: 'US' });
+  const found = towns.length
+    ? towns.map((p) => at(p.slice(0, -4), p.slice(-2)))
+    : asWritten
+        .filter((l) => !/\bremote\b/i.test(l))
+        .map((l) => {
+          const first = l.split(',')[0]!.trim();
+          const named = stateCode(first);
+          // "LA" is Los Angeles when the job is known to be in California.
+          const state = states.length ? (states.includes(named) ? named : '') : first.length > 2 ? named : '';
+          return at(state || NO_TOWN.test(first) ? '' : first, state || (states.length === 1 ? states[0]! : ''));
+        });
+  const said = new Set<string>();
+  return found.filter((a) => !said.has(JSON.stringify(a)) && said.add(JSON.stringify(a))).slice(0, 5);
 }
 
 /** schema.org BreadcrumbList: the path from the home page to this one. Paths start with "/". */
