@@ -1,10 +1,11 @@
 // Companies page: the companies with the most jobs are in the page; the rest of the names arrive once someone looks for
 // one or asks for more. Finding happens here, so the site never learns which company was typed.
 import { dataUrl, fetchAgain } from '../data-file.ts';
-import { COMPANIES_AT_ONCE, companyRowHtml } from '../render.ts';
+import { COMPANIES_AT_ONCE, companyRowHtml, type CompanyRow } from '../render.ts';
 import { boot } from './local.ts';
+import { fillLogos } from './logos.ts';
 
-type Company = readonly [name: string, jobs: number, abroad?: 1];
+type Company = CompanyRow;
 const { base } = boot();
 const q = document.querySelector<HTMLInputElement>('#cq')!;
 const list = document.querySelector<HTMLUListElement>('#company-list')!;
@@ -37,7 +38,8 @@ async function draw() {
   if (mine !== asked) return; // typed on meanwhile
   // A name that starts with what was typed comes before one that only holds it.
   const found = typed ? [...all.filter((c) => key && c.key.startsWith(key)), ...all.filter((c) => key && c.key.indexOf(key) > 0)] : all;
-  list.innerHTML = found.slice(0, shown).map((c) => companyRowHtml(c.company, base)).join('');
+  list.innerHTML = found.slice(0, shown).map((c) => companyRowHtml(c.company, base, undefined, false)).join('');
+  fillLogos(list, base);
   more.hidden = found.length <= shown;
   said.textContent = !typed ? atFirst : found.length ? `${found.length.toLocaleString('en-US')} ${found.length === 1 ? 'company' : 'companies'}` : `No company called “${typed}” has jobs here now.`;
 }

@@ -2,6 +2,7 @@
 import { fiveOn, pickFive, withFive, FIVE } from '../five.ts';
 import { esc, FIELD_LABELS, FLAG, formatPay, jobType, locationLabel, postedLabel, type Job } from '../shared.ts';
 import { logoBadge } from '../render.ts';
+import { fillLogos } from './logos.ts';
 import { getFive, saveFive } from './local.ts';
 import { onSwipe } from './swipe.ts';
 
@@ -39,7 +40,7 @@ function cardHtml(j: Job, host: PickHost, more = 0): string {
   const fl = j.flags ?? 0;
   const notes = [fl & FLAG.checkFirst ? 'Worth checking first' : '', fl & FLAG.commission ? 'Commission only' : '', fl & FLAG.ifWon ? 'Starts if a contract is won' : '', fl & FLAG.unnamed ? 'Employer not named' : ''].filter(Boolean);
   const why = host.why(j);
-  // No logos: which images a page asks for would tell the host how a resume matched.
+  // The logo is only named: which images a page asks for would tell the host how a resume matched (logos.ts).
   return `<div class="p-top">${logoBadge(j, host.base, false)}<div><h3><a href="${host.base}job/?id=${esc(j.id)}">${esc(j.title)}</a></h3><p>${esc(j.company)}</p></div>${score === undefined ? '' : `<span class="match ${score >= 70 ? 'hi' : score >= 50 ? 'mid' : 'lo'}">${score}%<span class="sr"> match</span></span>`}</div>
 <p class="p-facts">${esc(facts.join(' · '))}</p>
 <p class="p-facts"><b>${pay ? esc(pay) : 'Pay not listed'}</b> · ${esc(FIELD_LABELS[j.field])} · ${postedLabel(j.posted, host.listDay)}</p>
@@ -60,6 +61,7 @@ export async function openPicks(mode: PickMode, host: PickHost): Promise<void> {
   const show = (html: string) => {
     dialog.innerHTML = `<div class="guide picks">${html}</div>`;
     if (!dialog.open) dialog.showModal();
+    fillLogos(dialog, base);
     dialog.querySelector<HTMLElement>('#picks-h')!.focus();
   };
   on('click', (e) => (e.target as Element).closest('[data-close]') && dialog.close());
@@ -135,6 +137,7 @@ export async function openPicks(mode: PickMode, host: PickHost): Promise<void> {
       $('#p-deck').innerHTML = j
         ? `<div class="p-card" data-id="${esc(j.id)}">${cardHtml(j, host, more.get(j.id)?.length)}<a class="p-see" href="${base}job/?id=${esc(j.id)}">See the full job</a></div>`
         : `<div class="p-over"><p><strong>${deck.length ? 'That’s every job in this list.' : 'No jobs left in this list.'}</strong></p><p>Try another search for more.</p></div>`;
+      fillLogos($('#p-deck'), base);
       const saved = done.filter((d) => d.yes).length;
       $('#p-tally').innerHTML = done.length ? `${saved ? `<a href="${base}saved/">★ ${saved} saved</a>` : '0 saved'} · ${done.length - saved} no` : 'Yes saves it to My jobs.';
       for (const b of dialog.querySelectorAll<HTMLButtonElement>('.p-choose [data-no], .p-choose [data-yes]')) b.disabled = !j;

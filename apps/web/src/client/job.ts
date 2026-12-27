@@ -5,7 +5,7 @@ import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
 import { atsScan, canUnpack, closedStates, companyUrl, dataUrl, esc, extensionFills, fetchAgain, FLAG, formatPay, fromPack, inWords, OFFER, OFFER_LABELS, offersIn, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
-import { hue, initials, TIME_NOTE } from '../render.ts';
+import { logoBadge, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
 import { appliedIn, restOf, stepOf } from '../apply-list.ts';
@@ -588,7 +588,7 @@ function render(d: Detail) {
   root.innerHTML = `
 <p class="crumbs"><a href="${base}" data-back>← Back to jobs</a></p>
 <header class="job-head f-${esc(d.field)}">
-<span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
+${logoBadge(d, base).replace('class="logo', 'class="logo big')}
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
 <p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x, i) => `<span>${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(whose(d.company))} own job board still listed this job">Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>

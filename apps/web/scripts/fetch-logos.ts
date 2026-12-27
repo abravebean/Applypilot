@@ -1,18 +1,22 @@
 /**
- * Saves each company's logo as its own job board shows it (Greenhouse, Lever, Ashby), so the jobs list can show
- * real logos served from this site: a visitor's browser never asks a third party for them.
+ * Saves each company's logo as its own job board shows it, so the site can show real logos served from here: a
+ * visitor's browser never asks a third party for them.
  *
- *   node apps/web/scripts/fetch-logos.ts --state .crawl-state [--minutes 10]
+ *   node apps/web/scripts/fetch-logos.ts --state .crawl-state [--minutes 30]
  *
  * Results live in <state>/logos/ (logos.json + image files) and are reused: a company is looked up once, and a
- * board with no logo is tried again after 30 days. Stops at the time budget; the next run carries on.
+ * board with no logo is tried again after 30 days. Stops at the time budget; the next run carries on. The companies
+ * with the most jobs go first.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
+import { NO_NAME } from '@applypilot/crawler/src/company.ts';
+import { CRAWL_RATE_GROUPS } from '@applypilot/crawler/src/rates.ts';
 import { FileStore, isLive } from '@applypilot/crawler/src/store.ts';
+import type { Seed } from '@applypilot/crawler/src/types.ts';
 import { Robots } from '@applypilot/core/discovery/robots.ts';
 
 export interface LogoEntry {
@@ -22,19 +26,26 @@ export interface LogoEntry {
   checked: string;
 }
 
-/** Largest logo kept as is when it can't be shrunk; larger downloads are refused outright. */
-const MAX_BYTES = 300_000;
 const MAX_DOWNLOAD = 5_000_000;
 const RETRY_DAYS = 30;
 const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 
-/** A 64-pixel PNG thumbnail via ImageMagick when it is installed (the deploy installs it), else null. */
-export function shrink(body: Buffer): Buffer | null {
+function convert(body: Buffer, args: string[]): Buffer | null {
   for (const tool of ['magick', 'convert']) {
-    const r = spawnSync(tool, ['-', '-resize', '64x64>', '-strip', 'png:-'], { input: body, maxBuffer: 2_000_000 });
+    const r = spawnSync(tool, ['-[0]', '-background', 'white', '-flatten', ...args], { input: body, maxBuffer: 2_000_000, timeout: 20_000 });
     if (r.status === 0 && r.stdout.length) return r.stdout;
   }
   return null;
+}
+
+/**
+ * A 64-pixel WebP of about 1 KB on white, without the empty edge around it; null when it can't be read, or when nothing
+ * of it shows on white (a logo made for a dark header). ImageMagick does the work: the crawl installs it.
+ */
+export function shrink(body: Buffer): Buffer | null {
+  const contrast = Number(convert(body, ['-resize', '64x64>', '-format', '%[fx:standard_deviation]', 'info:'])?.toString());
+  if (!(contrast > 0.02)) return null;
+  return convert(body, ['-fuzz', '3%', '-trim', '+repage', '-resize', '64x64>', '-strip', '-quality', '70', 'webp:-']);
 }
 
 /** Image type from the file's first bytes, for hosts that label every file application/octet-stream. */
@@ -46,44 +57,111 @@ export function sniff(b: Buffer): string | undefined {
   return undefined;
 }
 
+export interface LogoBoard {
+  board: string;
+  seed: Seed;
+  /** One of its jobs on the employer's own site: the page to read where the system has no page for the whole board. */
+  job: string;
+}
+
 /**
- * One board with a logo page for each company with a job on the site. A board at a time: keeping every job's text at
- * once took over 4 GB and ended the step.
+ * One board with a logo page for each company with a job on the site, those with the most jobs in the US or remote first. A board at a
+ * time: keeping every job's text at once took over 4 GB and ended the step.
  */
-export async function boardOfCompany(store: FileStore, today: string): Promise<Map<string, string>> {
-  const boards = new Map<string, string>();
+export async function boardOfCompany(store: FileStore, today: string): Promise<Map<string, LogoBoard>> {
+  const boards = new Map<string, LogoBoard & { jobs: number }>();
   for await (const b of store.boards()) {
-    if (!boardPage(b.key)) continue;
-    for (const j of b.jobs) if (!boards.has(j.company) && isLive(j, today)) boards.set(j.company, j.board);
+    for (const j of b.jobs) {
+      if (!isLive(j, today) || j.company === NO_NAME) continue;
+      const known = boards.get(j.company);
+      const here = j.country === 'intl' ? 0 : 1;
+      if (known) known.jobs += here;
+      else if (boardPage(b.seed, j.url)) boards.set(j.company, { board: b.key, seed: b.seed, job: j.url, jobs: here });
+    }
   }
-  return boards;
+  return new Map([...boards].sort((a, b) => b[1].jobs - a[1].jobs).map(([c, { board, seed, job }]) => [c, { board, seed, job }]));
 }
 
-/** The board page that shows the company's logo, or null for systems without one. */
-export function boardPage(board: string): string | null {
-  const [ats, slug] = board.split(':');
-  if (!slug) return null;
-  const s = encodeURIComponent(slug);
-  if (ats === 'greenhouse') return `https://job-boards.greenhouse.io/${s}`;
-  if (ats === 'lever') return `https://jobs.lever.co/${s}`;
-  if (ats === 'ashby') return `https://jobs.ashbyhq.com/${s}`;
-  return null;
+/** The page that shows the company's logo, or null for systems without one. `job` is one of its jobs' pages. */
+export function boardPage(seed: Seed, job = ''): string | null {
+  if (!seed.slug) return null;
+  const s = encodeURIComponent(seed.slug);
+  switch (seed.ats) {
+    case 'greenhouse':
+      return `https://job-boards.greenhouse.io/${s}`;
+    case 'lever':
+      return `https://jobs.lever.co/${s}`;
+    case 'ashby':
+      return `https://jobs.ashbyhq.com/${s}`;
+    case 'bamboohr':
+      return `https://${s}.bamboohr.com/careers/company-info`;
+    case 'paylocity':
+      return `https://recruiting.paylocity.com/recruiting/jobs/All/${s}`;
+    case 'hireology':
+      return `https://careers.hireology.com/${s}`;
+    case 'recruitee':
+      return `https://${s}.recruitee.com/`;
+    case 'teamtailor':
+      return `https://${s}.teamtailor.com/`;
+    case 'personio':
+      return `https://${seed.host ?? `${s}.jobs.personio.de`}/`;
+    case 'breezy':
+      return `https://${s}.breezy.hr/`;
+    case 'jazzhr':
+      return `https://${s}.applytojob.com/apply`;
+    // One big employer each: any job's page has the logo.
+    case 'oracle':
+    case 'site':
+      return job.startsWith('https://') ? job : null;
+    default:
+      return null;
+  }
 }
 
-/** The logo address in a board page: Ashby's square logo, else the first <img> labelled as a logo (not the ATS's own). */
-export function logoUrl(html: string, page: string): string | null {
-  const ashby = /"logoSquareImageUrl"\s*:\s*"([^"]+)"/.exec(html);
-  if (ashby) return ashby[1]!.replace(/\\u002F/g, '/');
-  for (const tag of html.match(/<img\b[^>]*>/gi) ?? []) {
-    const alt = /\balt="([^"]*)"/i.exec(tag)?.[1] ?? '';
-    const src = /\bsrc="([^"]+)"/i.exec(tag)?.[1];
-    if (!src || !/logo/i.test(alt) || /^(lever|greenhouse|ashby)\b/i.test(alt)) continue;
+/** Where each system puts the employer's logo in its page. The first group is the address, as written there. */
+const MARKS: Partial<Record<Seed['ats'], RegExp>> = {
+  ashby: /"logoSquareImageUrl"\s*:\s*("[^"]+")/,
+  bamboohr: /"logoUrl"\s*:\s*("[^"]+\/logos\\?\/[^"]+")/,
+  paylocity: /"LogoUrl"\s*:\s*("[^"]*GetLogoFileById[^"]*")/,
+  hireology: /<img\b[^>]*\bsrc="([^"]*\/api\/branding-logo\/[^"]+)"/i,
+  recruitee: /<img\b[^>]*navigation-logo-image[^>]*\bsrc="([^"]+)"/i,
+  teamtailor: /<img\b[^>]*\bsrc="([^"]*\/logotype-v\d+\/[^"]+)"/i,
+  personio: /<img\b[^>]*\bsrc="([^"]+)"[^>]*Header_logoImage/i,
+  oracle: /<meta\b[^>]*property="og:image"[^>]*content="([^"]*logo[^"]*)"/i,
+};
+
+/** The logo's address in a page, or null. A system without a mark of its own: the first <img> labelled as a logo. */
+export function logoUrl(html: string, page: string, ats?: Seed['ats']): string | null {
+  const full = (src: string): string | null => {
     try {
       const u = new URL(src.replace(/&amp;/g, '&'), page);
-      if (u.protocol === 'https:') return u.href;
+      return u.protocol === 'https:' ? u.href : null;
     } catch {
-      // not a usable address: try the next image
+      return null;
     }
+  };
+  const mark = ats && MARKS[ats];
+  if (mark) {
+    const found = mark.exec(html)?.[1];
+    if (!found) return null;
+    try {
+      return full(found.startsWith('"') ? (JSON.parse(found) as string) : found);
+    } catch {
+      return null;
+    }
+  }
+  const images = html.match(/<img\b[^>]*>/gi) ?? [];
+  // Breezy: the company's picture is the first of the page, named after it. A page without one starts with none.
+  if (ats === 'breezy') {
+    const src = /\bsrc="(https:\/\/breezy-gallery[^"]+)"/i.exec(images[0] ?? '')?.[1];
+    return src ? full(src) : null;
+  }
+  for (const tag of images) {
+    const alt = /\balt="([^"]*)"/i.exec(tag)?.[1] ?? '';
+    const src = /\bsrc="([^"]+)"/i.exec(tag)?.[1];
+    if (!src || !/logo/i.test(alt) || /^(lever|greenhouse|ashby|jazzhr)\b/i.test(alt)) continue;
+    const at = full(src);
+    if (at) return at;
   }
   return null;
 }
@@ -94,20 +172,34 @@ async function main() {
   const args = process.argv.slice(2);
   const flag = (n: string, d: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1]! : d);
   const stateDir = flag('state', '.crawl-state');
-  const deadline = Date.now() + Number(flag('minutes', '10')) * 60_000;
   const today = new Date().toISOString().slice(0, 10);
   const dir = join(stateDir, 'logos');
   mkdirSync(dir, { recursive: true });
   const indexPath = join(dir, 'logos.json');
   const known: Record<string, LogoEntry> = existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, 'utf8')) : {};
 
+  // Logos kept as PNG before December 27, 2026: the same picture in a quarter of the room.
+  let remade = 0;
+  for (const e of Object.values(known)) {
+    if (!e.file || e.file.endsWith('.webp') || !existsSync(join(dir, e.file))) continue;
+    const small = shrink(readFileSync(join(dir, e.file)));
+    rmSync(join(dir, e.file));
+    if (small) writeFileSync(join(dir, e.file.replace(/\w+$/, 'webp')), small);
+    e.file = small ? e.file.replace(/\w+$/, 'webp') : null;
+    remade++;
+  }
+  if (remade) writeFileSync(indexPath, JSON.stringify(known));
+  console.log(`logos: ${remade} made smaller`);
+
   const store = new FileStore(stateDir);
   const boards = await boardOfCompany(store, today);
   const todo = [...boards].filter(([c]) => !known[c] || (!known[c]!.file && daysBetween(known[c]!.checked, today) >= RETRY_DAYS));
   console.log(`logos: ${Object.values(known).filter((e) => e.file).length} saved, ${todo.length} to look up`);
 
+  // From here: reading every board first takes minutes of its own.
+  const deadline = Date.now() + Number(flag('minutes', '30')) * 60_000;
   const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
-  const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1, groups: [{ hostSuffix: 'job-boards.greenhouse.io', minIntervalMs: 10_000 }] });
+  const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1, groups: [{ hostSuffix: 'job-boards.greenhouse.io', minIntervalMs: 10_000 }, { hostSuffix: 'careers.hireology.com', minIntervalMs: 1000 }, ...CRAWL_RATE_GROUPS] });
   // The same robots.txt rules as the crawler, from the same saved answers.
   const robots = new Robots(await store.readRobots(), today, async (url) => {
     try {
@@ -119,10 +211,10 @@ async function main() {
       throw err;
     }
   });
-  // Each board system is its own lane, so the three run side by side.
-  const lanes = new Map<string, Array<[string, string]>>();
+  // Each board system is its own lane, so they run side by side.
+  const lanes = new Map<string, Array<[string, LogoBoard]>>();
   for (const t of todo) {
-    const ats = t[1].split(':')[0]!;
+    const { ats } = t[1].seed;
     lanes.set(ats, [...(lanes.get(ats) ?? []), t]);
   }
   let saved = 0;
@@ -130,28 +222,29 @@ async function main() {
     [...lanes.values()].map(async (lane) => {
       for (const [company, board] of lane) {
         if (Date.now() > deadline) return;
-        const page = boardPage(board)!;
+        const page = boardPage(board.seed, board.job)!;
         try {
           if (!(await robots.allows(page))) continue;
-          const src = logoUrl(await (await http.request(page, { headers: { Accept: 'text/html' } })).text(), page);
+          const answer = await http.request(page, { headers: { Accept: '*/*' } });
+          // A board that sends visitors on to the employer's own site: "logo" there may be a customer's.
+          const moved = board.seed.ats !== 'site' && !MARKS[board.seed.ats] && new URL(answer.url || page).host !== new URL(page).host;
+          const src = moved ? null : logoUrl(await answer.text(), answer.url || page, board.seed.ats);
           let file: string | null = null;
           if (src && (await robots.allows(src))) {
             const res = await http.request(src, { headers: { Accept: 'image/*' } });
             const raw = Buffer.from(await res.arrayBuffer());
             const type = TYPES[(res.headers.get('content-type') ?? '').split(';')[0]!.trim()] ?? sniff(raw);
-            const small = type && raw.length <= MAX_DOWNLOAD ? shrink(raw) : null;
-            const body = small ?? raw;
-            const ext = small ? 'png' : type;
             // SVG is skipped on purpose: it can carry script.
-            if (ext && body.length > 0 && body.length <= MAX_BYTES) {
-              file = `${createHash('sha256').update(company).digest('hex').slice(0, 16)}.${ext}`;
-              writeFileSync(join(dir, file), body);
+            const small = type && raw.length <= MAX_DOWNLOAD ? shrink(raw) : null;
+            if (small) {
+              file = `${createHash('sha256').update(company).digest('hex').slice(0, 16)}.webp`;
+              writeFileSync(join(dir, file), small);
               saved++;
             }
           }
           known[company] = { file, checked: today };
         } catch (err) {
-          console.log(`logos: ${company}: ${(err as Error).message}`);
+          console.log(`logos: ${board.board}: ${(err as Error).message}`);
           const status = (err as { status?: number }).status;
           // Asked to slow down: the rest of this system waits for the next run.
           if (status === 429) return;

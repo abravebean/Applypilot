@@ -4,7 +4,7 @@
  * handlers in titles, locations, descriptions and links). Built with the real crawler indexer and site build.
  */
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -12,6 +12,9 @@ import { promisify } from 'node:util';
 import { indexPostings } from '@applypilot/crawler/src/crawl.ts';
 import { FileStore } from '@applypilot/crawler/src/store.ts';
 import type { Posting, Seed } from '@applypilot/crawler/src/types.ts';
+
+/** A saved company logo: a green square. */
+const LOGO_WEBP = 'UklGRkgBAABXRUJQVlA4IDwBAAAwCQCdASowADAAPnEsj0ekoqEhPGCQDglmAILxPipP7dTANsBdgG814AAlQJUEMM8YKYAaFWJJT+hUX7BZPNV6xRVtr4hEQDy7iD0qAy3Me6AAAP6LpF5kMnpT1lum9Pj0a///NgfwR+sbLV/gHxko8Im6xb8Ku+di7vMqnZcU44PF73J1sctaUjnOe9l9EQhtSe+a6rfvVzD7L2dTwIEKCZrCQ/QM/UT3mnNP5X+aC9dtVbeBY69bC/LCO7jdBVw200GFKYBCqrvDgOIAW5ycXecryqeqg14itNZYZ/k8ZGD4Dntjqz1swhsDuW/FR80osANkwwK+qhYm2DXACVzdRrdnjiSlQvxaldGO+BYCZ/cGXtlxhE5aylC2N30/LlNBTK9/74Klu5EGGEkL97miXlyUPa/ErC0KdwAA';
 
 export const EVIL = `<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>`;
 
@@ -82,6 +85,14 @@ export async function buildFixtureSite(today = new Date().toISOString().slice(0,
     const { company, jobs } = indexPostings(seed, { postings }, null, today);
     await store.writeBoard({ key: `${seed.ats}:${seed.slug}`, seed, company, lastRead: today, since: daysAgo(today, 60).slice(0, 10), lastError: null, jobs });
   }
+  // Two companies have a saved logo; the others show their initials.
+  await mkdir(join(state, 'logos'));
+  const logos: Record<string, { file: string; checked: string }> = {};
+  for (const [name, file] of [['Hope Health', '00000000000000a1.webp'], ['Ledger & Co', '00000000000000b2.webp']] as const) {
+    logos[name] = { file, checked: today };
+    await writeFile(join(state, 'logos', file), Buffer.from(LOGO_WEBP, 'base64'));
+  }
+  await writeFile(join(state, 'logos', 'logos.json'), JSON.stringify(logos));
   await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../../src/build.ts'), '--state', state, '--out', out, '--today', today], { env: { ...process.env, ...env } });
   return out;
 }

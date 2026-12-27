@@ -98,7 +98,7 @@ jobs:
         run: echo "::warning::No saved crawl state; starting fresh (first run, or the cache expired). Posting dates fill in over the next nights."
 
       - name: Save company logos
-        # Once per company, from its own Greenhouse/Lever/Ashby board page; kept in the crawl state and shrunk to
+        # Once per company, from its own careers page; kept in the crawl state and shrunk to
         # 64 px thumbnails. A failure here never blocks the site: companies without a logo show their initials.
         # Before the crawl: after it, Greenhouse has answered thousands of requests and turns the first of these away.
         if: steps.restore.outputs.cache-matched-key != ''
@@ -107,7 +107,7 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
           command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick >/dev/null)
-          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 10
+          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 30
 
       - name: Read job boards
         id: crawl
