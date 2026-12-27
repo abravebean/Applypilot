@@ -314,3 +314,33 @@ describe("a region's letters, then a country's", () => {
   });
   it.each(['Hartford, CT', 'Wilmington, New Castle, DE', 'Newark, DE', 'Gary, IN', 'NY, US, CA, IL, US', 'Seattle, WA, US', 'Dover, DE, US'])('%s is in the US', (place) => expect(countryOf([place])).toBe('us'));
 });
+
+describe('a place with a state in its name', () => {
+  it.each([
+    ['Missouri City, TX', 'TX'],
+    ['Missouri City, Texas, United States', 'TX'],
+    ['Michigan City, IN', 'IN'],
+    ['Washington Court House, OH, United States', 'OH'],
+    ['Port Washington, New York, United States', 'NY'],
+    ['Delaware County, PA', 'PA'],
+    ['123 Washington St, Boston, MA', 'MA'],
+    ['Mississippi River, Missouri, United States', 'MO'],
+    // Towns named after a state, beside their own state.
+    ['Delaware, Ohio, United States', 'OH'],
+    ['Wyoming, Michigan', 'MI'],
+    ['Indiana, Pennsylvania', 'PA'],
+    // Two states, and a state's own towns.
+    ['Washington, Oregon', 'OR,WA'],
+    ['Oregon City, OR', 'OR'],
+    ['Virginia City, NV', 'NV'],
+    ['Colorado Springs', 'CO'],
+    ['Washington, DC', 'DC'],
+    ['Seattle, Washington', 'WA'],
+    // A data center is not the capital, and "OR" may be the word.
+    ['Kenilworth, NJ - DC', 'NJ'],
+    ['San Francisco, CA, OR Anywhere in the Continental U.S.', 'CA'],
+    ['Portland, OR', 'OR'],
+  ])('%s is in %s', (place, states) => expect(statesIn(place).join()).toBe(states));
+
+  it('leaves a data center abroad abroad', () => expect(countryOf(['Falun, Sweden - DC'])).toBe('intl'));
+});

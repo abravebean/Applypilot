@@ -120,10 +120,47 @@ const REGION_THEN_COUNTRY = /(?:^|,\s*)(?:[A-Z]{2,3},\s*(?:ES|NL|AU|BR|MX|FR|IT|
 /** Abroad whatever else is read there: Washington in Tyne and Wear, "Bogota D.C. / DC / Colombia", "CA - Canada", "Houston, Greater Georgetown, Demerara", "Vadodara, GJ, IN", "Neumunster, Schleswig-Holstein, DE", "Chennai, TN". */
 const SURELY_ABROAD = /^washington,[^,]*\b(?:sunderland|tyne and wear)\b|^(?:california|washington),(?:[^,]+,)?\s*united kingdom$|\bbogota\b|^CA\s*[-–]\s*Canada$|\bdemerara\b|\bguyana\b|\bcanaria\b|,\s*(?:QC|ON|BC|AB|MB|SK|NS|NB),\s*CA$|,\s*(?:MH|KA|TS|TG|TN|GJ|HR|UP|DL|RJ|WB|KL|PB|AP|MP|OR|KRN|MAH),\s*IN$|,\s*(?:schleswig.holstein|baden.w[^,]*|bavaria|bayern|hesse|hessen|saxony[^,]*|sachsen[^,]*|lower saxony|niedersachsen|north rhine.westphalia|nordrhein.westfalen|brandenburg|berlin|hamburg|bremen|thuringia|th[^,]{1,2}ringen|saarland|rhineland.palatinate|rheinland.pfalz|mecklenburg[^,]*),\s*DE$|^(?:chennai|coimbatore|madurai|vellore|sriperumbudur|tiruchirappalli),|^canada\s*[-–](?!.*\b(?:usa?|united states)\b)/i;
 
+/** Towns, counties and streets with a state's name in theirs: "Missouri City, TX" is not in Missouri, nor "Port Washington, NY" in Washington. */
+const STATE_IN_A_NAME = new RegExp(
+  [
+    String.raw`\b(?:missouri|michigan|virginia|nevada|ohio|arkansas|colorado(?=\s+city,\s*(?:az|tx|arizona|texas))) city\b`,
+    String.raw`\b(?:oregon house|idaho springs|virginia gardens|missouri valley|maryland heights|iowa (?:colony|park)|tennessee colony|montana mines|new york mills|delaware water gap|camden wyoming)\b`,
+    String.raw`\b(?:west new york|east texas|(?:west|new) wyoming|(?:north|east|new) washington|new (?:california|virginia))(?=,\s*[a-z])`,
+    String.raw`\bwashington (?:depot|navy yard|grove|heights|mills|court ?house|boro(?:ugh)?|crossing|terrace|island|park|national airport|university|township|twp)\b`,
+    String.raw`\b(?:fort|ft\.?|port|mount|mt\.?|point|old|lake|george|township of) washington\b`,
+    String.raw`\b(?:${Object.values(STATE_NAMES).join('|')}) (?:county|parish|river|street|st\b(?!\.? ?louis)|avenue|ave|boulevard|blvd|road|rd|drive|square|sq)\b`,
+  ].join('|'),
+  'gi',
+);
+/** "Delaware, Ohio" and "Wyoming, Michigan, United States": towns named after a state, beside their own state written out. "Kansas, Missouri" may be both states. */
+const TOWN_LIKE_A_STATE = new RegExp(
+  `^\\s*(?:${[
+    ['Delaware', 'Ohio'],
+    ['Indiana', 'Pennsylvania'],
+    ['California', 'Maryland|Missouri|Pennsylvania'],
+    ['Nevada', 'Missouri|Iowa|Texas|Ohio'],
+    ['Oregon', 'Ohio|Wisconsin|Illinois|Missouri'],
+    ['Wyoming', 'Michigan|Minnesota|Ohio|Pennsylvania|Delaware|Illinois|Iowa|Rhode Island'],
+    ['Virginia', 'Minnesota|Illinois'],
+    ['Louisiana', 'Missouri'],
+    ['Iowa', 'Louisiana'],
+    ['Washington', 'Pennsylvania|Missouri|Illinois|Indiana|Iowa|Kansas|New Jersey|North Carolina|Georgia|Michigan|Connecticut|Oklahoma|Utah|Arkansas|Louisiana|Maine|New Hampshire|West Virginia'],
+  ]
+    .map(([town, states]) => `${town}(?=,\\s*(?:${states})\\s*(?:,|$))`)
+    .join('|')})`,
+  'i',
+);
+
+/** "Kenilworth, NJ - DC", "Falun, Sweden - DC": a data center. "San Francisco, CA, OR Anywhere in the U.S.": the word, not Oregon. */
+const DATA_CENTER = /(,\s*(?!US|United)\p{Lu}[^,;|]*?)\s*- ?DC\s*$/u;
+const OR_ELSE = /(?<=, [A-Z]{2}), OR(?= (?:Any|Remote|Work)\p{Ll}*\b)/u;
+
 function statesInPlace(place: string): string[] {
+  place = place.replace(DATA_CENTER, '$1').replace(OR_ELSE, ' or');
   if (SURELY_ABROAD.test(place) || REGION_THEN_COUNTRY.test(place)) return [];
   if (REMOTE_IN.test(place) || (!US_WORDS.test(place) && !US_CODE.test(place) && (OTHER_COUNTRY.test(place) || (COUNTRY_LAST.test(place) && !namesBigPlace(place))))) return [];
   if (/\bwashington,?\s*(d\.?\s?c\b|dist(?:rict|\.) of columbia)/i.test(place)) place = place.replace(/\bwashington,?\s*(d\.?\s?c\b\.?|dist(?:rict|\.) of columbia)/gi, ', DC');
+  place = place.replace(STATE_IN_A_NAME, 'Town').replace(TOWN_LIKE_A_STATE, 'Town');
   const saysUs = US_WORDS.test(place) || US_CODE.test(place);
   const byCode = STATES.filter(({ code, code1, code2 }) => {
     if (!saysUs && ABROAD[code]?.test(place)) return false;

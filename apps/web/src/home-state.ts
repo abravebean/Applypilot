@@ -8,7 +8,7 @@ import { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { cityOfZip, type CityFile } from './near.ts';
-import { citiesIn, cityAbroad, known, likelyIn, likelyStates, respelled, withState, onlyTownIn } from './place.ts';
+import { citiesIn, cityAbroad, known, likelyIn, likelyStates, respelled, stateNamed, withState, onlyTownIn } from './place.ts';
 
 /** Enough openings with a state to say where an employer hires, and that it hires nowhere else. */
 const SOME = 3;
@@ -64,7 +64,7 @@ export function mended(location: string): string {
   // "PA_Philadelphia_Depot", "Texas_Remote_Central", "Washington DC_Office": an employer's own code for its sites.
   if (/^[^\s_][^_]*_[^_]+(?:_[^_]+)?$/.test(location)) {
     const [state, town] = location.split('_') as [string, string];
-    const code = state.length === 2 ? state : Object.entries(STATE_NAMES).find(([, name]) => name === state)?.[0];
+    const code = state.length === 2 ? (Object.hasOwn(STATE_NAMES, state) ? state : undefined) : Object.entries(STATE_NAMES).find(([, name]) => name === state)?.[0];
     if (code && known(town, code)) return `${town}, ${code}`;
     if (code && /^remote$/i.test(town)) return `Remote, ${STATE_NAMES[code]!}`;
     const itself = /^(\p{Lu}[\p{L} ]+?),? ([A-Z]{2})$/u.exec(state);
@@ -87,7 +87,7 @@ export function mended(location: string): string {
     const words = corner.split(':')[0]!.split(' ');
     for (let n = Math.min(words.length, 4); n > 0; n--) if (known(words.slice(0, n).join(' '), its1!)) return `${words.slice(0, n).join(' ')}, ${its1}`;
   }
-  for (const [wrong, right] of MISSPELLED) if (wrong.test(location)) return location.replace(wrong, right);
+  for (const [wrong, right] of MISSPELLED) if (wrong.test(location)) return mended(location.replace(wrong, right));
   // "Ideal Dental Waxahachie, TX", "US Houston, TX"
   const [, its, code] = /^(?:Ideal Dental|Samet|Strava|US|In Office in|South of) (\p{Lu}[^,]+), ([A-Z]{2})$/u.exec(location) ?? [];
   if (its && known(its, code!)) return `${its}, ${code}`;
@@ -176,6 +176,24 @@ function atSchool(location: string, company: string): string {
   return (state && schoolTown(company, state)) ?? location;
 }
 
+/** "NY-Licensed Behavior Analyst Professional Services, PLLC", "Empire ABA": which of its companies hires, in the list of places. */
+const A_COMPANY = /\b(?:PLLC|LLC|Inc\.?|Corp\.?|Ltd\.?|ABA)$/;
+const namesCompany = (location: string): boolean => {
+  const name = location.replace(/^[A-Z]{2}-(?=\p{Lu})/u, '');
+  return A_COMPANY.test(name) && !statesIn(name).length && !citiesIn(name).length;
+};
+/** The places without the names of companies among them. "Hamden, CT" in the title then settles a list that starts at the head office in another state. */
+function withoutCompanies(locations: string[], title: string): string[] {
+  const left = locations.filter((l) => !namesCompany(l));
+  if (!left.length || left.length === locations.length) return locations;
+  // "Newark, NJ; Remote, New Jersey; Spring, TX" in one line
+  const places = left.flatMap((l) => l.split(/;\s*/).filter(Boolean));
+  const state = stateNamed(title);
+  // A place without a state ("Rye Brook") finds its own later on.
+  const there = state ? places.filter((l) => !statesIn(l).length || statesIn(l).includes(state)) : places;
+  return there.length ? there : [inUs(state)];
+}
+
 /** "Federal Services Division", "Fire Department": a part of the employer, with people in many towns. */
 const A_TEAM = /\b(?:division|department|dept|business unit)$/i;
 
@@ -185,8 +203,9 @@ const inUs = (code: string): string => `${STATE_NAMES[code]!}, United States`;
 export function homeStates<T extends Pick<IndexedJob, 'ats' | 'company' | 'title' | 'locations' | 'workplace' | 'description'>>(raw: readonly T[]): T[] {
   const read = (l: string, company: string) => mended(withoutEmployer(l, company));
   const jobs = raw.map((j) => {
-    const locations = j.locations.map((l) => (j.locations.length === 1 && j.workplace !== 'remote' ? atSchool(read(l, j.company), j.company) : read(l, j.company)));
-    return locations.some((l, i) => l !== j.locations[i]) ? { ...j, locations } : j;
+    const places = withoutCompanies(j.locations, j.title);
+    const locations = places.map((l) => (places.length === 1 && j.workplace !== 'remote' ? atSchool(read(l, j.company), j.company) : read(l, j.company)));
+    return locations.length !== j.locations.length || locations.some((l, i) => l !== j.locations[i]) ? { ...j, locations } : j;
   });
   const homes = new Map<string, Home>();
   const unplaced: number[] = [];
