@@ -216,6 +216,10 @@ describe('reading postings for the build', () => {
     expect(remote('Remote (United States)', 'Dearborn, MI')).toBe('Remote (United States) +1');
     expect(remote('New York, NY', 'United States')).toBe('New York, NY +1');
     expect(placesShown(at('0010-2471 Sterling Heights, MI', 'Sterling Heights, MI'))).toEqual(['Sterling Heights, MI']);
+    // The town alone again, in capitals or read as another one ("Brooklyn"). A bare "Vancouver" may be the one in Canada, "Washington" the state.
+    for (const [first, second] of [['Pecos, Texas, United States', 'PECOS'], ['Brooklyn Park, MN', 'Brooklyn Park'], ['Toronto, Ontario, Canada', 'Toronto']]) expect(placesShown(at(first!, second!)), second).toHaveLength(1);
+    expect(placesShown(at('Vancouver, WA', 'Vancouver'))).toHaveLength(2);
+    expect(placesShown(at('Washington, DC', 'Washington'))).toHaveLength(2);
     // Two places are two places.
     expect(label('Chicago, IL', 'Austin, TX')).toBe('Chicago, IL +1');
     expect(label('New York, NY', 'London')).toBe('New York, NY +1');

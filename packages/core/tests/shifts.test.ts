@@ -9,6 +9,12 @@ const read = (title: string, text = '') => {
 describe('night and weekend jobs', () => {
   it.each([
     ['Overnight Stocker', 'night'],
+    ['Certified Nursing Assistant (Full Time, 11pm - 7am)', 'night'],
+    ['Medication Technician*Part Time 11P-7A*Weekly Pay', 'night'],
+    ['Memory Care LPN 6p-6a', 'night'],
+    ['Physician (Nocturnist)', 'night'],
+    ['Warehouse Associate - 2nd Shift (3:30pm - 1:30am)', ''],
+    ['Cook 5am-1pm', ''],
     ['Machine Operator - 3rd Shift', 'night'],
     ['Caregiver (NOC Shift)', 'night'],
     ['Medication Technician - NOC', 'night'],
