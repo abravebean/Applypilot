@@ -29,7 +29,7 @@ function amount(raw: string): number | null {
 const MONEY = String.raw`\$\s?\d(?:[\d,]*\d)?(?:\.\d+)?\s?[kK]?`;
 /** A unit between the two ends: "$25/hr - $30/hr", "$120,000 USD - $150,000 USD". */
 const UNIT = String.raw`(\s*(?:USD|\/?\s?[hy]r\b\.?|hour\b|\/\s?(?:hour|year|h)\b|per\s+(?:hour|hr\b\.?|year|annum)|an\s+hour|a\s+year|hourly|annually)\s*)?`;
-const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and|&)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\))`, 'gi');
+const RANGE = new RegExp(String.raw`(${MONEY})${UNIT}\s*(?:-|–|—|(?:up\s+)?to|and|&)\s*(${MONEY.replace('\\$', '\\$?')})(?!\d|\s?\([kb]\)|\s*days?\b)`, 'gi');
 const ONE_SIGN = /(?<![\d.,$€£]\s?)(?<!\b(?:CAD|AUD|NZD|EUR|GBP|CA|C|A)\s?)(\d{2,3},\d{3}|\d{2}\.\d{2})(\s*(?:-|–|—|to)\s*)\$\s?(\d[\d,]*(?:\.\d+)?)/g;
 const SINGLE = new RegExp(String.raw`(${MONEY})`, 'g');
 const HOURLY_WORDS = /^\s*\+?\s*(?:USD\s*)?[(–-]?\s*(?:\/\s?(?:per\s+)?(?:hr|hour)|hr\b|hour\b|(?:paid\s+)?per\s+(?:hour|hr\b)|an\s+hour|hourly|\/h\b)/i;
@@ -168,10 +168,17 @@ const FOR_STAFF = new RegExp(String.raw`(?<!\b(?:external|outside|new)\b[^.\n$]{
 const BY_THE_PIECE = /\bper (?:visit|session|patient|mile|stop|unit|class|game)\b|\bhalf[- ]day\b|\bCPM\b/i;
 const PER_OTHER = /(\$\d{2,3}(?:\.\d+)?) per other\b/gi;
 
+/** A school's posting that counts days: "Salary: $106.00 - $126.16, 187 days per year", "the per diem rate will be $150.00". */
+const COUNTS_DAYS = /\bdaily rate\b|\bper diem rate\b|\b(?:1[5-9]|2[0-6])\d days (?:per|a|\/) ?year\b|\bdays: ?(?:1[5-9]|2[0-6])\d\b/i;
+const HUNDRED_AN_HOUR = /\$\s?1\d\d(?:\.\d\d)?\s*(?:\/\s?|per |an )h(?:ou)?r(?!ly rate)|\bhourly[^$\n]{0,40}\$\s?1\d\d(?!\d|,)/i;
+/** $100 or more an hour is a day's pay where the posting counts days and never says an hour. */
+const byTheDay = (pay: Pay | null, text: string): boolean => pay?.period === 'hour' && pay.min >= 100 && COUNTS_DAYS.test(text) && !HUNDRED_AN_HOUR.test(text);
+
 export function parsePay(said: string): Pay | null {
   const whole = said.includes('per other') && BY_THE_PIECE.test(said) ? said.replace(PER_OTHER, '$1 per visit') : said;
   const text = /\binternal\b/i.test(whole) ? whole.replace(FOR_STAFF, '') : whole;
-  return readPay(text) ?? payOnItsLine(text);
+  const pay = readPay(text) ?? payOnItsLine(text);
+  return byTheDay(pay, text) ? null : pay;
 }
 
 /**

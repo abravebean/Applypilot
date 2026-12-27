@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-27',
     things: [
+      { title: 'School jobs', text: 'About 23,000 jobs at school districts: teachers, aides, nurses, bus drivers, cooks and office staff.', link: '?q=school' },
       { title: 'Typos in a search', text: 'A slip like “costumer service” or “data analist remote” now gets “Did you mean” with the right jobs.' },
       { title: 'Search in the plural', text: '“Nurses” or “drivers” now finds the same jobs as “nurse” or “driver”.', link: '?q=nurses' },
       { title: 'Tell us what’s missing', text: 'When a search finds nothing, one tap tells us what you were looking for.', link: 'feedback/' },
