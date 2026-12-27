@@ -37,6 +37,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- The site could not publish for an hour: a name was read above the line that makes it, only when a job had closed, and no test built a site with a closed job. Give the build test one of every state a job can be in. (#490)
 - School superintendents stood under construction and classroom aides under healthcare: a title was read without its employer. Print the titles of one kind of employer by kind of work. (#487)
 - The site's build crashed on a job no longer listed that was alone in its town: tests only asked about listed jobs. Ask a lookup built from the list about something that is not on it. (#487)
 - A saved job that turned 61 days old was told it "has closed" while its company still had it up: our list no longer having a job was read as the job being gone. Say only what was seen, and keep the reason. (#485)
