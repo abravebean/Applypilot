@@ -121,6 +121,22 @@ describe('hours in a line or a sentence of its own', () => {
     ['Full-time; Part-time and PRN positions available.', 'full+part'],
     ['WSP is currently initiating a search for a Full-Time Construction Inspector', 'full'],
     ['We are looking for a full-time Service Technician', 'full'],
+    ['- Full-Time: Monday-Friday 8:00AM-4:30 PM CST', 'full'],
+    ['Full-Time, Sunday 11:00 pm- 7:30 am; Tuesday-Friday 2:00 am- 10:30 am', 'full'],
+    ['Boston\n- Part Time: 15-25 hours per week, 3 days per week', 'part'],
+    ['Full Time Evenings', 'full'],
+    ['San Antonio, TX | Full-Time | Monday–Friday, 8:00 AM – 5:00 PM', 'full'],
+    ['AWARE · Great Falls, Montana · Full-time', 'full'],
+    ['17.51 Hourly Rate | Full-Time | Shift Details: Days and shifts will vary', 'full'],
+    ['Gambrills, Maryland | Full-Time or Part-Time', 'full+part'],
+    ['Shift Type: Full-Time', 'full'],
+    ['Time Basis: Full-Time', 'full'],
+    ['Type of Work: Full-Time', 'full'],
+    ['Category/Shift: Hourly Full-Time', 'full'],
+    ['Shifts: Part-time 2p-10p', 'part'],
+    ['Now Hiring - Full‑Time and Part-Time Licensed Hair Stylists', 'full+part'],
+    ['ABM has a full time opening for an Office Clerk', 'full'],
+    ['We are accepting applications for the full-time position of Prison File Clerk', 'full'],
   ])('%s → %s', (text, want) => expect(short(typeFromText(text))).toBe(want));
 
   it.each([
@@ -142,6 +158,12 @@ describe('hours in a line or a sentence of its own', () => {
     'We will tell you whether the role is full-time later',
     'Interns may move into full-time positions',
     'Seeking a full-time or part-time student',
+    '- Paid vacation | Holidays (full-time)',
+    'Full-Time: 10 days of paid time off, health insurance',
+    'Medical | Dental | 401(k) for full-time team members',
+    'Full time hours are not guaranteed',
+    'Full Time (35 hrs+ per week) may be eligible for:',
+    'Travel | Per Diem | Hotel paid',
   ])('still says nothing: %s', (text) => expect(typeFromText(text)).toBeNull());
 
   it('a board that says it is still believed first', () => {

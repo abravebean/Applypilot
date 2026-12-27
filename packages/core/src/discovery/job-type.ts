@@ -128,9 +128,15 @@ const TIMES = String.raw`(?:${TIME})(?:[\s,;/|&]*(?:\b(?:and|or)\b)?[\s,;/|&]*(?
 const KIND = String.raw`(?:regular|permanent|hourly|salar(?:y|ied)|(?:non-?)?exempt|flexible|w-?2|direct hire|on-?site|in-person|remote|day|night|evening|weekend)`;
 const POSITION = String.raw`(?:positions?|roles?|jobs?|opportunit(?:y|ies)|openings?|schedules?|shifts?|hours|employment|salary)`;
 /** "Full time", "Hourly Full-Time/1st Shift", "- Flexible part-time or full-time schedule": a line about nothing else. Not "Full-time employees:" or "Full-time benefits". */
-const OWN_LINE = new RegExp(String.raw`^\W{0,8}(?:${KIND}[\s,/|-]+){0,3}(${TIMES})(?=\s*(?:$|[,.;|/()–—-](?!\s*(?:only|benefits?|employees)\b)|(?:${KIND}[\s,/|-]+){0,3}${POSITION}\b(?!\s+(?:only|include|benefits?|also|are eligible|equivalent))))[^:]{0,80}$`, 'gim');
+const OWN_LINE = new RegExp(String.raw`^\W{0,8}(?:${KIND}[\s,/|-]+){0,3}(${TIMES})(?=\s*(?:$|[,.;|/()–—-](?!\s*(?:only|benefits?|employees)\b)|(?:${KIND}[\s,/|-]+){0,3}${POSITION}\b(?!\s+(?:only|include|benefits?|also|are (?:eligible|not)|equivalent))))[^:]{0,80}$`, 'gim');
 /** "Schedule Type: Full-Time", "Classification: Full Time", "Immediate Opportunities: Full-time Home Daily CDL Drivers". */
-const LABELED = new RegExp(String.raw`^\W{0,8}(?:(?:work |job )?schedule(?: type)?|(?:job |position )?(?:type|category|classification)(?:\/FTE)?|time type|position(?: details)?|employment information|full[- ]time or part[- ]time|(?:immediate )?(?:opportunities|openings)|(?:your )?shift)\s*:\s*([^\n]{2,70})`, 'gim');
+const LABELED = new RegExp(String.raw`^\W{0,8}(?:(?:work |job )?schedule(?: type)?|(?:job |position |shift |labor )?(?:type|category|classification)(?:\/FTE|\/shift)?|time (?:type|basis)|type of (?:work|employment|position)|terms? of employment|(?:position|work) hours|commitment|employee group|position(?: details)?|employment information|full[- ]time or part[- ]time|(?:immediate )?(?:opportunities|openings)|(?:your )?shifts?)\s*:\s*([^\n]{2,70})`, 'gim');
+/** "Full-Time: Monday-Friday 8:00AM-4:30 PM", "Part Time: 15-25 hours per week", "Full Time Evenings": the hours, and the clock beside them. */
+const WITH_HOURS = new RegExp(String.raw`^\W{0,8}(${TIMES})\s*[:,(|–—-]?\s*(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|satur|sun)(?:day)?s?\b|week(?:day|end)s?\b|(?:days?|nights?|evenings?|overnights?)\b(?=\s*(?:$|[,(|–—-]|shift))|(?:1st|2nd|3rd|first|second|third) shift\b|\d{1,2}(?::\d\d)? ?[ap]m\b|\d{1,2}\+?(?:\s?(?:-|–|to)\s?\d{1,2})? ?(?:hours|hrs)\b(?=[^\n]{0,20}\bweek))[^\n]{0,120}$`, 'gim');
+/** "San Antonio, TX | Full-Time | Monday–Friday", "AWARE · Great Falls, Montana · Full-time": one of the facts on a line of them. */
+const A_FACT = new RegExp(String.raw`^\W*${TIMES}\W*$`, 'i');
+const amongFacts = (text: string): string[] =>
+  /[|·•]/.test(text) ? text.split('\n').filter((l) => l.length < 300 && /.[|·•]./.test(l)).flatMap((l) => l.split(/[|·•]/).filter((part) => A_FACT.test(part))) : [];
 /** "FTE: 0.9", "FTE%: 100.00", "90% FTE". Between 0.6 and 1 employers differ on what to call it. */
 const SHARE = /^\W{0,8}(?:FTE\s?%?\s*(?:\([^)\n]*\))?\s*[:=]\s*(\d{1,3}(?:\.\d+)?)\b(?! hours)|(\d{1,3})% FTE\b)/im;
 
@@ -142,7 +148,8 @@ function typeInLines(text: string): WorkType | null {
   if (!/time\b|\bprn\b|\bdiem\b|\bfte\b/i.test(text)) return null;
   // Under "Full-Time – All prior benefits PLUS", a line "Part-Time" opens a list of benefits too.
   const own = BENEFITS_BY_HOURS.test(text) ? [] : [...text.matchAll(OWN_LINE)].map((m) => m[0]).filter((l) => !NOT_THE_JOB.test(l));
-  const said = [...own, ...[...text.matchAll(LABELED)].map((m) => m[1]!)].map((l) => wordsIn(l.replace(/[‐-–]/g, '-'))).filter((t) => t !== null && (t.full || t.part));
+  const facts = [...[...text.matchAll(WITH_HOURS)].filter((m) => !NOT_THE_JOB.test(m[0])).map((m) => m[1]!), ...amongFacts(text)].filter((t) => /time|prn/i.test(t));
+  const said = [...own, ...(BENEFITS_BY_HOURS.test(text) ? [] : facts), ...[...text.matchAll(LABELED)].map((m) => m[1]!)].map((l) => wordsIn(l.replace(/[‐-–]/g, '-'))).filter((t) => t !== null && (t.full || t.part));
   if (said.length) return { full: said.some((t) => t!.full), part: said.some((t) => t!.part), contract: false };
   const m = SHARE.exec(text);
   if (!m) return null;
@@ -155,6 +162,8 @@ const ROLE_IS = new RegExp(String.raw`\b(?:this|the|position|role)(?: [\w-]+){0,
 /** "We're offering full-time, part-time and PRN roles". */
 const BOTH = new RegExp(String.raw`\b(${TIME})[\s,;/&]*(?:(?:and|or)\s+)?(?:${TIME})(?:[\s,;/&]*(?:(?:and|or)\s+)?(?:${TIME}))?\s+(?:${KIND}\s+){0,2}(?:positions?|roles?|opportunit(?:y|ies)|openings?)\b(?![^.\n]{0,30}\b(?:benefit|eligible))`, 'i');
 const OF_THE_COMPANY = /\b(?:benefits?|applicable|eligib\w*|variety of|lead to|includ\w+|insurance|PTO|offered to|available to|paid|supervis\w+|manag\w+|all|into|fill)\b/i;
+/** "ABM has a full time opening for an Office Clerk", "Now Hiring - Full-Time and Part-Time Licensed Hair Stylists", "for the full-time position of Prison File Clerk". */
+const OPENING = new RegExp(String.raw`\b(?:has|have) an? (?:[\w-]+ ){0,2}?(${TIMES}) (?:[\w-]+ ){0,2}?(?:opening|opportunity|position)\b|\b(?:now|currently) hiring(?: for)?\W{0,4}(${TIMES}) (?!employees|team members|associates|staff)|\bfor the (${TIMES}) position of\b`, 'i');
 const HIRING_FULL = /\b(?:hiring|seeking|looking for|search(?:ing)? for|to fill|filling)(?: (?:an?|our|this|multiple|several))?(?: [\w-]+,?){0,2} full[- ]time\b/i;
 
 function typeInSentences(text: string): WorkType | null {
@@ -168,5 +177,8 @@ function typeInSentences(text: string): WorkType | null {
     const t = wordsIn(both[0].replace(/[‐-–]/g, '-'));
     if (t) return { ...t, contract: false };
   }
+  const opening = OPENING.exec(text);
+  const open = opening && wordsIn((opening[1] ?? opening[2] ?? opening[3])!.replace(/[‐-–]/g, '-'));
+  if (open) return { ...open, contract: false };
   return HIRING_FULL.test(text) && !PART.test(text) ? { full: true, part: false, contract: false } : null;
 }
