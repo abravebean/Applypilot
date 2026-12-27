@@ -40,6 +40,7 @@ What changed for people using ApplyPilot, newest first.
 - **Internships and student teaching count**: about 420 jobs that ask for a year or two "including internships" or "one year student teaching or approved internship" (SpaceX, Texas schools) now show and are found under entry level.
 - **Nurses and welders are not remote**: 16 hospital nurse, nursing school, showroom and welding jobs their boards called remote now show where the work is. "Remote Position: No" is believed over the board.
 - **More ways a posting says where the work is done**: lines like "Primarily remote", "Remote with travel", "with the option to work a few days a week remotely" and "Phoenix, AZ | Hybrid" now set remote, hybrid or on-site, also when the job board says something else.
+- **Full-time from "40 hours" sentences**: about 350 more jobs whose posting says "must be able to work 40 hours a week", "40hrs/wk" or "50-hour workweek" are shown and found as full-time.
 - **"FT" and "PT" at the end of a title**: about 680 jobs like "Product Demonstrator PT" (Acosta, Michaels, FedEx) now show as full-time or part-time.
 - **A diploma or a degree**: about 270 jobs, many of them nursing, take a diploma, college credits or years of work on one line "or" a degree on the next. They no longer say a degree is required.
 - **Long-term substitutes are temporary jobs**: about 1,000 school jobs like "Long Term Substitute, Grade 4" now show under temporary work, not only full-time.

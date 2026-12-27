@@ -137,7 +137,7 @@ export function typeFromText(text: string): WorkType | null {
   if (HIRING_PART.test(text) && !FULL.test(text)) return { full: false, part: true, contract: false };
   const passing = new Set([...text.matchAll(IN_PASSING)].map((m) => (m[1] ?? m[2])!.slice(0, 4).toLowerCase()));
   if (passing.size === 1) return { full: passing.has('full'), part: passing.has('part'), contract: false };
-  return typeInLines(text) ?? typeInSentences(text) ?? typeFromHours(text) ?? (/\bprn\b|\bdiem\b/i.test(text) && ON_CALL.test(text) ? { full: false, part: true, contract: false } : null);
+  return typeInLines(text) ?? typeInSentences(text) ?? typeFromHours(text) ?? (fullWeekSaid(text) ? { full: true, part: false, contract: false } : null) ?? (/\bprn\b|\bdiem\b/i.test(text) && ON_CALL.test(text) ? { full: false, part: true, contract: false } : null);
 }
 
 const NUMBER = String.raw`(\d{1,2}(?:\.\d+)?)(?:\s?(?:-|–|to|or)\s?(\d{1,2}(?:\.\d+)?))?(\+)?`;
@@ -148,7 +148,7 @@ const HOURS_FIELD = new RegExp(String.raw`^\W{0,8}(?:[\w-]+ ){0,2}\(?(?:hours|hr
 const HOURS_SAID = new RegExp(String.raw`(?<![\d.:$/])${NUMBER}\s?(?:hours|hrs)\.?(?:${EACH}(?:work ?)?(week|wk|pay ?period|two weeks|2 weeks|day)\b|[ /](weekly|bi-?weekly)\b)`, 'gi');
 /** Lines whose hours aren't the job's: overtime, benefits, time off, what the body must bear, a part of the work. */
 const OTHER_HOURS =
-  /\b(?:overtime|OT|after|over|excess|benefits?|insurance|coverage|eligib\w*|PTO|accru\w*|vacation|sick|leave|time off|paid|earn\w*|stand(?:s|ing)?|sit(?:s|ting)?|walk\w*|lift\w*|stoop\w*|push\w*|pull\w*|carry\w*|lbs|pounds|keyboard\w*|computer|screen|driv(?:e|ing)|travel\w*|commut\w*|on[- ]call|volunteer\w*|training|onboarding|orientation|qualify|education|teaching|instruction|field|direct|billable|telework|remote|office|on-?site|welfare|fringe|summers|if|who|employees|feet|physical\w*|supervis\w+|clients?|patients?|save\w*|every other)\b/i;
+  /\b(?:overtime|OT|after|over|excess|benefits?|insurance|coverage|eligib\w*|PTO|accru\w*|vacation|sick|leave|time off|paid|earn\w*|stand(?:s|ing)?|sit(?:s|ting)?|walk\w*|lift\w*|stoop\w*|push\w*|pull\w*|carry\w*|lbs|pounds|keyboard\w*|computer|screen|driv(?:e|ing)|travel\w*|commut\w*|on[- ]call|volunteer\w*|training|onboarding|orientation|qualify|education|teaching|instruction|field|direct|billable|telework|remote|office|on-?site|welfare|fringe|summers|summer(?=\W{0,3}:)|if|who|employees|feet|physical\w*|supervis\w+|clients?|patients?|save\w*|every other)\b/i;
 const AT_MOST = /\b(?:up to|(?<!no )(?:less|fewer) than|under|max\w*|no more than)\W*$/i;
 const AT_LEAST = /\b(?:at least|min\w*|more than|no (?:fewer|less) than|start at)\b[^,.;]{0,25}$/i;
 /** "Overhead reach: up to 3 hours per day", "at your laptop (~2 hours a day)": one thing done in a day. */
@@ -156,7 +156,7 @@ const PART_OF_A_DAY = /\b(?:ability|able|capable|reach\w*|respirator|wear\w*|spe
 
 /** The hours of a week, when the posting counts them: 36 and more is full-time, under 30 is part-time. Between the two employers differ. */
 function typeFromHours(text: string): WorkType | null {
-  if (!/\b(?:hours|hrs)\b/i.test(text)) return null;
+  if (!/(?:\b|\d)(?:hours|hrs)\b/i.test(text)) return null;
   let [full, part] = [false, false];
   const read = (from: string, to: string | undefined, unit: string, line: string, before: string, more: boolean): void => {
     const weeks = /period|two|2|bi/i.test(unit) ? 2 : 1;
@@ -171,11 +171,34 @@ function typeFromHours(text: string): WorkType | null {
   for (const m of text.matchAll(HOURS_FIELD)) read(m[2]!, m[3], m[1]!, '', '', false);
   if (!full && !part)
     for (const line of text.split('\n')) {
-      if (line.length > 160 || !/\b(?:hours|hrs)\b/i.test(line) || OTHER_HOURS.test(line)) continue;
+      if (line.length > 160 || !/(?:\b|\d)(?:hours|hrs)\b/i.test(line) || OTHER_HOURS.test(line)) continue;
       for (const m of line.matchAll(HOURS_SAID)) read(m[1]!, m[2], m[4] ?? m[5]!, line, line.slice(0, m.index), !!m[3]);
     }
   return full === part ? null : { full, part, contract: false };
 }
+
+const FULL_WEEK = String.raw`(?:3[6-9]|[4-6]\d)(?:\.\d+)?(?:\s?(?:-|–|to|or)\s?[4-6]\d)? ?\+?[ -]?(?:hours?|hrs?)\b`;
+const A_WEEK = String.raw`[^.\n]{0,12}(?:\b(?:per|a|each|every)|\/) ?(?:work ?)?(?:week|wk)\b`;
+/**
+ * A whole sentence about the week this job takes: "Position requires 50 hours a week minimum", "Must be able to work 40 hours per week,
+ * including Saturdays", "averaging 60 + hours a week", "Tuesday-Saturday 8am-4pm (40 hours)", "45-50 hours workweek".
+ */
+const FULL_WEEK_SAID = new RegExp(
+  [
+    String.raw`\b(?:able|ability|required?|requires|expect(?:ed|ation)|available|availability|must|commitment|need(?:ed)?|scheduled) (?:to )?(?:regularly |consistently |generally |generally be scheduled )?(?:work(?:ing)? |for )?(?:(?:a |an )?(?:minimum|average)(?: of)? |at least |approximately |around |about )?${FULL_WEEK}${A_WEEK}`,
+    String.raw`\b(?:position|role|job|(?:work )?schedule|work ?week|shift)s?\b[^.\n]{0,45}\b(?:is|are|requires?|runs|averages?|of)\b[^.\n]{0,25}\b${FULL_WEEK}${A_WEEK}`,
+    String.raw`\b(?:averag(?:es?|ing)|approx(?:imately|\.)?|typically|guaranteed?|minimum of|at least|you(?:['’]ll| will) work) (?:of )?(?:about |around )?${FULL_WEEK}${A_WEEK}`,
+    String.raw`\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?s?\b[^\n]{0,60}\b\d{1,2}(?::\d\d)? ?[ap]\.?m?\b[^\n]{0,12}[(,;–-] ?${FULL_WEEK}(?: (?:per|a) week)?\)?`,
+    String.raw`\b(?:\d\d ?(?:-|–|to) ?)?(?:3[6-9]|[4-6]\d)[ -]hours? work ?week\b`,
+  ].join('|'),
+  'i',
+);
+/** Overtime, time off, what counts toward benefits, pay worked out for a full week, other people's hours, and "0-40" or "35 to 40 hours". */
+const NOT_MY_WEEK =
+  /\b(?:after|over|excess|exceed\w*|beyond|more than|(?<!no )(?:less|fewer) than|up to|benefits?|eligib\w*|PTO|accru\w*|vacation|sick|leave|based on|assum\w*|equivalent|if|or part|part[- ]time|PT|either|depending|experience|resume|training|volunteer\w*|supervis\w+ hours|employees (?:who|working)|others|billable|clients? (?:needs|receives?)|patients?|flexible schedules?|summer(?: camps?)?(?=\W*:)|(?:[0-2]?\d|3[0-5]) ?(?:-|–|to) ?[3-6]\d ?\+?[ -]?(?:hours?|hrs?))\b/i;
+const fullWeekSaid = (text: string): boolean =>
+  /(?:3[6-9]|[4-6]\d)[ +-]{0,3}(?:hours?|hrs?)\b/i.test(text) && !/\bpart[- ]time (?:positions?|roles?|jobs?|and|or|available|opportunit\w+|schedule)\b|\b(?:full[- ]time (?:and|or|\/)|PRN\b)/i.test(text) &&
+  text.split(/(?<=[.!?;])\s+|\n+/).some((s) => s.length < 300 && FULL_WEEK_SAID.test(s) && !NOT_MY_WEEK.test(s));
 
 const PRN = String.raw`(?:per[- ]diem|PRN)`;
 const CARER = String.raw`(?:registered|licensed|certified|credentialed|emergency|physical|occupational|speech|respiratory|nurses?|RN|LPN|LVN|CNA|HHA|PTA?|OTA?|SLP|MRI|CT|phlebotom\w+|caregivers?|pharmac\w+)`;
