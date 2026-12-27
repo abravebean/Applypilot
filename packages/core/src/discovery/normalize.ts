@@ -415,8 +415,10 @@ const degreeIn = (text: string) => DEGREES.filter(([, re]) => re.test(text)).at(
  */
 const WISHED_LATER =
   /^(?![^.\n;,]*\b(?:required|must|minimum|at least)\b)(?![^.\n;,]*\bexperience\b[^.\n;,]*\bexperience\b)(?![^.\n;,]*\b(?:and|or|with|plus) (?:an? |the )?(?:[\w'’-]+ ){0,3}(?:degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|knowledge|bilingual|fluen\w+|MBA|CPA|diploma)\b)(?:[^.\n;,]*?\((?:strongly |highly )?(?:preferred|desired)\)|[^.\n;,(]*?\bexperience (?:is |are )?(?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b|[^.\n;,(]*?\b(?:strongly |highly |greatly )?(?:preferred|desired|a plus)\s*\.?\s*(?:\n|$))/i;
-/** "At least 2 years of client service experience in an RIA or Broker/Dealer, strongly preferred." */
-const WISHED_AT_END = /^(?![^.\n;]*\b(?:required|must|including|additional|degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|CPA|MBA|PMP|bilingual)\b)[^.\n;]{0,180}, ?(?:is )?(?:strongly |highly |greatly )?(?:preferred|desired)\s*\.?\s*(?:\n|$)/i;
+/** "1-3 years' experience providing direct care to multiple patients/residents preferred": one wish, however long. "…of a large company and a CPA license preferred" isn't. */
+const WISHED_FAR_ON = /^(?![^.\n;,]*\b(?:and|with|plus|required|must|including)\b)[^.\n;,(]{40,120}\b(?:preferred|desired)\b/i;
+/** "At least 2 years of client service experience in an RIA or Broker/Dealer, strongly preferred", "1 year of experience in child care, daycare, or preschool settings is preferred", "One year of retail experience and six months supervisory experience preferred". */
+const WISHED_AT_END = /^(?![^.\n;]*\b(?:required|must|including|additional|degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|CPA|MBA|PMP|bilingual)\b)(?:[^.\n;]{0,180}, ?(?:is )?(?:strongly |highly |greatly )?(?:preferred|desired)\s*\.?\s*(?:\n|$)|(?:(?![^.\n;]*\bexperience\b[^.\n;]*\bexperience\b|[^.\n;]*, (?:prior|previous|some|strong|experience|background|familiar\w*|knowledge|expertise)\b)[^.\n;]{0,180}, (?:and\/or|or) [^,.;\n(]{2,60}?|[^,.;\n]{0,90} (?:and|or) (?:\w+|\d+) (?:months?|years?)['’]? [^,.;\n]{0,60}?\bexperience\b[^,.;\n]{0,30}?) (?:is |are )?(?:strongly |highly |greatly )?(?:preferred|desired)\s*(?:[.;(]|\n|$))/i;
 /** "One year of experience in health care, spa or customer service is preferred": one wish, though it lists kinds of work. "…in sales, a degree is preferred" isn't. */
 const LISTED_WISH =
   /^[^.\n;,]*?\bexperience (?:in|with|as|of|within)\b(?=[^.\n;]*,)(?=[^.\n;]*\b(?:or|and)\b[^.\n;,]* (?:is|are)\b)(?:(?!\b(?:an?|the|required|must|minimum|degree|bachelor\S*|master\S*|certifi\w+|licen[sc]e\w*|diploma|bilingual|knowledge|familiar\w*|experience|ability|is|are)\b)[^.\n;]){3,120}\b(?:is|are) (?:strongly |highly |greatly )?(?:preferred|desired|desirable|a plus)\b/i;
@@ -465,6 +467,7 @@ export function extractYearsRequired(text: string): number | null {
         const after = /^[^.\n;,]*/.exec(rest)![0];
         // "1-3 years of professional experience -- ideally in sales" asks for the years; the wish is about the kind.
         if (ONLY_PREFERRED.test(before) || /\bprefers?\b/i.test(before) || ONLY_PREFERRED.test(after.replace(/\s(?:(?:--|[–—(])\s*)?ideally\s+\w.*$/i, '')) || NOT_THE_PERSON.test(before) || AT_MOST.test(before) || OWNER_BRINGS.test(before) || MONTHS_TO.test(before)) continue;
+        if (WISHED_FAR_ON.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130))) continue;
         if (WISHED_LATER.test(part.slice(m.index, m.index + 230)) || WISHED_AT_END.test(part.slice(m.index, m.index + 230)) || LISTED_WISH.test(part.slice(m.index, m.index + 230)) || WISHED_IN_THE_END.test(part.slice(m.index, m.index + 280))) continue;
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
