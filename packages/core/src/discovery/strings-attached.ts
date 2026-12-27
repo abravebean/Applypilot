@@ -26,7 +26,7 @@ export const startsIfWon = (title: string, text: string): boolean =>
 const OWN_BOSS =
   /\b1099\b[^.\n]{0,25}\b(?:positions?|roles?|contract(?:or)?s?|basis|engagement|assignment|opportunity|status|independent)\b|\bindependent[- ]contractor (?:position|role|opportunity|basis|status|assignment|engagement|arrangement)\b|\bthis is an? (?:[\w-]+ ){0,3}independent[- ]contractor\b|\b(?:type|status|classification|employment|engagement)\s*:\s*(?:1099|independent contractor)\b|^\W*independent[- ]contractor\b\W*(?:1099\W*)?(?:$|[,(|])/i;
 /** Both ways are open, another job is meant, or the opposite is said. */
-const NOT_OWN_BOSS = /\b(?:not?|n['’]t|never|without|or|either|if|may|whether|agenc\w+|third|corp|c2c|manag\w+|recruit\w*|experience|onboard\w*|pay(?:ing|roll|ments?)|tax(?:es)?|forms?|previous|former|other|convert\w*|ineligible)\b|\bW-?2\b/i;
+const NOT_OWN_BOSS = /\b(?:not?|n['’]t|never|without|or|either|if|may|whether|agenc\w+|third|corp|c2c|manag\w+|recruit\w*|experience|onboard\w*|pay(?:ing|roll|ments?)|tax(?:es)?|forms?|previous|former|other|convert\w*|ineligible|understanding|international|(?:working as|handle) 1099|for 1099 \w+ roles)\b|\bW-?2\b/i;
 
 /** "We offer both W-2 employee and 1099 independent contractor opportunities": the person picks. */
 const EITHER_WAY = /\bW-?2\b[^.\n]{0,40}\b(?:and|or)\b[^.\n]{0,25}\b1099\b|\b1099\b[^.\n]{0,40}\b(?:and|or)\b[^.\n]{0,25}\bW-?2\b|\bW-?2 ?\/ ?1099\b|\b1099 ?\/ ?W-?2\b|^\W*1099\b[^\n]*\n(?:[^\n]*\n){0,2}\W*W-?2 (?:employees?|roles?|positions?|staff)\b|^\W*W-?2\b[^\n]*\n(?:[^\n]*\n){0,2}\W*1099\b/im;

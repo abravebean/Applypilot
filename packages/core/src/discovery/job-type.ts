@@ -15,8 +15,14 @@ const CONTRACT = /\b(contract(or|ed)?|temporary|temp|freelancer?|1099|seasonal)\
 /** "Full-time, Direct W2 - [Not open to C2C or 1099]", "Permanent, not temporary": what the job isn't. */
 const NO_CONTRACT = /\b(?:no|not|non)\b[ -]*(?:(?:open|available|accepting|eligible|an?|to|for|any|c2c|corp[- ]to[- ]corp|or|and)\b[ ,/]*){0,6}(?:contract(?:ors?|ing)?|temporary|temp|1099|freelance|seasonal)\b/gi;
 
-const wordsIn = (value: string): WorkType | null => {
-  const t = { full: FULL.test(value), part: PART.test(value), contract: CONTRACT.test(value.replace(/_/g, ' ').replace(NO_CONTRACT, ' ')) };
+/** "Full-time (contingent upon contract award)", "Prime Contractor Employee", "260-day contract": the employer's contract, or a year's work days. */
+const NOT_THE_TERM = /\bcontingent (?:up)?on (?:\w+ ){0,2}contract\b|\b(?:prime|federal|government|defense) contractor\b|\bemployment contract\b|\b\d{3}[- ]day contract\b/gi;
+/** "☒ Full-Time ☐ Part-Time ☐ Contractor": only the ticked one is said. */
+const UNTICKED = /[☐□][^☐□☒☑]*/g;
+
+const wordsIn = (line: string): WorkType | null => {
+  const value = /[☒☑]/.test(line) ? line.replace(UNTICKED, ' ') : line;
+  const t = { full: FULL.test(value), part: PART.test(value), contract: CONTRACT.test(value.replace(/_/g, ' ').replace(NO_CONTRACT, ' ').replace(NOT_THE_TERM, ' ')) };
   return t.full || t.part || t.contract ? t : null;
 };
 
@@ -61,7 +67,7 @@ const HIRING_PART = /\b(?:hiring|seeking|looking for|searching for|join us as|to
 const IN_PASSING = /\bthis (?:(?!is\b|not\b)[\w-]+,? ){0,2}?((?:full|part)[- ]time) (?:(?!and\b|or\b|employ|team)[\w-]+,? ){0,2}?(?:position|role|job|opportunity)\b|\bas (?:an?|the|our) ((?:full|part)[- ]time) (?!employee|team member|associate,? you (?:may|will) be eligible|and\b|or\b|equivalent)(?=[^.\n]{3,60}\b(?:you|will)\b)/gi;
 /** "This is a full-time seasonal position", "This W2 contract role": the job itself ends. */
 const ENDS =
-  /\bthis (?:(?:position|role|job|opportunity|assignment) )?(?:is )?(?:an? |for an? )?(?:(?!not\b|no\b)[\w-]+,? ){0,4}?(?:(?:temporary|seasonal|fixed[- ]term|freelance)(?:,? (?!workers?|staff|employees?|help|agenc|associates?|assistance|labor|contractors)[\w-]+){0,2}?|contract(?:[- ]to[- ](?:hire|perm))?) (?:position|role|job|assignment|opportunity|engagement)\b|\bthis (?:position|role|job|opportunity) is (?:temporary|seasonal|contract[- ]to[- ]hire)\b|\b(?:seeking|hiring|looking for)(?: an?)? (?:[\w-]+,? ){0,2}?(?:temporary|seasonal) (?!workers?\b|staff|labor|help|hiring|housing|structures?|work\b|employment)(?=[a-z]+[^.\n]{0,60}\b(?:for|to|who)\b)/i;
+  /\bthis (?:(?:position|role|job|opportunity|assignment) )?(?:is )?(?:an? |for an? )?(?:(?!not\b|no\b)[\w-]+,? ){0,4}?(?:(?:temporary|seasonal|fixed[- ]term|freelance)(?:,? (?!workers?|staff|employees?|help|agenc|associates?|assistance|labor|contractors|relocation)[\w-]+){0,2}?|contract(?:[- ]to[- ](?:hire|perm))?) (?:position|role|job|assignment|opportunity|engagement)\b|\bthis (?:position|role|job|opportunity) is (?:temporary|seasonal|contract[- ]to[- ]hire)\b|\b(?:seeking|hiring|looking for)(?: an?)? (?:[\w-]+,? ){0,2}?(?:temporary|seasonal) (?!workers?\b|staff|labor|help|hiring|housing|structures?|work\b|employment)(?=[a-z]+[^.\n]{0,60}\b(?:for|to|who)\b)/i;
 /** "a permanent role, not temporary", "if this were a contract role", "seasonal hours vary". */
 const NOT_ENDS = /\b(?:not|n['’]t|never|if|non|permanent|year[- ]round|regular|previous|former|may become|in[- ]training)\b/i;
 const endsByText = (text: string): boolean => {

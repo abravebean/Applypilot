@@ -43,6 +43,8 @@ describe('what a posting offers', () => {
       'Benefits include: PERA retirement, paid time off',
       'From retirement to health care, from total well-being to your daily commute',
       'Professional development grants, 401k plan and many other benefits',
+      '- Prepare for the Future: 401(k) with company match',
+      'Gym partnership with ClassPass, 401(k) matching plan',
     ]);
     yes(offersHealth, [
       'Benefit programs, generally including health insurance, flexible spending accounts, health savings accounts',
@@ -52,17 +54,21 @@ describe('what a posting offers', () => {
       'Benefits include health, pharmacy, optical and dental care benefits',
       'Medical with wellness incentives, dental, and vision',
       'Health, 401(k), PTO & Sick Leave',
+      'Student loan repayment, health insurance and PTO',
+      'We offer great pay. Coordinates with your life: health insurance, PTO.',
     ]);
   });
   it('words of a list that are the employer’s business or its rules', () => {
     no(offersRetirement, [
       'We offer property and casualty insurance, retirement and investment solutions, and individual insurance.',
       'Provide assistance with 401(k) enrollment to clients',
+      'Process approved employee changes, benefits, retirement plan and separation requirements within applicable deadlines.',
+      'Work with payroll to keep records aligned, and support the retirement plan audit',
       'Promotion, compensation, and retirement are based solely on merit',
       'Marketing to health groups, retirement homes, nursing homes',
       'No 401k.',
     ]);
-    no(offersHealth, ['Assistance with health insurance claims', 'We handle the hard stuff: payroll, health insurance, 401(k)s, and HR', 'Files medical and financial records', 'Vacation and Health/Flex Time', 'Works with health and life sciences companies']);
+    no(offersHealth, ['Assistance with health insurance claims', 'We handle the hard stuff: payroll, health insurance, 401(k)s, and HR', 'Files medical and financial records', 'Vacation and Health/Flex Time', '- Administers team member benefit programs, including medical, dental, vision, life insurance and disability', 'At least 10 years in benefits or health insurance.', 'With over 60 partnerships with health plans, PBMs and others', 'Work beside dedicated medical, dental, and behavioral health professionals.', 'Follow student health plans', 'Works with health and life sciences companies']);
   });
   it('a record that is considered, not one that rules out', () => {
     yes(considersRecord, [

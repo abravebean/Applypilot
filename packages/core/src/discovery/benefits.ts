@@ -50,11 +50,13 @@ const RECORD = new RegExp(
 const DENIED = /\b(?:no|not(?! (?:be )?limited)|without|isn['’]t|aren['’]t|don['’]t|doesn['’]t|cannot|can['’]t|excluding|except|in lieu of|instead of|ineligible|waive\w*|unable)\b[^.!?;•\n]{0,60}$/i;
 /** The words are the work, not the offer: a biller of medical insurance, a sales agent for health plans, an employer's customers. */
 const IS_THE_WORK =
-  /\b(?:experience|knowledge|understanding|familiar\w*|sell\w*|sales|verif\w+|bill\w*|process\w*|claims?|customers?|clients?|patients?|members?['’]?|residents?|submit\w*|administ\w*|manag\w*|explain\w*|assist\w*|coordinat\w*|provider of|leader in|products?|test\w*|develop\w*|design\w*|audit\w*|review\w*|obtain\w*|collect\w*|maintain\w*|payroll|reconcil\w*|report\w*|for (?:a|our|the) (?:\w+ )?(?:health|medical)\w*)\b[^.!?;:•\n]{0,35}$/i;
-const NOT_AFTER = /^[^.!?;•\n]{0,30}\b(?:claims?|billing|verification|industr\w*|companies|carriers?|providers?|clients?|customers?|sales|agents?|administrat\w*|experience|accounts?|products?|not (?:provided|offered|included|available))\b/i;
+  /\b(?:experience|knowledge|understanding|familiar\w*|sell\w*|sales|verif\w+|bill\w*|process\w*|claims?|customers?|clients?|patients?|members?['’]?|residents?|submit\w*|administ\w*|manag\w*|explain\w*|assist\w*|coordinat\w*|provider of|leader in|products?|test\w*|develop\w*|design\w*|audit\w*|review\w*|obtain\w*|collect\w*|maintain\w*|payroll|reconcil\w*|report\w*|partner(?:ships?|ed|ing)? with(?: \w+){0,2}(?=\s*$)|student(?=\s*$)|mission is to|years in|for (?:a|our|the) (?:\w+ )?(?:health|medical)\w*)\b[^.!?;:•\n]{0,35}$/i;
+const NOT_AFTER = /^[^.!?;•\n]{0,30}\b(?:claims?|billing|verification|industr\w*|companies|payers?|pbms?|professionals|audits?|carriers?|providers?|clients?|customers?|sales|agents?|administrat\w*|experience|accounts?|products?|not (?:provided|offered|included|available))\b/i;
 /** Names of perks and of the people who get them, with words in them that would otherwise say the insurance is the work: "loan assistance and 401(k)", "401(k) match, flexible spending accounts". */
-const OTHER_PERKS = /\b(?:team|crew|staff) members?\b|\bassistance(?! (?:with|to|for|in|from)\b)|\b(?:spending|savings?|reimbursement|retirement|flex|[hf]sa)(?: \([^)\n]{1,8}\))? accounts?\b|\b(?:employee|product|merchandise|associate|store) (?:product )?discounts?\b|\b(?:professional|career|personal|leadership|learning and|training and|learning &|training &) development\b|\bin the industry\b/gi;
+const OTHER_PERKS = /\b(?:team|crew|staff) members?\b|\bassistance(?! (?:with|to|for|in|from)\b)|\b(?:spending|savings?|reimbursement|retirement|flex|[hf]sa)(?: \([^)\n]{1,8}\))? accounts?\b|\b(?:employee|product|merchandise|associate|store) (?:product )?discounts?\b|\b(?:professional|career|personal|leadership|learning and|training and|learning &|training &) development\b|\bin the industry\b|\bstudent loans?\b|\bpaid student\b/gi;
 const plain = (words: string): string => words.replace(OTHER_PERKS, (w) => '_'.repeat(w.length));
+/** "- Administers team member benefit programs, including medical, dental, vision": a task, however long its line. */
+const A_TASK = /^\W*(?:administers?|process(?:es)?|oversees?|coordinates?|reconciles?|prepares?|audits?|manages?)\b(?! (?:your|for)\b)[^.!?;•]*$/i;
 /** A record that keeps the person out: "a criminal record may disqualify", "must have no convictions". */
 const KEEPS_OUT = /\b(?:must (?:not )?|no |clean|free of|free from|without|disqualif\w*|unable to|cannot|won['’]t|(?:do|does|will|may|can|are|is) not|never|bar(?:s|red)?|prohibit\w*|ineligible|unless|except)\b[^.;\n]{0,80}$/i;
 
@@ -86,7 +88,7 @@ function onlyFullTime(text: string, at: number): boolean {
 const offers = (text: string, re: RegExp, partTime: boolean): boolean =>
   [...text.matchAll(re)].some((m) => {
     const before = beforeOf(text, m.index);
-    if (DENIED.test(before) || IS_THE_WORK.test(plain(before)) || NOT_AFTER.test(plain(text.slice(m.index + m[0].length, m.index + m[0].length + 60)).slice(0, 45))) return false;
+    if (A_TASK.test(text.slice(text.lastIndexOf('\n', m.index - 1) + 1, m.index)) || DENIED.test(before) || IS_THE_WORK.test(plain(before)) || NOT_AFTER.test(plain(text.slice(m.index + m[0].length, m.index + m[0].length + 60)).slice(0, 45))) return false;
     return !partTime || !onlyFullTime(text, m.index);
   });
 
