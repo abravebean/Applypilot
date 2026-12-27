@@ -438,6 +438,12 @@ describe('an old job under a new date', () => {
     'Posting Date: 01/20/2027',
   ])('keeps the day of its board with "%s"', (text) => expect(postedDay(job(text, '2026-12-23'), TODAY)).toBe('2026-12-23'));
 
+  it('is not a year old when January has the old year in it', () => {
+    const fresh = { ...(job('Job Posting Date: January 6, 2026', '2027-01-06') as object), firstSeen: '2027-01-06', lastSeen: '2027-01-06' } as never;
+    expect(postedDay(fresh, '2027-01-06')).toBe('2027-01-06');
+    expect(isLive(fresh, '2027-01-06')).toBe(true);
+  });
+
   it('has a day when only its text names one, and leaves the list after 60 days', () => {
     expect(postedDay(job('Date posted: December 1, 2026'), TODAY)).toBe('2026-12-01');
     expect(isLive(job('Date posted: December 1, 2026'), TODAY)).toBe(true);
