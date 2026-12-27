@@ -567,6 +567,19 @@ describe('form filler on mock forms', () => {
     await page.close();
   });
 
+  it('answers one box by the question beside it (Lever, Ashby), and finds "Associates" in a list you type in (Greenhouse)', async () => {
+    const page = await open('lone-boxes.html', ready);
+    expect(await seen(page)).toEqual([
+      'Full name | text | required', 'Email | email | required', 'Do you agree to our privacy policy? | checkbox | required', 'Which site can you work at?: Reno | checkbox | required',
+      'Please acknowledge that you have read our privacy notice. | checkbox | required', 'What is your highest level of education? | select | required',
+    ]);
+    await fillButton(page).click();
+    await expect.poll(() => page.getByText(/1 question needs you/).count(), { timeout: 15_000 }).toBe(1);
+    expect(await page.$$eval('input[type=checkbox]', (els) => els.filter((e) => (e as HTMLInputElement).checked).map((e) => e.id))).toEqual(['privacy', 'notice']);
+    expect(await page.textContent('#shown')).toBe('Associates');
+    await page.close();
+  });
+
   it('waits for a page that draws more questions after a choice, so each answer lands in its own box, and answers the new ones (Hireology)', async () => {
     const page = await open('redraws-after-choice.html', ready);
     // The page's own bar is over the bottom corner: the button is above it.

@@ -177,6 +177,9 @@ export function scanForm(): ScannedField[] {
     if (!questionText.trim()) {
       let box: Element | null = el.parentElement;
       while (box && !inputs.every((r) => box!.contains(r))) box = box.parentElement;
+      // One choice alone, inside its own label (Lever): its words are the choice, not the question.
+      const own = inputs.length === 1 ? ownLabel(inputs[0]! as HTMLInputElement) : null;
+      if (own?.contains(el)) box = own.parentElement;
       // Lever puts the question beside the list of answers: look further out, up to the next question.
       const others = (b: Element) => [...b.querySelectorAll<HTMLInputElement>(QUESTION)].some((i) => i.type !== 'hidden' && !inputs.includes(i));
       for (; box && !questionText.trim() && !others(box); box = box.parentElement) {
@@ -394,8 +397,11 @@ export function scanForm(): ScannedField[] {
     // Personio asks "Name" with two boxes, "First" and "Last".
     if (type === 'text' && /^\s*(first|last|middle)[\s*]*$/i.test(rawLabel)) rawLabel = `${clean(rawLabel)} name${starred(rawLabel) || starred(byIds(el, el.closest('[role="group"][aria-labelledby]')?.getAttribute('aria-labelledby') ?? '')) ? ' *' : ''}`;
     // One box under its own question ("Our privacy notice": "I agree"): the box's words alone don't say to what.
-    const legend = type === 'checkbox' ? el.closest('fieldset')?.querySelector('legend') : null;
-    if (legend && clean(textOf(legend)) && legend.parentElement!.querySelectorAll('input, select, textarea').length === 1) {
+    // Lever and Ashby have no legend: the question is a title in the box's own entry.
+    const entry = type === 'checkbox' ? el.closest('.application-question, [data-field-path]') : null;
+    const title = entry?.querySelectorAll('input:not([type="hidden"]), select, textarea').length === 1 ? [...entry.querySelectorAll<HTMLElement>('.application-label, label')].find((l) => !l.contains(el) && !(l as HTMLLabelElement).control) : null;
+    const legend = (type === 'checkbox' ? el.closest('fieldset')?.querySelector('legend') : null) ?? title;
+    if (legend && clean(textOf(legend)) && (legend === title || legend.parentElement!.querySelectorAll('input, select, textarea').length === 1)) {
       const option = clean(rawLabel);
       if (/^(yes|no)\b/i.test(option)) {
         const id = `aab${n++}`;

@@ -3,6 +3,7 @@ import { storyChoices, type SavedStory } from '@applypilot/core/tailoring/story.
 import { rewordedAnswer, suggestAnswers, type Choice } from '@applypilot/core/apply/similar.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm as readForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { degreeSearch } from '@applypilot/core/onboard/education.ts';
 import { markSplit } from '@applypilot/core/apply/split-boxes.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
 import { aboutSomeoneElse, ENTRY, fillSections, planSections } from './sections.ts';
@@ -617,7 +618,7 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
   if (field.menu) {
     if (answer.kind !== 'option' && answer.kind !== 'text') throw new Error('drop-down needs an option');
     const want = answer.value;
-    return pickFromMenu(el, answer.kind === 'option' ? (opts) => opts.find((o) => o === want) : answer.key === 'location' ? cityChoice(field.label, want) : textOptionMatcher(want));
+    return pickFromMenu(el, answer.kind === 'option' ? (opts) => opts.find((o) => o === want) : answer.key === 'location' ? cityChoice(field.label, want) : answer.key === 'degree' ? degreeSearch(want).choose : textOptionMatcher(want));
   }
   if (field.combobox) {
     // Already chosen by the page ("United States" on Paylocity).
@@ -636,6 +637,10 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
     if (answer.kind === 'option') {
       const want = answer.value;
       return pickFromCombo(el, want.replace(/\s*\+\d+$/, '').slice(0, 40), (opts) => opts.find((o) => o === want));
+    }
+    if (answer.kind === 'text' && answer.key === 'degree') {
+      const degree = degreeSearch(answer.value);
+      return pickFromCombo(el, degree.type, degree.choose);
     }
     if (answer.kind === 'text') {
       const loc = answer.key === 'location';

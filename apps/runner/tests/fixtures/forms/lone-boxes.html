@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Apply</title>
+<style>ul{list-style:none} .menu{border:1px solid #ccc} .menu div{padding:4px} ._required_x1::after{content:" *"}</style></head>
+<body><!-- One box under a question of its own, as Lever (first two) and Ashby (third) draw it, and a list that finds "Bachelors" only by its first letters (Greenhouse). -->
+<form><ul>
+<li class="application-question"><label><div class="application-label">Full name<span class="required">✱</span></div><div class="application-field"><input type="text" name="name" required></div></label></li>
+<li class="application-question"><label><div class="application-label">Email<span class="required">✱</span></div><div class="application-field"><input type="email" name="email" required></div></label></li>
+<li class="application-question custom-question"><div><div class="application-label full-width multiple-select"><div class="text">Do you agree to our privacy policy?<span class="required">✱</span></div></div>
+  <div class="application-field full-width required-field"><ul><li><label><input type="checkbox" id="privacy" name="cards[a][field0]" value="Yes"><span class="application-answer-alternative">Yes</span></label></li></ul></div></div></li>
+<li class="application-question custom-question"><div><div class="application-label full-width multiple-select"><div class="text">Which site can you work at?<span class="required">✱</span></div></div>
+  <div class="application-field full-width required-field"><ul><li><label><input type="checkbox" id="site" name="cards[a][field1]" value="Reno"><span class="application-answer-alternative">Reno</span></label></li></ul></div></div></li>
+</ul>
+<div data-field-path="p1"><fieldset class="ashby-application-form-input-checkbox-group"><label class="_heading_x1 _required_x1" for="p1">Please acknowledge that you have read our privacy notice.</label>
+  <div class="opt"><input type="checkbox" id="notice" name="Yes"><label for="notice">Yes</label></div></fieldset></div>
+<div class="select__control"><label for="edu">What is your highest level of education?*</label><span id="shown"></span><input id="edu" role="combobox" aria-required="true" autocomplete="off"></div>
+<button type="submit">Submit application</button></form>
+<script>
+const edu = document.getElementById('edu'), shown = document.getElementById('shown');
+let menu = null;
+const close = () => { menu?.remove(); menu = null; };
+const open = () => {
+  close();
+  menu = document.createElement('div'); menu.className = 'menu'; menu.setAttribute('role', 'listbox');
+  for (const o of ['High School/Equivalent', 'Some college', 'Associates', 'Bachelors', 'Masters'].filter((o) => o.toLowerCase().includes(edu.value.toLowerCase()))) {
+    const d = document.createElement('div'); d.setAttribute('role', 'option'); d.textContent = o;
+    d.addEventListener('mousedown', (e) => e.preventDefault());
+    d.addEventListener('click', () => { edu.value = ''; shown.className = 'select__single-value'; shown.textContent = o; close(); });
+    menu.append(d);
+  }
+  edu.parentElement.append(menu);
+};
+edu.addEventListener('mousedown', open); edu.addEventListener('input', open);
+edu.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+</script><script src="_guard.js"></script></body></html>

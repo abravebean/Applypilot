@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collegeOption } from '../src/onboard/education.ts';
+import { collegeOption, degreeSearch } from '../src/onboard/education.ts';
 import { answerField, type AnswerContext, type FormField } from '../src/apply/questions.ts';
 import { configFromSetup, type PersonSetup } from '../src/onboard/setup.ts';
 
@@ -35,5 +35,17 @@ describe('a college degree among the choices of a form', () => {
     for (const label of ['Highest level of education completed', 'Highest Level of Education Completed:', 'What degree have you earned?']) expect(ask(label, list), label).toBe('Bachelors');
     expect(ask('Do you have a four-year college degree?', ['Yes', 'No'])).toBe('Yes');
     expect(ask('Do you have a four-year degree in engineering?', ['Yes', 'No'])).toBe('unknown');
+  });
+});
+
+describe('a degree in a list you type in', () => {
+  it.each([
+    ["Bachelor's", ['High School', 'Associates', 'Bachelors', 'Masters'], 'Bachelors'],
+    ["Bachelor's", ["Bachelor's Degree", 'Some college, no Bachelor degree'], "Bachelor's Degree"],
+    ["Master's", ['Bachelor’s Degree', 'Master’s Degree'], 'Master’s Degree'],
+    ["Bachelor's", ['Bachelor of Arts', 'Bachelor of Science'], undefined],
+  ])('%s: typing finds the right one of %j', (degree, all, want) => {
+    const { type, choose } = degreeSearch(degree);
+    expect(choose(all.filter((o) => o.toLowerCase().includes(type.toLowerCase())))).toBe(want);
   });
 });

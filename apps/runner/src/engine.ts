@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { answerField, CITY_BOX, type Answer, type AnswerContext, type FormField } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm, textOptionMatcher } from '@applypilot/core/apply/form-scan.ts';
+import { degreeSearch } from '@applypilot/core/onboard/education.ts';
 import { sha256Hex, valuesHash } from '@applypilot/core/apply/application-id.ts';
 import { assertPermit, verifyApproval, type SubmitPermit } from '@applypilot/core/apply/approval.ts';
 import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
@@ -292,6 +293,11 @@ async function fill(page: Page, field: DiscoveredField, answer: Answer): Promise
     if (answer.kind === 'text') {
       // Search-as-you-type (city, school): only an option that clearly is the answer is picked.
       const value = answer.value;
+      if (answer.key === 'degree') {
+        const degree = degreeSearch(value);
+        await pickFromCombo(page, field, degree.type, degree.choose);
+        return;
+      }
       const choose = answer.key === 'location' ? cityOptionMatcher(value) : textOptionMatcher(value);
       await pickFromCombo(page, field, answer.key === 'location' ? value.split(',')[0]!.trim() : value, choose);
       return;
