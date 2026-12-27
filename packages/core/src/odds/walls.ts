@@ -38,7 +38,7 @@ export function wallsFor(job: OddsJob, profile: OddsProfile, ctx: ScoreContext):
   };
   for (const b of findBlockers(classifyLines(job.description), { requiresSponsorship: profile.needsSponsorship })) {
     if (b.kind === 'suspicious' || forgiven[b.kind]) continue; // suspicious wording is scored, not a wall
-    add(b.kind, `${LABEL[b.kind]}: "${quote(b.evidence)}"`);
+    add(b.kind, `${LABEL[b.kind]}${b.residentsToo ? ' or a green card' : ''}: "${quote(b.evidence)}"`);
   }
 
   if (job.country === 'intl') add('location', 'Outside the US');

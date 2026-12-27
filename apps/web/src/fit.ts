@@ -74,7 +74,7 @@ export function postingChecks(description: string, resume?: ResumeFacts): Postin
     .map((b) => {
       const trust = b.kind === 'clearance' && PUBLIC_TRUST.test(b.evidence) && !SECRET_LEVEL.test(description);
       const you = trust ? 'You usually don’t need it to apply: the check starts after an offer.' : compare(b.kind, resume);
-      return { kind: b.kind, title: trust ? 'Asks for a government background check (Public Trust)' : TITLES[b.kind], evidence: shorten(b.evidence), ...(you ? { you } : {}) };
+      return { kind: b.kind, title: trust ? 'Asks for a government background check (Public Trust)' : b.residentsToo ? 'Asks for US citizenship or a green card' : TITLES[b.kind], evidence: shorten(b.evidence), ...(you ? { you } : {}) };
     });
 }
 
