@@ -89,6 +89,8 @@ export function fieldByText(raw: Pick<IndexedJob, 'title' | 'description'>, fiel
   if (field === 'other' && /\bsummer associate\b/i.test(title)) return uses(text, LAW) + uses(text, LAW_SCHOOL) >= 2 ? 'legal' : field;
   if (field === 'product' && RUNS_PROGRAM.test(title)) return uses(text, HOMES_OF_CARE) >= 4 ? 'healthcare' : field;
   if (field === 'operations' && /\b(?:general manager|operations leader|(?:assistant|associate) general manager)\b/i.test(title)) return uses(text, GUESTS) >= 4 ? 'hospitality' : field;
+  // Clears the tables at a restaurant, but washes the cars at a car dealer.
+  if (field === 'admin' && /^\W*service assistant\b/i.test(title)) return uses(text, GUESTS) >= 4 ? 'hospitality' : field;
   return field;
 }
 

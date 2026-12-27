@@ -78,3 +78,25 @@ it.each([
   ['NEO Lower - K-8th Grade Principal', 'lead'], ['2027-2028 Founding Principal', 'lead'], ['2027-28 Vice-Principal of STEM', 'lead'],
   ['Principal Engineer', 'senior'], ['Principal, Private Equity', 'senior'], ['Principal, Architect - Education', 'senior'], ['Principal, Customer Education GTM', 'senior'],
 ] as const)('%s: who heads a school leads it (%s)', (title, level) => expect(levelOf(title)).toBe(level));
+
+it.each([
+  // Towns and counties
+  ['Firefighter, Recruit', 'security'], ['Firefighter/Paramedic', 'healthcare'], ['Fire Inspector/Investigator - Part Time', 'security'], ['Police Trainee', 'security'], ['Chief of Police', 'security'],
+  ['Probationary Deputy 3rd Class', 'security'], ['Deputy Jailer', 'security'], ['Police Records Clerk', 'admin'], ['Emergency Telecommunicator', 'operations'], ['911 Emergency Communications Dispatcher', 'operations'],
+  ['Deputy Public Defender', 'legal'], ['Deputy Assessor', 'operations'], ['Permit Technician', 'admin'], ['Traffic Signal Technician', 'trades'],
+  ['Hearing & Vision Technician 1', 'healthcare'], ['Splash Pad Attendant - Summer Seasonal', 'hospitality'], ['Landfill Manager', 'trades'],
+  // Hospitals and animal shelters
+  ['Central Sterilizing Technician', 'healthcare'], ['Release of Information Technician', 'admin'], ['Building Services Technician', 'trades'], ['Laundry Technician', 'hospitality'], ['Dietary Assistant', 'hospitality'],
+  ['Vet Assistant II', 'healthcare'],
+  // Hotels, casinos, gyms and thrift stores
+  ['Room Inspector', 'hospitality'], ['Building Inspector', 'engineering'], ['Main Banker', 'hospitality'], ['Universal Banker', 'finance'], ['Basketball Court Monitor', 'hospitality'], ['Court Reporter', 'legal'],
+  ['Donation Pricing Associate', 'hospitality'],
+  // Shops, food makers and car dealers
+  ['Customer Service & E-Commerce Supervisor - Full Time', 'hospitality'], ['Customer Service Supervisor', 'support'], ['Team Leader / Team Trainer', 'hospitality'], ['Technical Trainer', 'people'],
+  ['Consumer Safety Inspector', 'qa'], ['2nd Shift QC Technician', 'qa'], ['Safety Technician', 'operations'], ['Building Technician', 'trades'], ['Building Automation Technician', 'engineering'],
+  ['Suspension/Lift Technician', 'trades'], ['Automotive Sales Lot Attendant/Porter', 'trades'], ['Interior Cleaning Specialist', 'trades'], ['Interior Designer', 'design'], ['Quicklane Advisor', 'trades'],
+  ['Wire Harness Assembler with Career Path for Growth', 'trades'], ['Substitute Cafeteria Worker', 'hospitality'], ['Fitness Counselor', 'hospitality'], ['Front Desk/Technician', 'healthcare'],
+  // Banks and colleges
+  ['Member Care Advocate', 'support'], ['Credit Counselor', 'finance'], ['Student Teller', 'finance'], ['Lecturer of Finance', 'education'], ['Civil Engineer Instructor - Adjunct', 'education'],
+  ['Instructional Specialist-CDL Program', 'education'], ['Senior Customer Success Manager, Axon 911', 'support'],
+] as const)('%s is %s, as its employer means it', (title, field) => expect(fieldOf(title)).toBe(field));

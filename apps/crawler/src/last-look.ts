@@ -77,6 +77,12 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['product', any('(?:program|project) scheduler')],
     ['healthcare', any('organ recovery', 'or assistant', 'or support', 'orthopedic or', 'utilization review', 'resident wellness assistant', 'technical assistant - nursing', 'prn tech assistant')],
     ['hospitality', any('grocery bagger')],
+    ['security', any('fire marshal')],
+    ['healthcare', any('vet assistant')],
+    ['legal', any('docket(?:ing)? (?:clerk|assistant|specialist)')],
+    ['hospitality', any("baker'?s assistant", 'grooming assistant', 'dietary assistant')],
+    ['healthcare', any('correctional treatment', '(?:eye ?care|eye care / vision|os doc|specialty) assistant')],
+    ['trades', any('cattle')],
   ],
   data: [
     ['engineering', any('finite element', 'vibration analyst', 'thermal (?:modeling )?analyst')],
@@ -146,6 +152,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', any('exhibit (?:builder|fabrication)', 'technician design and decor')],
     ['software', any('web developer', 'front-?end (?:design systems|architect)', 'web design engineer')],
     ['science', any('design validation & learning')],
+    ['trades', any('cleaning specialist')],
   ],
   education: [
     ['trades', any('maintenance coach', String.raw`process coach\W+tool`)],
@@ -173,6 +180,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', any('cdl instructor', 'school bus (?:trip |delivery )?drivers?')],
     ['hospitality', any(String.raw`production worker \(cook\)`)],
     ['healthcare', any('lactation', 'residential rehab', 'youth residential treatment', 'supportive residential coach')],
+    ['finance', any('student teller')],
+    ['hospitality', any('cashier', 'cafeteria workers?')],
   ],
   engineering: [
     // A box with chips in it is engineering; what runs on it is software.
@@ -208,6 +217,18 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
       'gtm (?:systems |operations )?engineer(?:ing)?', 'site relability', 'distributed systems', 'headless', 'front end accessibility', 'engineering - front end', 'native apps', 'integration engineer 4', 'integrations platform',
       'identity architect', 'aws engineer', 'dspm', 'telemetry engineering', 'goldengate', 'partner platform',
     )],
+    ['security', any('fire inspector', 'fire marshal')],
+    ['education', any('instructor', 'lecturer')],
+    ['healthcare', any('hearing (?:&|and) vision', 'urology', 'sterilizing', 'blood pressure', 'iv technician', 'tissue registry', String.raw`vet(?:erinary)? tech\w*`)],
+    ['operations', any(String.raw`\w*telecommunicator`, 'site safety technician')],
+    ['legal', any('docketing')],
+    ['hospitality', any(String.raw`(?:room|housekeep\w+) inspector`, 'laundry technician')],
+    ['trades', any('building services technician', 'interiors finish', 'traffic signal technician', 'hvac inspector')],
+    ['admin', any('release of information', 'permit technician')],
+    ['qa', any('consumer safety inspector', 'q(?:c|a|a/qc) (?:technician|inspector)', 'fsq technician', 'quality inspectors?')],
+    ['trades', any('(?:lift|property|punch|building|hazwoper|wrapper|bakery|marination|process line|brazing|mercedes[- ]benz certified) technician', 'equipment operator')],
+    ['healthcare', any('(?:mohs|sterile|health service|social services?) technician', String.raw`mammogra\w+`, 'front desk/technician')],
+    ['operations', any('ohs technician', '(?<!public )safety technician')],
   ],
   finance: [
     // A device or a post that controls something, not the head of the books.
@@ -243,6 +264,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', any('sanitation collection', 'energy auditor/technician')],
     ['admin', any('executive partner', 'administrative assistant')],
     ['sales', any('credit executive salesperson')],
+    ['hospitality', any('donation pricing', 'main banker')],
+    ['education', any('lecturer', 'adjunct')],
   ],
   healthcare: [
     ['trades', any('milk hauler', 'floor care (?:manager|person)', 'cast house', 'site material leader', 'materials management dispenser', 'ndt')],
@@ -278,6 +301,11 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', any('pharmacometrics', 'biomarker', 'translational (?:and clinical|scientist|research)', 'clinical pharmacology')],
     ['finance', any('credit and collection', 'refund specialist', 'asset recovery specialist')],
     ['sales', any('provider account manager', 'commercial head', 'rare disease specialist')],
+    ['support', any('member care (?:advocate|advisor|intern|associate|specialist)')],
+    ['finance', any('credit counselor')],
+    ['operations', any('deposit imaging')],
+    ['security', any('police aide')],
+    ['hospitality', any('fitness counselor', 'fitness supervisor')],
   ],
   it: [
     ['marketing', any('demand generation')],
@@ -320,6 +348,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', any(String.raw`cleaning technic\w+`)],
     ['finance', any('relationship strategist')],
     ['software', any('marketing cloud – application', 'experience platform engineering', 'marketing technology engineer', 'tech lead manager')],
+    ['operations', any(String.raw`\w*telecommunicator`, 'emergency communications (?:dispatcher|officer|operator|specialist)')],
+    ['trades', any('assembler', 'certified technicians?')],
   ],
   people: [
     ['healthcare', any('medication aide')],
@@ -344,6 +374,8 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['hospitality', any('strength training')],
     ['healthcare', any('field case manager')],
     ['it', any('system analyst - hr')],
+    ['security', any('fire training', 'firefighter')],
+    ['hospitality', any('team leader / team trainer', 'store trainer')],
   ],
   qa: [
     ['healthcare', any('point of care testing', String.raw`pre-test \(photographer`, 'pharmacy technician', 'pharmacy compounding')],
@@ -470,6 +502,9 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', any('commodity buyer')],
     ['sales', any('support sales manager')],
     ['healthcare', any('mammography')],
+    ['operations', any('police communications', 'emergency communications', '911 (?:operator|dispatcher|call)')],
+    ['hospitality', any('sandwich maker')],
+    ['hospitality', any('customer service (?:&|and) e-?commerce')],
   ],
   trades: [
     ['it', any('application packager')],
@@ -508,6 +543,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['hospitality', any('dishwasher', 'kitchen porter', 'receiving support captain')],
     ['finance', any('surety')],
     ['support', any('service bdc')],
+    ['education', any('instructional specialist')],
   ],
   hospitality: [
     ['trades', any('install helper', 'pile driving', 'tree care', 'drywall', 'tube shop', 'stockroom supervisor', 'tool crib', 'convenience site worker')],
@@ -545,6 +581,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['product', any('appliance product')],
     ['trades', any('industrial cleaning', 'tool room attendant', 'rewind department')],
     ['healthcare', any('supported living')],
+    ['trades', any('lube technician', 'automotive service advisor')],
   ],
   operations: [
     ['security', any('cybersecurity operations', 'dfir', 'security operations')],
@@ -572,6 +609,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['science', any('virologist')],
     ['sales', any('scent consultant')],
     ['legal', any('commercial counsel')],
+    ['healthcare', any('social services? worker')],
   ],
   sales: [
     ['software', any(String.raw`solution engineer \(python\)`, String.raw`solution engineer\b.*\b(?:development|middleware)`, 'software/solutions engineer')],
@@ -594,6 +632,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['security', any('company police')],
     ['admin', any('sales admin(?: assistant)?', 'office & sales support')],
     ['finance', any('corporate actions')],
+    ['trades', any('lot attendant')],
   ],
   product: [
     ['healthcare', any(
@@ -631,6 +670,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', any('accounting', 'accounts payable', 'sox', 'indirect tax', 'business tax', 'underwriting', 'grants? (?:administration|manager)', 'restricted funds')],
     ['trades', any('hvac')],
     ['trades', any('petroleum compliance technician')],
+    ['hospitality', any('basketball court')],
   ],
   other: [
     ['healthcare', any(
@@ -654,5 +694,18 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', /^\W*handler\b/i],
     ['finance', any('acc(?:oun)?ts payable', 'reconciliation specialist')],
     ['trades', any('fac tech')],
+    ['security', any('detective', 'jailer', 'jail officer', 'police', 'bailiff', 'corrections deputy', 'probationary deputy', 'community service officer', 'battalion chief', '(?:wildland|fire) engine captain', 'downtown ranger')],
+    ['healthcare', any('firemedic', 'hearing (?:&|and) vision', '(?:hemato|neuro|dermato|cyto)pathologist', 'dietetics')],
+    ['legal', any('public defender', 'victim[ /-]witness', 'prosecutor')],
+    ['operations', any('deputy assessor', 'building official', 'land use', 'station agent')],
+    ['hospitality', any('splash pad', 'climbing wall', 'gym monitor', 'mutuels?', 'bell staff', 'counter staff', 'dishwashing', 'players club', 'terrain park', 'donation (?:trailer|center|door) attendant')],
+    ['education', any('instructional specialist', 'professor(?:ship)?', '(?:basketball|soccer|sports|volleyball) official')],
+    ['support', any('msr')],
+    ['finance', any('fiscal tech')],
+    ['trades', any('transformer winder', 'weighmaster', 'landfill')],
+    ['admin', any('clerical', 'registration & elections')],
+    ['trades', any(String.raw`parts adv\w+`, '(?:quick ?lane|fast track) (?:advisor|manager)', 'service runner', 'line troubleman', 'palletizer', 'mixing supervisor', 'night selector', 'sorting deck', 'crate builder', String.raw`\w*watchmaker`, 'route delivery', String.raw`groundskeep\w*`, String.raw`slot tech\w*`, 'producci[oó]n general')],
+    ['hospitality', any('dish tech', 'crew opener', 'juice bar', 'slot ambassador', 'caterer')],
+    ['healthcare', any('periodontic', 'optical team')],
   ],
 };
