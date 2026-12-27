@@ -12,10 +12,8 @@ import { promisify } from 'node:util';
 import { indexPostings } from '@applypilot/crawler/src/crawl.ts';
 import { FileStore } from '@applypilot/crawler/src/store.ts';
 import type { Posting, Seed } from '@applypilot/crawler/src/types.ts';
-import { smallLogo } from '../../src/logo-pack.ts';
 
-/** A saved company logo as it is kept, and its small copy: a green square. */
-const LOGO_PNG = 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwAQMAAABtzGvEAAAAA1BMVEUKfVq7wgddAAAADUlEQVQY02NgGAXUBAABUAABp+LaFgAAAABJRU5ErkJggg==';
+/** A saved company logo: a green square. */
 const LOGO_WEBP = 'UklGRkgBAABXRUJQVlA4IDwBAAAwCQCdASowADAAPnEsj0ekoqEhPGCQDglmAILxPipP7dTANsBdgG814AAlQJUEMM8YKYAaFWJJT+hUX7BZPNV6xRVtr4hEQDy7iD0qAy3Me6AAAP6LpF5kMnpT1lum9Pj0a///NgfwR+sbLV/gHxko8Im6xb8Ku+di7vMqnZcU44PF73J1sctaUjnOe9l9EQhtSe+a6rfvVzD7L2dTwIEKCZrCQ/QM/UT3mnNP5X+aC9dtVbeBY69bC/LCO7jdBVw200GFKYBCqrvDgOIAW5ycXecryqeqg14itNZYZ/k8ZGD4Dntjqz1swhsDuW/FR80osANkwwK+qhYm2DXACVzdRrdnjiSlQvxaldGO+BYCZ/cGXtlxhE5aylC2N30/LlNBTK9/74Klu5EGGEkL97miXlyUPa/ErC0KdwAA';
 
 export const EVIL = `<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>`;
@@ -90,10 +88,9 @@ export async function buildFixtureSite(today = new Date().toISOString().slice(0,
   // Two companies have a saved logo; the others show their initials.
   await mkdir(join(state, 'logos'));
   const logos: Record<string, { file: string; checked: string }> = {};
-  for (const [name, file] of [['Hope Health', '00000000000000a1.png'], ['Ledger & Co', '00000000000000b2.png']] as const) {
+  for (const [name, file] of [['Hope Health', '00000000000000a1.webp'], ['Ledger & Co', '00000000000000b2.webp']] as const) {
     logos[name] = { file, checked: today };
-    await writeFile(join(state, 'logos', file), Buffer.from(LOGO_PNG, 'base64'));
-    await writeFile(join(state, 'logos', smallLogo(file)), Buffer.from(LOGO_WEBP, 'base64'));
+    await writeFile(join(state, 'logos', file), Buffer.from(LOGO_WEBP, 'base64'));
   }
   await writeFile(join(state, 'logos', 'logos.json'), JSON.stringify(logos));
   await promisify(execFile)(process.execPath, [join(import.meta.dirname, '../../src/build.ts'), '--state', state, '--out', out, '--today', today], { env: { ...process.env, ...env } });

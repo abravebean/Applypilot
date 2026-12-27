@@ -20,7 +20,7 @@ import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { nameCompanies, NO_NAME, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
-import { packLogos, smallLogo } from './logo-pack.ts';
+import { LOGO_PACK_BYTES, packLogos } from './logo-pack.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, type CompanyRow, moreHtml, rowHtml } from './render.ts';
 import { packAddOn } from './mcp/pack.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
@@ -1238,7 +1238,7 @@ write(
     path: '/bot/',
     body: `<article class="wrap narrow prose"><h1>ApplyPilotBot</h1>
 <p>${NAME}'s crawler identifies itself as <code>ApplyPilotBot</code> with a link to this page.</p>
-<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, Workable and Recruitee provide for listing jobs (on Greenhouse also, once per job, the questions its form asks, to tell how long applying takes), the public job lists on companies' BambooHR and Breezy HR careers sites (and, once per job, that job's own public page there), the public job feeds on companies' Personio and Teamtailor career sites, the public job board APIs behind companies' Gem and Hireology careers pages, the public careers pages of companies on JazzHR and Paylocity (and, once per job, that job's own page), the public job lists of companies' Oracle careers sites (and, once per job, that job's own public record), the public careers sites of companies on iSolved, also called ApplicantPro (and, once per job, that job's own page), the public job lists of school districts on AppliTrack, companies' public Workday career sites, and the careers sites some employers run themselves, such as Target, CVS and Petco (the sitemap each site publishes, and each job's own page). The federal government's jobs come from the search API of USAJOBS, read with a key USAJOBS gave ${NAME} for it and shown under its terms: only announcements open to the public, each with a link to the official one. ${NAME} isn't part of, or endorsed by, the U.S. Office of Personnel Management or any agency. Once per company it also reads the company's public Greenhouse, Lever or Ashby job board page to save the logo shown there; the jobs list serves that copy from this site, so visitors' browsers never ask anyone else for it.</li>
+<ul><li>It reads only public job listings: the public job APIs that Greenhouse, Lever, Ashby, Workable and Recruitee provide for listing jobs (on Greenhouse also, once per job, the questions its form asks, to tell how long applying takes), the public job lists on companies' BambooHR and Breezy HR careers sites (and, once per job, that job's own public page there), the public job feeds on companies' Personio and Teamtailor career sites, the public job board APIs behind companies' Gem and Hireology careers pages, the public careers pages of companies on JazzHR and Paylocity (and, once per job, that job's own page), the public job lists of companies' Oracle careers sites (and, once per job, that job's own public record), the public careers sites of companies on iSolved, also called ApplicantPro (and, once per job, that job's own page), the public job lists of school districts on AppliTrack, companies' public Workday career sites, and the careers sites some employers run themselves, such as Target, CVS and Petco (the sitemap each site publishes, and each job's own page). The federal government's jobs come from the search API of USAJOBS, read with a key USAJOBS gave ${NAME} for it and shown under its terms: only announcements open to the public, each with a link to the official one. ${NAME} isn't part of, or endorsed by, the U.S. Office of Personnel Management or any agency. Once per company it also reads the company's public careers page on Greenhouse, Lever, Ashby, Paylocity, BambooHR, Hireology, Recruitee, Teamtailor, Personio, Breezy HR or JazzHR, or one job's page on its own careers site, to save the logo shown there; this site serves that copy, so visitors' browsers never ask anyone else for it.</li>
 <li>It learns which companies have a board from public job lists and from Common Crawl's public web index (the index files on data.commoncrawl.org, not the companies' sites), and from the sitemaps JazzHR, Hireology and iSolved publish. Employers' own careers sites are picked by hand.</li>
 <li>It checks <code>robots.txt</code> on every host it reads and skips anything disallowed for <code>ApplyPilotBot</code> or for all crawlers. If robots.txt can't be read, it waits until the next night. The one exception is the USAJOBS API, whose robots.txt keeps out crawlers without a key: ${NAME} has one.</li>
 <li>It reads each company’s list of jobs once a day, or twice when it still has job pages to read, and each job’s own page or list of form questions once (on employers' own careers sites again every two weeks, and on Oracle's largest boards again each day once a job drops off the part of the list we read, to see that the job is still open), and opens one job of each company on Ashby and Greenhouse about once a week, to see that its link works, with pauses between requests: at most two requests in flight per job-board provider (four across Oracle, where every employer has its own site), one request every 3 seconds across all Workday sites, and one a second on each employer's own careers site. It backs off when a server is busy or rate-limits it: a provider that keeps rate-limiting is left alone for the rest of the night (some, like Workable and BambooHR, first rest ten minutes and continue at half the pace).</li>
@@ -1301,11 +1301,20 @@ writeFileSync(join(out, 'style.css'), (await transform(readFileSync(join(here, '
 if (usedLogos.size) {
   mkdirSync(join(out, 'logos'), { recursive: true });
   for (const f of usedLogos) cpSync(join(stateDir, 'logos', f), join(out, 'logos', f));
-  // All of them, small, in one file: for lists made from a resume, where asking for each would tell which jobs matched.
-  const small = [...usedLogos].map((f) => [f, join(stateDir, 'logos', smallLogo(f))] as const).filter(([, at]) => existsSync(at));
-  const pack = packLogos(small.map(([f, at]) => [f, readFileSync(at)]));
-  writeFileSync(join(out, 'data', 'logos.js'), pack);
-  console.log(`logos: ${small.length} in one file, ${Math.round(pack.length / 1024)} KB`);
+  // Together in one file, the companies with the most jobs first, up to a size a page can load: for lists made from a
+  // resume, where asking for each would tell which jobs matched.
+  const jobsWith = new Map<string, number>();
+  for (const j of jobs) if (j.logo?.endsWith('.webp')) jobsWith.set(j.logo, (jobsWith.get(j.logo) ?? 0) + 1);
+  const together: Array<[string, Uint8Array]> = [];
+  let room = LOGO_PACK_BYTES;
+  for (const [f] of [...jobsWith].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+    const body = readFileSync(join(stateDir, 'logos', f));
+    if ((room -= body.length) < 0) break;
+    together.push([f, body]);
+  }
+  writeFileSync(join(out, 'data', 'logos.js'), packLogos(together));
+  const covered = together.reduce((n, [f]) => n + jobsWith.get(f)!, 0);
+  console.log(`logos: ${together.length} in one file, ${Math.round((LOGO_PACK_BYTES - Math.max(room, 0)) / 1024)} KB, for ${fmt(covered)} of the ${fmt(jobs.filter((j) => j.logo).length)} jobs with one`);
 }
 
 lap('pages');

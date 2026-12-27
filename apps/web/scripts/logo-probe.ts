@@ -10,26 +10,6 @@ import { FileStore, isLive } from '@applypilot/crawler/src/store.ts';
 import type { Seed } from '@applypilot/crawler/src/types.ts';
 import { boardPage, logoUrl } from './fetch-logos.ts';
 
-/** Pages that may show the logo, for systems `boardPage` doesn't know yet. */
-function guesses(seed: Seed): string[] {
-  const s = encodeURIComponent(seed.slug);
-  switch (seed.ats) {
-    case 'bamboohr': return [`https://${s}.bamboohr.com/careers/company-info`, `https://${s}.bamboohr.com/careers`];
-    case 'breezy': return [`https://${s}.breezy.hr/`];
-    case 'recruitee': return [`https://${s}.recruitee.com/`];
-    case 'teamtailor': return [`https://${s}.teamtailor.com/`];
-    case 'jazzhr': return [`https://${s}.applytojob.com/apply`];
-    case 'paylocity': return [`https://recruiting.paylocity.com/recruiting/jobs/All/${s}`];
-    case 'workable': return [`https://apply.workable.com/api/v1/accounts/${s}`, `https://apply.workable.com/${s}/`];
-    case 'gem': return [`https://jobs.gem.com/${s}`];
-    case 'hireology': return [`https://careers.hireology.com/${s}`];
-    case 'isolved': return [`https://${seed.host}/jobs/`];
-    case 'personio': return [`https://${seed.host ?? `${s}.jobs.personio.de`}/`];
-    case 'workday': return [`https://${seed.host}/${encodeURIComponent(seed.slug.split('/')[1] ?? '')}/assets/logo`];
-    default: return [];
-  }
-}
-
 const args = process.argv.slice(2);
 const flag = (n: string, d: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1]! : d);
 const today = new Date().toISOString().slice(0, 10);
@@ -60,16 +40,13 @@ const robots = new Robots(await store.readRobots(), today, async (url) => {
 for (const all of picked.values()) {
   for (let i = 0; i < each && i < all.length; i++) {
     const { key, seed, url } = all[Math.floor((i * all.length) / Math.min(each, all.length))]!;
-    const page = boardPage(key);
-    const tries = page ? [page] : guesses(seed);
-    // A system we have no page for: the first job's own page.
-    for (const at of tries.length ? tries : [url]) {
+    for (const at of [boardPage(seed, url) ?? url]) {
       try {
         if (!(await robots.allows(at))) { console.log(`${key} ${at}: robots.txt says no`); continue; }
         const res = await http.request(at, { headers: { Accept: '*/*' } });
         const type = res.headers.get('content-type') ?? '';
         const text = /^image/.test(type) ? '' : await res.text();
-        console.log(`${key} ${at}: ${res.status} ${type} ${text.length} letters; found ${logoUrl(text, at)}`);
+        console.log(`${key} ${at}: ${res.status} ${type} ${text.length} letters; found ${logoUrl(text, res.url || at, seed.ats)}`);
         const seen = [...(text.match(/<img\b[^>]{0,400}>/gi) ?? []).slice(0, 4), ...(text.match(/<meta[^>]*(?:og:image|twitter:image)[^>]*>/gi) ?? []).slice(0, 2), ...(text.match(/<link[^>]*icon[^>]*>/gi) ?? []).slice(0, 2), ...(text.match(/"[^"]{0,30}logo[^"]{0,30}"\s*:\s*"[^"]{0,200}"/gi) ?? []).slice(0, 4)];
         for (const s of seen) console.log(`    ${s.replace(/\s+/g, ' ').slice(0, 260)}`);
       } catch (err) {

@@ -1,12 +1,12 @@
+/** The most the file may hold: about 4,500 logos. */
+export const LOGO_PACK_BYTES = 4_000_000;
+
 /**
  * Every company logo in one file, for lists made from a visitor's resume or saved jobs. Asking for one logo at a time
  * would tell the host which companies matched; this file is the same for everybody.
  *
  * Its first 4 bytes are the length of a JSON list `[[name, size], …]`; the pictures follow in that order.
  */
-/** The small copy of a saved logo, made by fetch-logos.ts beside it. */
-export const smallLogo = (file: string): string => file.replace(/\.\w+$/, '.small.webp');
-
 export function packLogos(files: ReadonlyArray<readonly [name: string, body: Uint8Array]>): Uint8Array {
   const head = new TextEncoder().encode(JSON.stringify(files.map(([name, body]) => [name, body.length])));
   const out = new Uint8Array(4 + head.length + files.reduce((n, [, body]) => n + body.length, 0));

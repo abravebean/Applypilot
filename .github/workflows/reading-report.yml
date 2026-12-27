@@ -58,7 +58,7 @@ jobs:
         run: node --max-old-space-size=6144 apps/web/scripts/text-room.ts --state .crawl-state
       - name: Logos
         if: steps.restore.outputs.cache-matched-key != '' && inputs.check == 'logos'
-        run: node --max-old-space-size=6144 apps/web/scripts/logo-probe.ts --state .crawl-state
+        run: bash apps/web/scripts/zz-sheet.sh
       - name: Live pages
         if: inputs.check == 'live-pages'
         env: { SEED: '${{ inputs.seed }}', FIND: '${{ inputs.find }}' }
