@@ -18,7 +18,7 @@ const job = ({ id = '186', title = 'Bus Driver', type = "<span class='normal'>Tr
   `<p align=center id='p${id}_h'><span class='ListHeader'>Openings as of 12/26/2026<br/></span></p><ul class='postingsList' id='p${id}_'><table class='title'><tr><td id='wrapword' style='width: 950px;'>${title}</td><td><span class='title2'> JobID: ${id} <input type='button' value=' Apply ' onclick="${apply}'${id}','x')" /></span></td></tr></table><div style='position:relative;'><li><span class='label'>Position Type:</span><br/>&nbsp;&nbsp;${type}<br/><br/></li>${line('Date Posted', posted)}${line('Location', at)}${more}<span>&nbsp&nbsp</span>${folded ? `<span class="label" >Additional Information: &nbsp;</span><span class="normal"><a href="javascript:void(toggle_block('DescriptionText${id}_'))"><u>Show/Hide</u></a></span><br/><span id='DescriptionText${id}_' style='display:none;'>` : ''}<span class="normal">${text}</span><br /><img src='https://www.applitrack.com/clear.gif' height=8><br /></span><br/><div class='label' align='right'><a href='#'>Email To A Friend</a></div></div></ul>`;
 const script = (...jobs: string[]) => `function a(){return 'x'}\ndocument.write('<div>');\n${jobs.map((j) => `document.write('${j.replace(/'/g, "\\'")}');`).join('\n')}`;
 const read = (...jobs: Shape[]) => parseAppliTrack(script(...jobs.map(job)), 'pinehollow', { name: 'Pine Hollow School District', place: 'Milford, PA' }, TODAY);
-const page = (town: string) => `<title>Pine Hollow School District - Frontline Recruitment</title><li>Springfield, IL 62701</li><ul id="contactInfo" class="menu"> <li><a href='http://x.example' target='_blank'>Pine Hollow School District</a></li><li><a href='https://maps.google.com/?q=loc:1 Main' target='_blank'>1 Main Street </a><li>${town}</li></ul>`;
+const page = (town: string, street = '1 Main Street') => `<title>Pine Hollow School District - Frontline Recruitment</title><li>Springfield, IL 62701</li><ul id="contactInfo" class="menu"> <li><a href='http://x.example' target='_blank'>Pine Hollow School District</a></li><li><a href='https://maps.google.com/?q=loc:1 Main' target='_blank'>${street} </a><li>${town}</li></ul>`;
 
 describe('AppliTrack, where school districts post jobs', () => {
   it('joins what the script writes, across quotes and calls', () => {
@@ -59,6 +59,12 @@ describe('AppliTrack, where school districts post jobs', () => {
     expect(parseDistrict(page("Coeur d'Alene, ID 83814")).place).toBe("Coeur d'Alene, ID");
     expect(parseDistrict(page('El Paso , Tx 79928')).place).toBe('El Paso, TX');
     expect(parseDistrict(page('Melfort, SK S0E1A')).place).toBe('Melfort, SK, Canada');
+    // The page breaks some addresses inside the town's name.
+    expect(parseDistrict(page('Hill, NC 27516', 'Pine Hollow Schools 750 S Merritt Mill Rd Chapel')).place).toBe('Chapel Hill, NC');
+    expect(parseDistrict(page('Paul, MN 55130', '471 Magnolia Avenue E. St.')).place).toBe('St. Paul, MN');
+    expect(parseDistrict(page('CITY, TX 79323', '501 MUSTANG DRIVE DENVER')).place).toBe('Denver City, TX');
+    expect(parseDistrict(page('City, UT 84101', '1 Main Street Salt Lake')).place).toBe('Salt Lake City, UT');
+    expect(parseDistrict(page('Haven, CT 06511', '1 Chapel Road Lower')).place).toBe('Haven, CT');
     expect(parseDistrict(page('Milford, ZZ 18337')).place).toBeUndefined();
     expect(parseDistrict('<title>Pine Hollow - Frontline Recruitment</title><li>Springfield, IL 62701</li>')).toEqual({ name: 'Pine Hollow' });
   });
@@ -75,6 +81,12 @@ describe('AppliTrack, where school districts post jobs', () => {
     expect(again).toEqual(first);
     expect(asked).toHaveLength(3);
     expect(indexPostings(seed, first, null, TODAY).jobs[0]).toMatchObject({ company: 'Pine Hollow School District', states: ['PA'], country: 'us' });
+  });
+
+  it('asks again while no map knows the saved town, and keeps it when the page is down', async () => {
+    const at = (answer: () => Response) => applitrack(seed, { http: { request: async (url: string) => (url.includes('Output.asp') ? new Response(script(job())) : answer()) } as never, now: new Date(`${TODAY}T12:00:00Z`), siteId: 'Hill, NC', knownCompany: 'Pine Hollow School District' });
+    expect((await at(() => new Response(page('Hill, NC 27516', '750 S Merritt Mill Rd Chapel')))).siteId).toBe('Chapel Hill, NC');
+    expect((await at(() => { throw new HttpError(503, 'x', 'no'); })).siteId).toBe('Hill, NC');
   });
 
   it('keeps the jobs of a district whose page leads elsewhere, but tries again after an outage', async () => {

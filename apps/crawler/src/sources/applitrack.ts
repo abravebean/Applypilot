@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { HttpError } from '@applypilot/core/discovery/http.ts';
 import { htmlToText } from '@applypilot/core/discovery/normalize.ts';
+import { readCities, spotOf, type CityFile, type Spot } from '../../../web/src/near.ts';
 import { MAX_AGE_DAYS } from '../store.ts';
 import type { BoardRead, Posting, Seed } from '../types.ts';
 import type { ReadContext } from './index.ts';
@@ -9,7 +11,7 @@ import type { ReadContext } from './index.ts';
  * AppliTrack (Frontline Recruiting and Hiring), where about 1,900 US school districts post their jobs: teachers, aides,
  * bus drivers, cooks, custodians, nurses. A district's page loads one script that writes every open job with its text,
  * so a visit is one request. The script names the school, never the town, so the town comes from the address at the foot
- * of the district's page, read once and kept with the board.
+ * of the district's page, read once and kept with the board (and read again while no map knows the town).
  */
 const ROOT = 'https://www.applitrack.com';
 const MONTH_DAY_YEAR = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/;
@@ -41,6 +43,17 @@ const isoDay = (text: string | undefined): string | null => {
 /** "GAINESVILLE" → "Gainesville"; a town written the usual way is left alone. */
 const townName = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s.'-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()) : t);
 
+let cities: Map<string, Spot> | undefined;
+const onTheMap = (place: string): boolean =>
+  spotOf((cities ??= readCities(JSON.parse(readFileSync(new URL('../../../web/data/us-cities.json', import.meta.url), 'utf8')) as CityFile)), place) !== undefined;
+
+/** The page breaks some addresses inside the town's name: "750 S Merritt Mill Rd Chapel </a><li>Hill, NC 27516" is Chapel Hill. */
+function wholeTown(town: string, state: string, lineBefore: string): string {
+  if (onTheMap(`${town}, ${state}`)) return town;
+  const words = lineBefore.split(' ');
+  return [1, 2].map((n) => `${townName(words.slice(-n).join(' '))} ${town}`).find((longer) => onTheMap(`${longer}, ${state}`)) ?? town;
+}
+
 /** The district's name and town, from the address at the foot of its page ("<li>Milford, PA 18337</li>"). */
 export function parseDistrict(html: string): { name?: string; place?: string } {
   const foot = html.slice(Math.max(0, html.indexOf('id="contactInfo"')));
@@ -49,7 +62,10 @@ export function parseDistrict(html: string): { name?: string; place?: string } {
   const at = html.includes('id="contactInfo"') ? /<li>\s*([^<>,\d]{2,40}?)\s*,\s*([A-Z]{2})\.?\s*(?:(\d{5})|([A-Z]\d[A-Z])|<)/i.exec(foot) : null;
   const state = at?.[2]!.toUpperCase() ?? '';
   const known = at?.[4] ? CANADA.test(state) : Boolean(STATE_NAMES[state]);
-  return { ...(name ? { name } : {}), ...(at && known ? { place: `${townName(plain(at[1]!))}, ${state}${at[4] ? ', Canada' : ''}` } : {}) };
+  if (!at || !known) return name ? { name } : {};
+  const said = townName(plain(at[1]!));
+  const town = at[4] ? said : wholeTown(said, state, plain(foot.slice(foot.lastIndexOf('<a', at.index), at.index)));
+  return { ...(name ? { name } : {}), place: `${town}, ${state}${at[4] ? ', Canada' : ''}` };
 }
 
 const CANADA = /^(?:AB|BC|MB|N[BLSTU]|ON|PE|QC|SK|YT)$/;
@@ -112,13 +128,14 @@ export async function applitrack(seed: Seed, { http, now, knownCompany, siteId }
   const cutoff = new Date(now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const recent = (all: Posting[]) => all.filter((p) => !p.postedAt || p.postedAt >= cutoff);
   let district = { ...(knownCompany ? { name: knownCompany } : {}), ...(siteId ? { place: siteId } : {}) } as { name?: string; place?: string };
-  if (!district.place && recent(parseAppliTrack(js, seed.slug, district, today)).length) {
+  const settled = district.place && (district.place.endsWith(', Canada') || onTheMap(district.place));
+  if (!settled && recent(parseAppliTrack(js, seed.slug, district, today)).length) {
     try {
       const page = await http.request(`${ROOT}/${encodeURIComponent(seed.slug)}/onlineapp/default.aspx`, { headers: { Accept: 'text/html' }, redirect: 'manual' });
       district = { ...district, ...parseDistrict(await page.text()) };
     } catch (err) {
       // A few districts send this page elsewhere: their jobs are still theirs, with no town.
-      if (!(err instanceof HttpError && err.status < 500 && err.status !== 429)) throw err;
+      if (!district.place && !(err instanceof HttpError && err.status < 500 && err.status !== 429)) throw err;
     }
   }
   return { ...(district.name ? { company: district.name } : {}), ...(district.place ? { siteId: district.place } : {}), postings: recent(parseAppliTrack(js, seed.slug, district, today)) };

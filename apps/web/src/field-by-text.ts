@@ -105,6 +105,11 @@ const ANY_RANK = /\b(?:shift (?:supervisor|lead(?:er)?|manager)|house manager|ma
 const AT_A_SHOP = /\b(?:restaurants?|food|kitchen|culinary|dietary|nutrition|hotel|housekeep\w*|store|retail|bar|caf[eé]|dining|guest|beverage|banquets?|catering|cook|club|spa|golf|casino|merchandis\w*|cashier|deli|bakery|grocery|events?|concessions?|laundry|fitness|gym|pool|recreation|shop|parking|valet|tim hortons|studio|front office)\b/i;
 /** Who runs a branch or a district: of a gym or a restaurant chain, or of a bank. */
 const RUNS_PLACES = /^\W*(?:assistant )?(?:general|district|area|regional|branch) manager\b/i;
+/** A technician of no named trade ("Pathology Technician", "Intervention Technician") is taken for an engineer's, until the employer turns out to care for people. */
+const TECHNICIAN = /\b(?:technicians?|tech)\b/i;
+const OF_A_TRADE = /\b(?:engineer\w*|electr\w*|mechanic\w*|controls?|survey\w*|automation|instrument\w*|calibration|bio ?med\w*|aviation|aircraft|information (?:services|systems|technology)|equipment|hvac|network|software|cad|drafting|environmental|buildings?|facilit\w*|field service|materials testing|telecom\w*|audio|video|av|av\/it|low voltage|water)\b/i;
+/** Who signs patients in or files births at a hospital; at a school or college a registrar is a teacher's colleague. */
+const REGISTRAR = /\bregistrars?\b/i;
 /**
  * "Team Leader" at a drive-in, "Supervisor" at a home for people with disabilities: a title that names no kind of work
  * takes the one its employer nearly always hires for (four in five of at least five other jobs). "Front Desk" is a hotel's
@@ -123,12 +128,18 @@ export function fieldByEmployer<T extends { company: string; title: string; fiel
     const desk = j.field === 'hospitality' && DESK.test(j.title);
     const rank = j.field === 'hospitality' && !desk && ANY_RANK.test(j.title) && !AT_A_SHOP.test(j.title);
     const runs = j.field === 'operations' && RUNS_PLACES.test(j.title);
-    const kinds = j.field === 'other' || desk || rank || runs ? hires.get(j.company) : undefined;
+    const tech = j.field === 'engineering' && TECHNICIAN.test(j.title) && !OF_A_TRADE.test(j.title);
+    const signsIn = j.field === 'education' && REGISTRAR.test(j.title);
+    const kinds = j.field === 'other' || desk || rank || runs || tech || signsIn ? hires.get(j.company) : undefined;
     if (!kinds) continue;
     const all = [...kinds.values()].reduce((sum, n) => sum + n, 0);
     const [field, most] = [...kinds].reduce((a, b) => (b[1] > a[1] ? b : a));
     if (all < VAGUE_LEFT) continue;
     const share = most / all;
+    if (tech || signsIn) {
+      if (field === 'healthcare' && share >= CLINIC_DESK) found.set(j, signsIn ? 'admin' : field);
+      continue;
+    }
     const taken = desk
       ? field === 'healthcare' && share >= CLINIC_DESK
       : rank

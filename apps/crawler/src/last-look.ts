@@ -229,6 +229,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['trades', any('(?:lift|property|punch|building|hazwoper|wrapper|bakery|marination|process line|brazing|mercedes[- ]benz certified) technician', 'equipment operator')],
     ['healthcare', any('(?:mohs|sterile|health service|social services?) technician', String.raw`mammogra\w+`, 'front desk/technician')],
     ['operations', any('ohs technician', '(?<!public )safety technician')],
+    ['trades', any('electrical foreperson', String.raw`electrical assembly \S+ wiring`, 'assembly associate')],
   ],
   finance: [
     // A device or a post that controls something, not the head of the books.
@@ -306,6 +307,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['operations', any('deposit imaging')],
     ['security', any('police aide')],
     ['hospitality', any('fitness counselor', 'fitness supervisor')],
+    ['education', any('(?:recess|playground|hallway) monitor', 'noon aide')],
   ],
   it: [
     ['marketing', any('demand generation')],
@@ -544,6 +546,7 @@ export const LAST_LOOK: Partial<Record<Field, Array<[Field, RegExp]>>> = {
     ['finance', any('surety')],
     ['support', any('service bdc')],
     ['education', any('instructional specialist')],
+    ['hospitality', any('line cooks?', 'prep cooks?', 'busser', 'bartender', 'dishwasher', 'sous chef')],
   ],
   hospitality: [
     ['trades', any('install helper', 'pile driving', 'tree care', 'drywall', 'tube shop', 'stockroom supervisor', 'tool crib', 'convenience site worker')],
