@@ -12,7 +12,9 @@ describe('a search with slips in it', () => {
     for (const q of ['software engineer', 'rn', 'rm icu', 'zzzzzzz', 'c++', '401k', '', '日本語', 'elder']) expect(respell(q, seen), q).toBeNull();
   });
   it('a slip many titles share is still one, and a word with a common neighbour or another form is not', () => {
-    const list = new Map([['customer', 9000], ['costumer', 12], ['costumers', 8], ['practitioner', 5000], ['practioner', 7], ['managers', 20], ['manager', 9000], ['nurse', 9000], ['purse', 6], ['service', 9000], ['trainers', 40], ['trainer', 900], ['engineering', 100], ['engineer', 9000]]);
+    const list = new Map([['customer', 5000], ['costume', 14], ['costumes', 7], ['costumer', 12], ['costumers', 8], ['practitioner', 5000], ['practioner', 7], ['managers', 20], ['manager', 9000], ['nurse', 9000], ['purse', 6], ['service', 9000], ['trainers', 40], ['trainer', 900], ['engineering', 100], ['engineer', 9000]]);
+    expect(respell('costumer service', list)).toBe('customer service');
+    list.set('costumer', 1); // too rare to be known: the nearest word is "costume"
     expect(respell('costumer service', list)).toBe('customer service');
     expect(respell('nurse practioner', list)).toBe('nurse practitioner');
     for (const q of ['managers', 'purse', 'trainers', 'engineering']) expect(respell(q, list), q).toBeNull();

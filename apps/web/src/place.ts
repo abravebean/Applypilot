@@ -9,6 +9,8 @@ import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { cityKey, milesBetween, readCities, spotOf, type CityFile } from './near.ts';
 
 const CITIES = readCities(JSON.parse(readFileSync(new URL('../data/us-cities.json', import.meta.url), 'utf8')) as CityFile);
+/** Where a town on the list is; undefined for a place no list has. */
+export const townSpot = (place: string) => spotOf(CITIES, place);
 const CODE = new Map(Object.entries(STATE_NAMES).flatMap(([code, name]) => [[code.toLowerCase(), code], [name.toLowerCase(), code]] as Array<[string, string]>));
 
 /** Names people use for a city that the list has under another. */

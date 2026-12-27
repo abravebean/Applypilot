@@ -605,22 +605,36 @@ const withoutHours = (head: string): string => (new RegExp(`^${WHEN}$`, 'i').tes
 const RANK_ONLY = /^(?:(?:senior|sr\.?|junior|associate|assistant|executive|managing|regional|area|general|deputy|group|global|district|branch|division|department|shift|team|store|staff|principal|lead|vice|field|technical|corporate)\s+)*(?:director|manager|president|vp|svp|evp|avp|head|chief|associate|assistant|analyst|specialist|coordinator|consultant|advisor|administrator|supervisor|lead(?:er)?|partner|intern(?:ship)?|trainee|engineer|technician|representative|officer|scientist|fellow|staff|member|professional|expert)$/i;
 export const isRankOnly = (role: string): boolean => RANK_ONLY.test(role);
 
-/** Onward from one job: the list of others like it, by title (or by category when the title is only a rank), around the same city. */
-export function moreLike(j: Pick<Job, 'title' | 'field' | 'place' | 'states' | 'workplace' | 'country'>): { label: string; query: string } {
-  const role = roleOf(j.title);
+/** One search to offer beside a job, when not simply its own title around its town: what to look for, and `wide` for the whole state. */
+export interface More {
+  role?: string;
+  /** The kind of work instead of a title. */
+  field?: true;
+  wide?: true;
+}
+
+/**
+ * Onward from one job: the list of others like it, by title (or by category when the title is only a rank), around the
+ * same city. `more-like.ts` says at build time when another search finds more.
+ */
+export function moreLike(j: Pick<Job, 'title' | 'field' | 'place' | 'states' | 'workplace' | 'country'>, more: More = {}): { label: string; query: string } {
+  const role = more.field ? '' : (more.role ?? roleOf(j.title));
   const byRole = role && !isRankOnly(role);
   const p = new URLSearchParams(byRole ? { role } : j.field === 'other' ? {} : { field: j.field });
   const jobs = byRole ? `${role} jobs` : j.field === 'other' ? 'jobs' : `${FIELD_LABELS[j.field]} jobs`;
+  const state = more.wide && j.place ? j.place.slice(-2) : j.states.length === 1 ? j.states[0]! : '';
   p.set('sort', 'new');
   if (j.country === 'intl') p.set('region', 'any');
   if (j.workplace === 'remote') p.set('workplace', 'remote');
-  else if (j.place) {
+  else if (j.place && !more.wide) {
     p.set('place', j.place);
     p.set('within', String(NEARBY));
-  } else if (j.states.length === 1) p.set('state', j.states[0]!);
-  const where = j.workplace === 'remote' ? '' : j.place ? ` near ${j.place}` : j.states.length === 1 ? ` in ${STATE_NAMES[j.states[0]!] ?? j.states[0]}` : '';
+  } else if (state) p.set('state', state);
+  const where = j.workplace === 'remote' ? '' : j.place && !more.wide ? ` near ${j.place}` : state ? ` in ${STATE_NAMES[state] ?? state}` : '';
   return { label: `More ${j.workplace === 'remote' ? 'remote ' : ''}${jobs}${where}`, query: `?${p.toString()}` };
 }
+/** The links under a posting. */
+export const moreLinks = (j: Parameters<typeof moreLike>[0] & { more?: More[] }): Array<{ label: string; query: string }> => (j.more ?? [{}]).map((m) => moreLike(j, m));
 const ROLE_RE = new Map<string, RegExp>();
 const roleRe = (r: string) => {
   let re = ROLE_RE.get(r);
@@ -662,13 +676,17 @@ function placeOf(text: string, w: string, needle: string): number {
   if (not) while (i >= 0 && not.test(wordRound(text, i + (needle[0] === ' ' ? 1 : 0)))) i = text.indexOf(needle, i + needle.length);
   return i;
 }
+/** "Nurses", "drivers", "internships": people name the work in the plural, titles hardly ever do. Not "sales" or "operations", which are words of their own. */
+const PEOPLE = /^(?=.{5})(?:.*(?:er|or|ist|ian|ant|ent|ship)|nurse|aide|clerk|cook|chef|maid|guard|tutor|coach|tech|intern|pilot|barista|mechanic)s$/;
+const singular = memo((w: string): string | null => (PEOPLE.test(w) ? w.slice(0, -1) : null));
 /** The word is in the job's title, company or place (or is a short form of words there). */
 const inListing = (j: Job, w: string): boolean => {
   const { text } = haystack(j);
   // A short form is that word only ("ux" is not in "Luxury", "it" not in "Item"). Other words match from their start,
   // as they are typed; a long one also inside another ("sitter" in "Babysitter", but not "dog" in "Datadog").
   const own = w.length <= 3 && SYNONYMS[w] ? text.includes(` ${w} `) : placeOf(text, w, ` ${w}`) >= 0 || (w.length >= 5 && placeOf(text, w, w) >= 0);
-  return own || (alsoCalled(w)?.some((s) => named(j, text, s) >= 0) ?? false) || (partsOf(w)?.every((p) => inListing(j, p)) ?? false);
+  const one = singular(w);
+  return own || (one !== null && text.includes(` ${one} `)) || (alsoCalled(w)?.some((s) => named(j, text, s) >= 0) ?? false) || (partsOf(w)?.every((p) => inListing(j, p)) ?? false);
 };
 /** A job's name with its words apart ("Nurse Practitioner or Physician Assistant" for "nurse assistant") is likely another job. */
 const APART = 0.5;
@@ -857,7 +875,7 @@ function findIn(j: Job, query: Query): string[] | typeof NOT_FOUND {
 /** What a listing has to hold for `inListing` to say yes to a word: one of these, or every one of `parts`. */
 interface Needles { any: string[]; parts: string[] | null }
 const needlesOf = memo((w: string): Needles => ({
-  any: [w.length <= 3 && SYNONYMS[w] ? ` ${w} ` : w.length >= 5 ? w : ` ${w}`, ...(alsoCalled(w) ?? []).map((s) => ` ${s.replace('@', '')}`)],
+  any: [w.length <= 3 && SYNONYMS[w] ? ` ${w} ` : w.length >= 5 ? w : ` ${w}`, ...(singular(w) ? [` ${singular(w)} `] : []), ...(alsoCalled(w) ?? []).map((s) => ` ${s.replace('@', '')}`)],
   parts: partsOf(w),
 }));
 /** Marks (1) each job of a stretch that may have the word; jobs it leaves out can't. */
