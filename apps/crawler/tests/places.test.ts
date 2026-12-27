@@ -195,6 +195,20 @@ describe('drivers and cashiers a board calls hybrid', () => {
   ] as const)('a board says remote, the posting: %s', (text, want) => expect(settleWorkplace('Manager', text, 'remote')).toBe(want));
   it('"based at physical location and is not a remote position" is on-site', () =>
     expect(settleWorkplace('Diesel Mechanic', 'This position will be based at physical location and is not a remote position.', 'remote')).toBe('onsite'));
+  it.each([
+    'Location-based hybrid policy: Currently, we expect all staff to be in one of our offices at least 25% of the time.',
+    'We operate as a hybrid workplace to ensure our people can create a work-life harmony that best fits them.',
+    '(Hybrid)\nDescription\nAs a Business Analyst on our team, you will write.',
+    'LOCATION\nHybrid in Palo Alto, California, United States.',
+    'Job Title - Bridge Engineer\nJob Type – Hybrid',
+    'Candidates must reside within 50 miles. Overtime may be required. Hybrid. Pay is by experience.',
+    'This is a Full-Time Hybrid opportunity based in San Francisco',
+  ])('a board that names no way of working, the posting: %s', (text) => {
+    expect(settleWorkplace('Business Analyst', text, 'onsite')).toBe('hybrid');
+    expect(settleWorkplace('Diesel Mechanic', text, 'onsite')).toBe('onsite');
+  });
+  it.each(['You will install hybrid systems.', 'We embrace a largely hybrid model for most roles.', 'Remote and hybrid career opportunities exist.', 'A rare hybrid practitioner.', 'A hybrid of assignments across teams.'])('no hybrid job: %s', (text) =>
+    expect(settleWorkplace('Business Analyst', text, 'onsite')).toBe('onsite'));
 });
 
 describe('locations as boards write them', () => {

@@ -77,8 +77,8 @@ const ODD_BULLET = /^[ \t]*(?:o[ \t]+(?=[\p{Lu}\d(“"$])|[¨§Øüqv][ \t]+(?=\
 const TYPED_BULLET = /^[ \t]*(?:[✓✔✅☑➢➤►▶▸❖‣⁃∙■□➔➜→»›▪]\ufe0f?[ \t]*(?=[\p{L}\p{N}“"($])|[?.][ \t]+(?=\p{Lu}))/gmu;
 const typedBullets = (s: string): string => ((s.match(TYPED_BULLET)?.length ?? 0) > 1 ? s.replace(TYPED_BULLET, '- ') : s);
 const LOOKS_PLAIN = /[\t\u00a0\u202f\u2002-\u2009\u2010\u2011\u2028\u2029\ufb00-\ufb04]/;
-/** Spaces that take no room. The one that joins two emoji stays. */
-const NO_ROOM = /[\u200b\u2060\ufeff]/g;
+/** Marks that take no room: "Health\u200c, Vision, and Dental \u200cInsurance". The one that joins two emoji stays, and so do those Persian and Hindi are written with. */
+const NO_ROOM = /[\u200b\u200e\u2060\ufeff]|(?<=[\n\x20-\x7e\u00a0])[\u200c\u200d]+|^[\u200c\u200d]+|[\u200c\u200d]+(?=[\n\x20-\x7e\u00a0])/g;
 const saysTwice = (text: string): boolean => {
   if (text.length < 320) return false;
   const long = text.split('\n').filter((l) => l.length >= 160);

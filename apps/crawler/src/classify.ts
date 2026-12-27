@@ -1190,6 +1190,12 @@ const REMOTE_ELSEWHERE = /\byou (?:want|prefer|need|require|expect|are looking f
 /** "Fully on-site, no remote option available", "remote work is not an option for this position", "This is an onsite role based in our Boston office": plainer than a word about remote work elsewhere in the posting. */
 const NO_REMOTE = /\bremote work is not (?:an option|available|offered|permitted|possible|allowed)\b(?! (?:beyond|outside|abroad|from outside))|\bthis (?:is an? |is |role is |position is |job is )(?:fully|100%) on-?site\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis is an? on-?site (?:role|position|job) (?:based|located) (?:in|at|out of)\b(?![^.\n]{0,60}\b(?:remote|hybrid)\b)|\bthis (?:role|position|job) is on-?site in [A-Z][^.\n]{0,30} on a full[- ]time basis\b|\b(?:fully|100%|strictly) on-?site,? (?:with )?no remote\b|\bno remote (?:work |working )?(?:option|work|arrangement)s?\b(?! (?:beyond|outside|abroad))|\b(?:job|role|position) is fully on-?site (?:in|at)\b|\bthis (?:(?:job|role|position|opportunity) )?(?:is not|isn['’]t) (?:an? )?(?:(?:hybrid|virtual) ?(?:or |\/))?(?:remote|work[- ]from[- ]home)(?: (?:job|role|position|opportunity))?\b(?![- ]?(?:only|first))|\b(?:this|it|and|location) is not a (?:work )?(?:remote|work[- ]from[- ]home)(?:(?: or |\/)(?:remote|work[- ]from[- ]home|hybrid))? (?:job|role|position|opportunity)\b|\bthis (?:role|position|job) will not be a remote\b|\bremote work (?:is )?not considered\b/i;
 const NOT_ALL_REMOTE = /\bthis (?:is|job is|role is|position is) (?:hybrid and is )?not (?:a |eligible for )?(?:fully|100%|completely|entirely) remote\b/i;
+/**
+ * The employer's rule for its people, or a note at the top, on a job whose board names no way of working: "Location-based hybrid
+ * policy: Currently, we expect all staff to be in one of our offices at least 25% of the time", "(Hybrid)", "Hybrid in Palo Alto, California".
+ */
+const HYBRID_HERE =
+  /\blocation-based hybrid policy: |\bwe (?:operate|work) as a hybrid (?:workplace|company|team)\b|\bNICE-FLEX hybrid model\b|\bbased in [^.\n]{2,60} for our hybrid (?:working )?model\b|\bour roles are hybrid\b|^\s*\(hybrid\)|^\W*(?:location\W+)?hybrid in \p{Lu}|^\W*job type\s*[:–-]\s*hybrid\b|(?:^|[.!] )hybrid\.(?=\s|$)|\bwork schedule is (?:currently )?hybrid\b|\bthis is a (?:(?:full|part)-time,? |flexible )*\(?hybrid\)? (?:opportunity|position|role|job) (?:based in|but must)/imu;
 /** "This is a hybrid role", not "a hybrid role at the intersection of sales and product"; "we currently require three days per week in the office", "On-site 3 days per week". */
 const THIS_HYBRID = /\bthis (?:is |position is |role is |job is |role will be |position will be )(?:an? )?(?:[A-Z][\w.]+(?: [A-Z][\w.]+)?,?[- ]based,? )?(?:(?:full|part)[- ]time,? |fully |considered an? )*hybrid(?:[ -](?:role|position|job|schedule|opportunity|arrangement|work arrangement)\b(?!:|,? (?:remote|at the intersection|that (?:sits|blends|combines)|for someone|supporting|with minimal|\/|or remote))|(?=[.*]|,? (?:based|in|out|with|requir\w+|and (?:based|has)|balancing|working)\b))(?!\s*(?:\/|or)\s*(?:\w+ )?remote)|\bhybrid schedule (?:of|with|requiring) |^\W*hybrid:? [1-4][- ]days? (?:on-?site|in[- ](?:office|person))\b/i;
 const DAYS_ASKED = new RegExp(
@@ -1366,7 +1372,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
-    return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
+    return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && !ON_THE_SPOT.test(title) && says(HYBRID_HERE, text)) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     if (AT_SEA.test(title) || AT_SEA.test(text)) return 'onsite';

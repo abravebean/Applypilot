@@ -29,6 +29,11 @@ describe('postingFlags: only what the posting itself says', () => {
     expect(kindsOf({ title: 'Dental Assistant', level: 'mid', flags: FLAG.contract })).toEqual(['contract']);
     expect(kindsOf({ title: 'Dental Assistant', level: 'mid' })).toEqual(['full']);
   });
+  it('a posting that says it is not remote is on-site', () => {
+    for (const said of ['Shift: Day\nWork From Home 100%: No\nPay Ranges: 44.26', 'Remote: No\nWe hire a car washer.', 'Remote Positions: No', 'This is not a virtual/remote position.', '*Not a remote position*', 'This position is not remote, it is located in Washington.', 'Remote work eligible: No', 'Position is not eligible for remote work', 'No remote or hybrid options.', 'Remote and/or hybrid: see below. This is not a remote or hybrid position.'])
+      expect([said, postingFlags(said) & FLAG.onsite]).toEqual([said, FLAG.onsite]);
+    for (const other of ['This role is not fully remote.', 'Support remote sites: No. 5 and No. 7', 'Manage remote teams.', 'We do not require remote sensing skills.', 'Travel Required: No']) expect([other, postingFlags(other) & FLAG.onsite]).toEqual([other, 0]);
+  });
 });
 
 describe('filters', () => {

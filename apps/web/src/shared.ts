@@ -94,6 +94,9 @@ const HIGH_SCHOOL_WILL_DO =
   /(?<!\bearn (?:a|an|their|your) )\bhigh[ -]?school (?:diploma|graduate|degree|\(?or (?:its |an? )?(?:ged|g\.e\.d|equivalent|equivalency)|education (?:or|(?:is )?(?:required|preferred))|graduation (?:or|required)|(?:& |and )?ged)\b|\bhigh school ?(?:\/|, ?|\() ?ged\b|\b(?:diploma or ged|ged required)\b|\bH\.?S\.? (?:diploma|graduate|or GED|\/ ?GED)\b|\beducation(?: level)?(?: required| requirements?)?: ?(?:minimum |a )?high school(?! \w+ (?:degree|teach\w*|instructor))\b/i;
 /** "On-site" said of something other than the job: a perk ("On-Site Chair Massage"), an interview, or a consultant's wide choice ("onsite with clients or within Acme"). */
 const NOT_WHERE_YOU_WORK = /\bon-?site (?:with (?:our |the )?clients? or (?:with)?in\b|(?:(?:employee|free|chair|health|wellness|medical|fitness) )*(?:massages?|coach(?:es|ing)?|clinics?|health (?:care|center|services)|wellness|fitness|gyms?|child ?care|day ?care|cafeterias?|caf[eé]s?|dining|parking|pharmac(?:y|ies)|laundry)\b)|\b(?:on-?site|in[- ]person) (?:final |panel |job )?interviews?\b/gi;
+/** "Remote: No", "Work From Home 100%: No", "This is not a remote position", "Position is not eligible for telework". "Not fully remote" leaves some days at home. */
+const NOT_FROM_HOME =
+  /\b(?:remote(?: (?:job|positions?|worker|type|work|eligible|work eligible))?|work[- ]from[- ]home(?: 100%)?|telework(?: eligible)?)\s?[:?]\s?(?:no\b(?!\.? ?\d)|not (?:available|eligible)\b)|\bnot (?:an? |eligible for )?(?:virtual\/ ?)?(?:remote|telework|work[- ]from[- ]home)(?:(?: or |\/ ?)hybrid)?(?: (?:position|role|job|work)\b|(?= ?(?:[.,;*)]|$)))|\bno remote (?:or hybrid )?(?:options?|work)\b/i;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {
   let f = 0;
@@ -107,7 +110,7 @@ export function postingFlags(text: string): number {
   // Asking for high school and no more firmly than that is asking for no degree.
   else if (HIGH_SCHOOL_WILL_DO.test(t) && !asksCollegeCredits(lines) && !/\b(advanced|law|medical|professional) degree\b|\bJ\.?D\.?\b|\bM\.?D\.?\b/.test(t)) f |= FLAG.noDegree;
   if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
-  if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t.replace(NOT_WHERE_YOU_WORK, ' '))) f |= FLAG.onsite;
+  if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t.replace(NOT_WHERE_YOU_WORK, ' ')) || NOT_FROM_HOME.test(t)) f |= FLAG.onsite;
   return f;
 }
 

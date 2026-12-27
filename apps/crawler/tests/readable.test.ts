@@ -68,6 +68,8 @@ describe('a posting reads as text', () => {
     expect(readable('? High school diploma\n? A driver’s license')).toBe('- High school diploma\n- A driver’s license');
     expect(readable('Do you like people?\n✅ Apply today')).toBe('Do you like people?\n✅ Apply today');
     expect(readable('Pack\u200b boxes\ufeff')).toBe('Pack boxes');
+    expect(readable('- Health\u200c, Vision, and Dental \u200cInsurance\u200c \u200c')).toBe('- Health, Vision, and Dental Insurance');
+    expect(readable('A family 👨\u200d👩\u200d👧 place, and \u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645')).toBe('A family 👨\u200d👩\u200d👧 place, and \u0646\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645');
   });
   it('an odd space or dash is a plain one, also when nothing else of the text changes', () => {
     expect(readable('Full\u2011time, 5\u20107 years. We \ufb01nd homes.\u2028Apply\tnow')).toBe('Full-time, 5-7 years. We find homes.\nApply now');
