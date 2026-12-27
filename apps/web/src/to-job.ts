@@ -35,6 +35,7 @@ import { abroadByName, abroadByText, foreignLetters, germanJob, offshoreStaff, i
 import { payHere } from './pay-here.ts';
 import { fieldBySeries } from './federal.ts';
 import { fieldByText } from './field-by-text.ts';
+import { fieldAtSchool } from './school-jobs.ts';
 import type { Line } from './read-before.ts';
 import { asPosted, borrowsState, citiesIn, cityAbroad, cityAlone, cityInTitle, cityInWords, known, likelyStates, onlyTownIn, townsInTitle, townToldIn, withoutPlace, withState, writtenOut } from './place.ts';
 import { degreeOf, FEDERAL, FLAG, minutesFlag, OFFER, postingFlags, shortPlace, yearlyPay, type Job } from './shared.ts';
@@ -336,7 +337,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const listed = [...new Set(locations.flatMap(statesIn))].sort();
   // "Remote in 18 states only": the row counts them, and the filters need to know which.
   const states = listed.length ? listed : (only?.states ?? []);
-  const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldBySeries(raw, fieldByText(raw, fieldOf(raw.title)));
+  const field = runsHomes(raw) ? 'operations' : automates(raw) ?? fieldAtSchool(raw, fieldBySeries(raw, fieldByText(raw, fieldOf(raw.title))));
   const read = country === 'intl' ? null : (likely(raw.title, sanePay(byBoardLine(raw, payOf(raw)), field)) ?? (country === 'us' ? sanePay(unsigned(raw), field) : null) ?? byOther(raw) ?? (country === 'us' ? (hourlyInTitle(raw.title) ?? yearlyInTitle(raw.title)) : null));
   // "Home Health Aide | Per Visit" on a board whose only field is by the hour.
   const here = read && !OWN_PAY.has(raw.ats) ? payHere(raw.description, read, states, locations) : read;

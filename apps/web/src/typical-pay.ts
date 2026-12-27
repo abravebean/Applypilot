@@ -59,6 +59,7 @@ export function typicalPay(jobs: readonly Job[]): (j: Job) => TypicalPay | null 
       if (key) add(byKey, key, j);
     }
   }
+  /** By the year, not rounded yet. */
   const figures = new Map<string, Omit<TypicalPay, 'where'>>();
   for (const [key, list] of byKey) {
     const byCompany = new Map<string, Job[]>();
@@ -70,8 +71,7 @@ export function typicalPay(jobs: readonly Job[]): (j: Job) => TypicalPay | null 
     if (hi > lo * MAX_SPREAD) continue;
     // Shown the way most of these companies write it.
     const hourly = [...byCompany.values()].filter((js) => js[0]!.pay!.period === 'hour').length * 2 > byCompany.size;
-    const round = (n: number) => (hourly ? Math.round(n / HOURS) : Math.round(n / 1000) * 1000);
-    figures.set(key, { min: round(lo), max: round(hi), period: hourly ? 'hour' : 'year', companies: byCompany.size });
+    figures.set(key, { min: lo, max: hi, period: hourly ? 'hour' : 'year', companies: byCompany.size });
   }
   return (j) => {
     if (j.country === 'intl' || notComparable(j)) return null;
@@ -80,11 +80,13 @@ export function typicalPay(jobs: readonly Job[]): (j: Job) => TypicalPay | null 
     const here = state ? figures.get(keyOf(j, state)) : undefined;
     const found = here ?? figures.get(keyOf(j, ''));
     if (!found) return null;
-    if (j.pay && (j.pay.period === 'hour' || j.pay.period === 'year')) {
-      const mine = ((j.pay.min + j.pay.max) / 2) * (j.pay.period === 'hour' ? HOURS : 1);
-      const [lo, hi] = [found.min, found.max].map((n) => n * (found.period === 'hour' ? HOURS : 1)) as [number, number];
-      if (mine * FAR < lo || mine > hi * FAR) return null;
+    // In this job's own unit when it states pay: "$26/hr" beside "$75k - $130k" leaves the comparing to the reader.
+    const period = j.pay?.period === 'hour' || j.pay?.period === 'year' ? j.pay.period : found.period;
+    if (j.pay?.period === period) {
+      const mine = ((j.pay.min + j.pay.max) / 2) * (period === 'hour' ? HOURS : 1);
+      if (mine * FAR < found.min || mine > found.max * FAR) return null;
     }
-    return { ...found, where: here ? (STATE_NAMES[state] ?? state) : 'the US' };
+    const round = (n: number) => (period === 'hour' ? Math.round(n / HOURS) : Math.round(n / 1000) * 1000);
+    return { min: round(found.min), max: round(found.max), period, companies: found.companies, where: here ? (STATE_NAMES[state] ?? state) : 'the US' };
   };
 }
