@@ -306,20 +306,45 @@ function readPay(text: string): Pay | null {
 }
 
 /** What a posting calls pay, right before a number that has no sign: "Compensation: 80k-100k", "The salary range is 170,000 - 200,000". */
-const PAY_NAME = String.raw`(?:^|(?<=[\s\-•*(|]))(?:(?:annual|base|starting|hourly|target|expected|total)\s+){0,2}(?:compensation|salary|pay|wages?|(?:hourly|pay)\s+rate)(?:\s+(?:range|rate|scale))?(?:\s+(?:for|of)\s+this\s+(?:role|position|job))?(?:\s*:|\s+(?:is|of|range\s+is))\s*(?:(?:from|between|around|approximately)\s+)?`;
+const PAY_NAME = String.raw`(?:^|(?<=[\s\-•*(|]))(?:(?:annual|base|starting|hourly|target|expected|total)\s+){0,2}(?:compensation(?:\s+details)?|salary|pay|wages?|(?:hourly|pay)\s+rate)(?:\s+(?:range|rate|scale))?(?:\s*\((?![^)]*\b(?:hours|weekly|per week|days?|monthly|visits?)\b)[^()\n]{1,40}\))?(?:\s+(?:for|of)\s+this\s+(?:role|position|job))?(?:\s*:|\s+(?:is|of|range\s+is))\s*(?:(?:from|between|around|approximately|starting\s+at)\s+)?`;
 const BARE_K = String.raw`\d{2,3}(?:\.\d)?\s?k?\s*(?:-|–|—|to|and)\s*\d{2,3}(?:\.\d)?\s?k\b|\d{2,3}(?:\.\d)?\s?k\b`;
 const BARE_FULL = String.raw`\d{2,3},\d{3}(?:\.\d\d)?(?:\s*(?:-|–|—|to|and)\s*\d{2,3},\d{3}(?:\.\d\d)?)?|\d{5,6}(?:\s*(?:-|–|—|to)\s*\d{5,6})?`;
-const BARE_HOUR = String.raw`\d{2}\.\d{2}(?:\s*(?:-|–|—|to|and)\s*\d{2}\.\d{2})?|\d{2}(?:\s*(?:-|–|—|to|and)\s*\d{2})?(?=\s*(?:USD\s*)?(?:\/\s?|per\s+|an\s+)?(?:hr|hour|hourly|hrly)\b)`;
+const BARE_HOUR = String.raw`\d{2}\.\d{2}(?:\s*(?:-|–|—|to|and)\s*\d{2,3}\.\d{2})?|\d{2}\s*(?:-|–|—|to)\s*\d{2}\.\d{2}|\d{2}(?:\s*(?:-|–|—|to|and)\s*\d{2})?(?=\s*(?:USD\s*)?(?:\/\s?|per\s+|an\s+)?(?:hr|hour|hourly|hrly)\b)`;
 /** Not US pay by the year or the hour: another currency, a share, days, a month. */
 const BARE_OTHER = String.raw`(?!\s*(?:%|(?:-|–|—|to)\s*\d|[€£¥₹]|zł|\+?\s*(?:PLN|EUR|GBP|CAD|AUD|NZD|INR|PHP|MXN|SGD|HKD|CHF|SEK|NOK|DKK|CZK|HUF|RON|AED|SAR|ZAR|BRL|JPY|TRY|ILS)\b|(?:per|a|\/)\s*(?:day|week|month|visit|mo\b|wk\b)|(?:monthly|weekly|daily|bi-?weekly)|(?:days?|people|years?|weeks?|months?|percent|accounts|points)\b)|[\d,.]*\d)`;
 const BARE_PAY = new RegExp(`(${PAY_NAME})(${BARE_K}|${BARE_FULL}|${BARE_HOUR})${BARE_OTHER}`, 'gim');
+
+const PAY_WORD = String.raw`(?:base |hourly |annual )?(?:salary|pay|wage|rate|compensation)`;
+const payEnd = (end: string): string =>
+  String.raw`(?:${PAY_WORD}(?: (?:range|rate|scale))? ${end}|${end} ${PAY_WORD}(?:\/(?:salary|range|rate))?(?: (?:range|rate))?)\*?[ \t]*:[ \t]*\$?(\d[\d,]*(?:\.\d+)?)[ \t]*\*?`;
+/** "Salary Range Minimum: 18.00" and, on the next line, "Salary Range Maximum: 22.44": every job at Macy's, Northwell and Warby Parker. */
+const TWO_LINES = new RegExp(String.raw`^\W{0,4}${payEnd('min(?:imum)?')}\s{0,3}\n\W{0,4}${payEnd('max(?:imum)?')}[ \t]*$`, 'im');
+function payOnTwoLines(text: string): Pay | null {
+  const ends = /\bmin/i.test(text) ? TWO_LINES.exec(text) : null;
+  if (!ends) return null;
+  const [min, max] = [ends[1]!, ends[2]!].map((n) => Number(n.replace(/,/g, ''))) as [number, number];
+  // 8,180 is a month's pay and 1,976 two weeks', and the posting doesn't say which.
+  const hourly = min >= 7 && max <= 250;
+  if (!hourly && min < 15_000) return null;
+  // "Pay Basis: Annually" under 18.00 would be a slip of the pen.
+  if ((hourly ? /\bpay basis: *(?:annual|year|month|week|da[iy])/i : /\bpay basis: *(?:hour|month|week|da[iy])/i).test(text)) return null;
+  const money = (n: number): string => `$${n.toLocaleString('en-US', hourly ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`;
+  return max < min || max > min * 4 ? null : parsePay(`${hourly ? 'Hourly pay' : 'Salary'}: ${money(min)} - ${money(max)} per ${hourly ? 'hour' : 'year'}`);
+}
+
+/** "16.50 Hourly, plus tips", "13.25 per hour", "Starting Pay 23.52": a line that says nothing but the rate. */
+const HOUR_LINE = /^[^\w\n$€£]{0,4}(?:(\d{2}\.\d{2})(?:\s*[-–—]\s*(\d{2}\.\d{2}))?\s?(?:\/\s?|per |an |, )?(?:hour(?:ly)?|hr)\b(?=[^\n\d]{0,40}$)|(?:[\w ]{1,24}: )?starting pay:? (\d{2}\.\d{2})[ \t]*$)/im;
 
 /**
  * Pay written with no dollar sign, right after the word for it. Only for a job in the US, where a number called the
  * salary is in dollars; anywhere else the currency would be a guess.
  */
 export function payWithoutSign(text: string): Pay | null {
+  const [, low, high = low, starting] = HOUR_LINE.exec(text) ?? [];
+  if (low ?? starting) return parsePay(`Hourly pay: $${low ?? starting} - $${high ?? starting} per hour`);
   if (!/\b(?:compensation|salary|pay|wages?|rate)\b/i.test(text)) return payInThousands(text);
+  const twoLines = payOnTwoLines(text);
+  if (twoLines) return twoLines;
   // "86,800 USD - 165,200 USD": the currency or the unit stands between the two ends.
   for (const m of text.replace(/(\d)\s?(?:USD|\/\s?hr\.?)(?=\s*(?:-|–|—|to|and)\s*\d)/g, '$1').matchAll(BARE_PAY)) {
     const said = m[2]!.replace(/(\d)\s+k\b/gi, '$1k').replace(/\d[\d,.]*/g, (n) => `$${n}`);

@@ -39,6 +39,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
 - 5,166 remote jobs never say so in their own words; nearly all were right, about 75 were deckhands, drillers and doctors. Read the ones a posting is silent about, by kind of work. (#503)
+- 1,977 Macy's jobs said "Pay not listed" though each gives its range on two lines. When a page says "not listed", search the whole text for the number, and count by employer. (#517)
 - 38 GE Vernova postings end with "This is a remote position" a few lines under "This is not a remote position". Before a sentence beats a board's own field, read every employer it would change. (#516)
 - An office manager "remote" in San Diego and a "Mexico: Spanish Interpreter" stood on the US remote list: rules looked at the end of a title only. So did 135 jobs at Brex that ask for three office days. Read what the text says of the office, not only the board's label. (#513)
 - "HR jobs" held 370 jobs paid "$20/hr" and "Restaurant jobs" had SQL Server engineers: the pages went by one word in a title. Read a list's rows by kind of work, the rare kinds first. (#511)
