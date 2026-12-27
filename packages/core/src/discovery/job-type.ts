@@ -33,7 +33,7 @@ export const typeFromField = (value: string | null | undefined): WorkType | null
 const PROGRAM = /\b(?:full|part)[-_ ]?time (?:mba|program|students?(?!\s+[-–—])|faculty (?:recruit|develop))/gi;
 const SHIFT = '(?:[Dd]ays?|DAYS?|[Nn]ights?|NIGHTS?|[Ee]venings?|EVENINGS?|[Ww]eekends?|WEEKENDS?)';
 /** "Security Officer - Evenings - FT", "RN NICU PT Days", "Cashier (FT/PT)". Not "FT Worth". */
-const FT = new RegExp(String.raw`^\W*FT\b(?! (?:W|Worth)\b)|\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,)/|]|${SHIFT}\b))|\bFT ${SHIFT}\b`);
+const FT = new RegExp(String.raw`^\W*FT\b(?! (?:W|Worth)\b)|\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,()/|]|${SHIFT}\b))|\bFT ${SHIFT}\b`);
 const PT = new RegExp(String.raw`\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|\bPT ${SHIFT}\b`);
 /** Full or part time as the title says it: "Ophthalmic Technician, Part-Time", "RN - PRN Nights". */
 export function typeFromTitle(title: string): WorkType | null {
@@ -136,11 +136,11 @@ const POSITION = String.raw`(?:positions?|roles?|jobs?|opportunit(?:y|ies)|openi
 /** "Full time", "Hourly Full-Time/1st Shift", "- Flexible part-time or full-time schedule": a line about nothing else. Not "Full-time employees:" or "Full-time benefits". */
 const OWN_LINE = new RegExp(String.raw`^\W{0,8}(?:${KIND}[\s,/|-]+){0,3}(${TIMES})(?=\s*(?:$|[,.;|/()–—-](?!\s*(?:only|benefits?|employees)\b)|(?:${KIND}[\s,/|-]+){0,3}${POSITION}\b(?!\s+(?:only|include|benefits?|also|are (?:eligible|not)|equivalent))))[^:]{0,80}$`, 'gim');
 /** "Schedule Type: Full-Time", "Classification: Full Time", "Immediate Opportunities: Full-time Home Daily CDL Drivers". */
-const LABELED = new RegExp(String.raw`^\W{0,8}(?:(?:work |job )?schedule(?: type)?|(?:job |position |shift |labor )?(?:type|category|classification)(?:\/FTE|\/shift)?|time (?:type|basis)|type of (?:work|employment|position)|terms? of employment|(?:position|work) hours|commitment|employee group|position(?: details)?|employment information|full[- ]time or part[- ]time|(?:immediate )?(?:opportunities|openings)|(?:your )?shifts?)\s*:\s*([^\n]{2,70})`, 'gim');
+const LABELED = new RegExp(String.raw`^\W{0,8}(?:(?:work |job |employment )?schedule(?: type| details)?(?: ?\(FT\/PT\))?|FTE|FLSA|duration|contract type|work year|kind of job|(?:job |position |shift |labor )?(?:type|category|classification)(?:\/FTE|\/shift)?|time (?:type|basis)|type of (?:work|employment|position)|terms? of employment|employment(?: terms| type \(FTE\))?|(?:employee|personnel) (?:type|status)|(?:position|work) hours|commitment|employee group|position(?: details)?|employment information|(?:full|part)[- ]time ?(?:or|\/) ?(?:full|part)[- ]time|(?:immediate )?(?:opportunities|openings)|(?:your )?shifts?)\s*:\s*([^\n]{2,70})`, 'gim');
 /** "Full-Time: Monday-Friday 8:00AM-4:30 PM", "Part Time: 15-25 hours per week", "Full Time Evenings": the hours, and the clock beside them. */
 const WITH_HOURS = new RegExp(String.raw`^\W{0,8}(${TIMES})\s*[:,(|–—-]?\s*(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|satur|sun)(?:day)?s?\b|week(?:day|end)s?\b|(?:days?|nights?|evenings?|overnights?)\b(?=\s*(?:$|[,(|–—-]|shift))|(?:1st|2nd|3rd|first|second|third) shift\b|\d{1,2}(?::\d\d)? ?[ap]m\b|\d{1,2}\+?(?:\s?(?:-|–|to)\s?\d{1,2})? ?(?:hours|hrs)\b(?=[^\n]{0,20}\bweek))[^\n]{0,120}$`, 'gim');
 /** "San Antonio, TX | Full-Time | Monday–Friday", "AWARE · Great Falls, Montana · Full-time": one of the facts on a line of them. */
-const A_FACT = new RegExp(String.raw`^\W*${TIMES}\W*$`, 'i');
+const A_FACT = new RegExp(String.raw`^\W*(?:(?:status|schedule|type):\s*)?${TIMES}(?: \d\d?[- ]months?)?\W*$`, 'i');
 const amongFacts = (text: string): string[] =>
   /[|·•]/.test(text) ? text.split('\n').filter((l) => l.length < 300 && /.[|·•]./.test(l)).flatMap((l) => l.split(/[|·•]/).filter((part) => A_FACT.test(part))) : [];
 /** "FTE: 0.9", "FTE%: 100.00", "90% FTE". Between 0.6 and 1 employers differ on what to call it. */
