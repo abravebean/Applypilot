@@ -239,7 +239,7 @@ const PRN = String.raw`(?:per[- ]diem|PRN)`;
 const CARER = String.raw`(?:registered|licensed|certified|credentialed|emergency|physical|occupational|speech|respiratory|nurses?|RN|LPN|LVN|CNA|HHA|PTA?|OTA?|SLP|MRI|CT|phlebotom\w+|caregivers?|pharmac\w+)`;
 /** "As a PRN Registered Nurse, you", "a flexible per diem role", "Hours Per Week: Per Diem". Not "$75 per diem", "PRN medication", "per diem employees get". */
 const ON_CALL = new RegExp(
-  String.raw`\b(?:as an?|hiring(?: for)?(?: an?)?|seeking(?: an?)?|looking for an?|join our|consider our|this is an?|this|an?) (?:[\w-]+,? ){0,2}?${PRN} (?:\w+ )?(?:${CARER}|role|position|opportunity|job|team)\b|^\W{0,8}${PRN} (?:${CARER}\b|(?:role|position|opportunity)\b)|^\W{0,8}(?:job |work )?(?:shift|schedule|status|hours(?: per week)?|position|job)s?(?: type)?\s*:\s*${PRN}\b(?! (?:rate|pay))|\(${PRN}, `,
+  String.raw`\b(?:as an?|hiring(?: for)?(?: an?)?|seeking(?: an?)?|looking for an?|join our|consider our|this is an?|this|an?) (?:[\w-]+,? ){0,2}?${PRN} (?:\w+ )?(?:${CARER}|role|position|opportunity|job|team)\b|^\W{0,8}${PRN} (?:${CARER}\b|(?:role|position|opportunity)\b)|^\W{0,8}(?:job |work )?(?:shift|schedule|status|hours(?: per week)?|position|job)s?(?: type)?\s*:\s*${PRN}\b(?! (?:rate|pay))|^\W{0,8}(?:employment |job )?status\s*:\s*on[- ]call\s*$|\(${PRN}, `,
   'im',
 );
 

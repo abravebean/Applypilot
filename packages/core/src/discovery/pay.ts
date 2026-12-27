@@ -44,7 +44,7 @@ const byOther = (before: string, values: readonly number[]): boolean => OTHER_BE
 /** "($400 weekly)", but not "$70,000 + monthly bonus". */
 const BY_WEEK = /^\s*(?:bi-?)?(?:weekly|monthly)\b(?!\s+(?:pay|bonus|commission|variable|incentive))/i;
 /** Words right before an amount that say it isn't pay. */
-const NOT_PAY = /(?:(?:raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget|stipend|allowance|reimburse|repayment|forgiveness|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}|bonus(?:es)?\.\s*\(\s*)$/i;
+const NOT_PAY = /(?:(?:raised|funding|series\s+[a-z]|revenue|valuation|bonus|budget(?!ed (?:(?:pay|salary|compensation) )?(?:range|for \$)|ed for\s*$|ed pay|(?:ed)? for (?:this|the) (?:position|role|job) is)|stipend|allowance|reimburse|repayment|forgiveness|relocation|401\s?\(?k|equity|grant|invest)[^.$]{0,40}|bonus(?:es)?\.\s*\(\s*)$/i;
 /** What the job handles or covers, not what it pays: "deals of $50,000-$200,000", "$100,000 - $500,000 contracts". */
 const NOT_PAY_BEFORE = /\b(?:(?:sales|annual|revenue|production|monthly)\s+(?:goals?|quotas?|targets?)\s+(?:of|from|between)|quota(?:\s+(?:of|from|between))?|(?:doing|generat(?:es?|ing)|grossing)\s+(?:over|more\s+than|at\s+least)(?=[^.]*$)|totall?ing(?:\s+(?:over|up\s+to))?|(?:grew|grow|growing)\s+[^.$]{0,30}\s+from|(?:deals?|loans|contracts|projects|accounts|insurance|coverage)\s+(?:size[sd]?\s+)?(?:of|from|between|worth|valued(?:\s+at)?|ranging(?:\s+from)?|up\s+to))\s*$|\b(?:deals?|contract\s+(?:values?|renewals?)|book\s+of\s+business|sales\s+will\s+be|ACVs?|clients\s+commit|commitments\s+of|paying\s+out|earning\s+(?:under|less)|(?:estimated|total)\s+value|up\s+to\s+a\s+maximum)\b[^.$]{0,40}$|\bclos(?:ing|ed)\b[^.$:]{0,30}$|\bspend(?:s|ing)?\s+(?:over\s+|up\s+to\s+|more\s+than\s+)?$/i;
 const NOT_PAY_AFTER = /^\s*(?:in|of|towards?|for)\s+(?:your\s+)?(?:student\s+loans?|tuition)\b|^\s*(?:(?!plus\b|and\b|with\b)[a-z]+\s+){0,2}(?:stipend|allowance)\b|^\s*bonus\s+(?:after|upon|once|when|paid|at|every)\b|^\s*(?:for|during|in)\s+(?:the\s+|your\s+)?first\s+[\d-]+\s+weeks?\b|^(?:\+\s?|\s)opportunities\b(?!\s+(?:for|to)\b)|^\s*(?:equity\s+|USD\s+)?(?:grant(?!-funded)|investment)\b|^\s*\+?\s*(?:ACV|ARR|TCV|FDV|GMV|in\s+annual\s+contract|(?:in|or\s+more\s+in)\s+(?:new\s+sales|incentives|commissions?)|(?:(?:net[- ]new|annual)\s+)?deals|contracts|deals|loans|projects|budgets?|portfolios?|accounts|in\s+(?:revenue|sales|funding|assets)|(?:life\s+)?insurance|sign[- ]on|signing|(?:residential\s+|commercial\s+)?book\s+of)\b|^(?:\s*(?:\/|per\s+|an?\s+)\s?(?:year|yr)|\s*annually)?\s+in\s+(?:annual\s+|new\s+)?(?:revenue|sales|funding|assets)\b/i;
@@ -62,6 +62,8 @@ const PAY_LABEL = /.*\b(?:salary(?: and bonus)?|compensation|pay range|base pay|
 /** Words near an amount that say it is pay. */
 const PAY_WORDS = /\b(salary|pay|compensation|wage|base|rate|range|ote|earn)[^.$]{0,40}$/i;
 
+/** "$71,000-$80,000/salary", "$52,138 - $90,816/Prorated": the slash names no other unit. */
+const SLASH_SALARY = /^\s?\/\s?(?:salary|salaried|prorated|pro-rated)\b/i;
 /** "$100,000 salary": the word comes after. */
 const SALARY_AFTER = /^\s*(?:(?:annual|base|yearly|starting)\s+)*salary\b(?!\s*(?:range\s*)?:)/i;
 /** What a label calls pay: "Base Salary", "hourly pay rate", "Earnings Potential". */
@@ -120,7 +122,7 @@ function period(before: string, after: string, values: number[]): 'year' | 'hour
     const lo = RANGE_LABEL.test(before) && !NOT_WAGES.test(before) ? LEGAL_MINIMUM : HOURLY.lo;
     return values.every((v) => v >= lo && v <= HOURLY.hi) ? 'hour' : null;
   }
-  if (OTHER_UNIT.test(after) || BY_WEEK.test(after)) return null;
+  if ((OTHER_UNIT.test(after) && !SLASH_SALARY.test(after)) || BY_WEEK.test(after)) return null;
   if (byOther(before, values)) return null;
   if (HOURLY_BEFORE.test(before) && values.every((v) => v >= HOURLY.lo && v <= HOURLY.hi)) return 'hour';
   // "Compensation: $760,000 - $1,100,000 annually" for a surgeon.

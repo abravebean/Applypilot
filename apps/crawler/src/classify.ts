@@ -1286,6 +1286,25 @@ const WHERE_LINE = /^[^\p{L}\n]{0,6}(?:(?:job|work|office|position|primary|role)
 const NOT_SETTLED = /\(or hybrid|\b(?:not|non|no|eventually|optional|possib\w*|potential\w*|available|availability|eligible|after|once|future|subject to|to be determined|tbd|prefer\w*|preference|candidates?|some (?:roles|projects)|choice|flexib\w*|consider\w*|open to|or remote|remote or|remote|fully|or on-?site|on-?site or|or in[- ](?:office|person))\b|hybrid\s*\/|\/\s*hybrid/i;
 /** "3 days in-person, with the option to work 1 of those days remotely", "1 week remote 1 week onsite", "50% remote / 50% onsite". */
 const HALF_AND_HALF = /\b(?:mix(?:ture)? of (?:in[- ]office|on-?site|in[- ]person) and remote|(?:one|two|three|four|[1-4]) days? remote|remote (?:mon|tue|wed|thu|fri)\w*|(?:with|and) (?:the |an )?(?:option|ability|flexibility) to work (?:a few|(?:one|two|three|[1-4])(?: (?:to|or) (?:two|three)|[-–][2-4])?)(?: of those)? (?:days? )?(?:(?:a|per|each) week )?(?:remotely|from home)|(?:one|1) week (?:remote|from home)\W+(?:(?:and|then) )?(?:one|1) week (?:on-?site|in[- ](?:the )?office)|\d\d ?% remote\W+(?:and )?\d\d ?% (?:on-?site|in[- ](?:the )?(?:office|person)))\b|\bhybrid\b\W{1,3}(?:(?:with )?(?:the )?ability to work from home [1-4]|on-?site [1-4] days? (?:&|and|\/) remote [1-4] days?)\b/i;
+/** "Onsite 4 days a week and 1 day remotely", "three days in the office and up to two days at home", "the option to work remotely one day a week". */
+const DAYS_AT_HOME = new RegExp(
+  [
+    String.raw`\b(?:two|three|four|[2-4]) days?(?: ?(?:a|per|each|every|\/) ?week)?,? (?:(?:together|working|work) )?(?:(?:on[- ]?site|in[- ](?:the |our |an? )?(?:office|person))\b|(?:together )?in [A-Z]\w+(?=, ))[^.\n]{0,70}?(?:\b(?:and|with)\b|&|,|\/|;)\s?(?:up to )?(?:one|two|three|[1-3]) days?(?: ?(?:a|per|each|every) week)? (?:working |of )?(?:remote(?:ly)?|wfh|(?:from |at )home)\b`,
+    String.raw`\b(?:flexibility|option|optional|ability|welcome)\W+(?:to )?(?:work|telework) (?:remotely |from home )(?:for )?(?:up to )?(?:one|two|three|[1-3]) days? ?(?:a|per|each|every|\/) ?week\b`,
+    String.raw`\bon-?site (?:two|three|four|[2-4]) days? ?(?:a|per|each) week and (?:one|two|three|[1-3]) days? remotely\b|\b(?:in[- ]person|on-?site) (?:two|three|four|[2-4]) days a week and remote(?:ly)? (?:one|two|three|[1-3]) days?\b`,
+  ].join('|'),
+  'i',
+);
+/** The days at home come later, or only perhaps. */
+const HOME_LATER = /\b(?:after|first \d+ days|following|once|eventually|may|might|potential\w*|possib\w*|future|months?|probation\w*|transition\w*|parents?|not eligible|if approved|with approval|case[- ]by[- ]case)\b/i;
+const daysAtHome = (text: string): boolean =>
+  /\b(?:remote(?:ly)?|home|wfh)\b/i.test(text) && text.split('\n').some((line) => {
+    const m = line.length < 4000 ? DAYS_AT_HOME.exec(line) : null;
+    if (!m) return false;
+    const from = line.lastIndexOf('. ', m.index) + 1;
+    const to = line.indexOf('. ', m.index + m[0].length);
+    return !HOME_LATER.test(line.slice(from, to < 0 ? undefined : to + 60));
+  });
 /** "Hybrid / Remote", "Remote or hybrid, depending on your area": at least not on-site. */
 const REMOTE_OR_HYBRID = /\b(?:hybrid\)?\s*(?:\/|or|\|)\s*\(?remote|remote\)?\s*(?:\/|or|\|)\s*\(?hybrid)\b/i;
 /** "Hybrid (in-office and remote)", "Hybrid 3 days onsite/2 remote" say what hybrid is, and "Irving, TX / Hybrid" offers no other way. */
@@ -1441,7 +1460,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
-    return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && !ON_THE_SPOT.test(title) && says(HYBRID_HERE, text)) || (!isHandsOn(title, text) && (lineSaysHybrid(text) || (!ON_THE_SPOT.test(title) && jobIsHybrid(text)))) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
+    return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && !ON_THE_SPOT.test(title) && says(HYBRID_HERE, text)) || (!isHandsOn(title, text) && (lineSaysHybrid(text) || (!ON_THE_SPOT.test(title) && (jobIsHybrid(text) || daysAtHome(text))))) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     if (AT_SEA.test(title) || AT_SEA.test(text)) return 'onsite';

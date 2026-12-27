@@ -110,3 +110,23 @@ describe('night and weekend jobs', () => {
     expect(read('Registered Nurse', text)).toBe('night');
   });
 });
+
+describe('night hours in a line that says more', () => {
+  it.each([
+    'Work Hours: 9pm – 7am with rotating weekends',
+    'Hourly Full-Time, 3rd shift – 6:00pm – 6:00am, 24/7 Schedule (3 days on, 2 days off)',
+    '- Must be available to work 9:00PM-5:00AM',
+    'Work Schedule: Nights shift, 7:30pm-8:00am variable days including weekends and holidays',
+    'C shift, 5pm-5am Sunday-Tuesday, every other Wednesday',
+    'TOUR OF DUTY: Sunday evening to Thursday morning, 6:00 pm through 4:30 am.',
+    '- Full-Time Night Shift - 10 pm to 6:30 am, working every other weekend',
+    'Shift: Rotating Night Shift, 7:00 PM – 7:00 AM',
+  ])('nights: %s', (line) => expect(shiftsOf('Technician', `Acme is hiring.\n${line}\nApply today.`).night).toBe(true));
+  it.each([
+    'Shift Differential (6:00 PM – 6:00 AM): $2.00 per hour',
+    'May be asked to cover calls from 7pm to 7am',
+    'Shift: 2nd shift, 3:00pm - 11:30pm with rotating weekends',
+    'Rotating shifts: 6am-6pm and 6pm-6am, including weekends',
+    'Our plant runs three shifts, including one from 11pm to 7am',
+  ])('not nights: %s', (line) => expect(shiftsOf('Technician', `Acme is hiring.\n${line}\nApply today.`).night).toBe(false));
+});
