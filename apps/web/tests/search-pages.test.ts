@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { breadcrumbs, companySlug, companySlugs, ldScript, SITEMAP_MOST, sitemapFiles, steadyPick } from '../src/search-pages.ts';
+import { addressesOf, breadcrumbs, companySlug, companySlugs, ldScript, SITEMAP_MOST, sitemapFiles, steadyPick } from '../src/search-pages.ts';
 import { savesData } from '../src/saves-data.ts';
 import { buildFixtureSite, EVIL } from './ui/fixture.ts';
 
@@ -42,6 +42,18 @@ describe('addresses and picks', () => {
     expect(pages).toContain(`<loc>${SITE}/a&amp;b/</loc></url>`);
     expect(pages).not.toContain('sales');
     expect(files.get('sitemap-jobs-2.xml')!.match(/<url>/g)).toHaveLength(1);
+  });
+
+  it('a place with no town says its state or country, never a state as a town', () => {
+    const us = { '@type': 'PostalAddress', addressCountry: 'US' };
+    expect(addressesOf(['Austin, TX', 'Reno, NV'], ['Austin, Texas', 'Reno'], ['TX', 'NV'])).toEqual([{ ...us, addressLocality: 'Austin', addressRegion: 'TX' }, { ...us, addressLocality: 'Reno', addressRegion: 'NV' }]);
+    expect(addressesOf([], ['Arizona, United States'], ['AZ'])).toEqual([{ ...us, addressRegion: 'AZ' }]);
+    expect(addressesOf([], ['Arizona'], [])).toEqual([{ ...us, addressRegion: 'AZ' }]);
+    expect(addressesOf([], ['United States', 'USA', 'Remote - US'], [])).toEqual([us]);
+    expect(addressesOf([], ['LA'], ['CA'])).toEqual([{ ...us, addressLocality: 'LA', addressRegion: 'CA' }]);
+    expect(addressesOf([], ['North Plant'], ['OH'])).toEqual([{ ...us, addressLocality: 'North Plant', addressRegion: 'OH' }]);
+    expect(addressesOf([], ['Remote'], [])).toEqual([]);
+    expect(addressesOf(Array.from({ length: 9 }, (_, i) => `Town ${i}, OH`), [], ['OH'])).toHaveLength(5);
   });
 
   it('breadcrumbs count from 1 with full addresses, and no text can end a data block', () => {
@@ -106,6 +118,11 @@ describe('the built site, as a search engine reads it', () => {
     expect(posting).toMatchObject({ '@type': 'JobPosting', hiringOrganization: { name: 'Hope Health' }, directApply: false });
     expect(crumbs!.itemListElement).toHaveLength(3);
     expect(job).toMatch(/<title>[^<]+ at Hope Health in (Dallas, TX|Denver, CO|Houston, TX) · ApplyPilot<\/title>/);
+  });
+
+  it('a job with a last day to apply tells it to search engines, and the others name none', () => {
+    const postings = [...read('sitemap-jobs.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => blocks(read(join(new URL(m[1]!).pathname, 'index.html')))[0]!);
+    expect(postings.filter((p) => p.validThrough).map((p) => [p.title, p.validThrough])).toEqual([['Director of Finance', '2027-01-23T23:59']]);
   });
 
   it('the home page names the site, city pages say where they sit, and a missing page explains a closed job', () => {

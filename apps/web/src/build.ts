@@ -26,6 +26,7 @@ import { packAddOn } from './mcp/pack.ts';
 import { companyFacts, manyOld, manyReposted, TEXTS_READ, type CompanyFacts } from './company.ts';
 import { FORM_WORDS } from './spanish.ts';
 import { PAST_NAMES, ROWS, starterFile, starterKeys, starterLists, starterRows, type StarterKey } from './starters.ts';
+import { deadlineOf } from '@applypilot/core/discovery/deadline.ts';
 import { PASTS } from '@applypilot/core/discovery/starters.ts';
 import { isPlainSearch, landingQuery, landings, landingTitle, THEME_SLUGS, themePages } from './landing.ts';
 import { remoteUsWide, STATE_SLUGS, statePages } from './states.ts';
@@ -89,7 +90,7 @@ import {
 import { postingHtml } from './posting-text.ts';
 import { companyHtml } from './company-html.ts';
 import { helpPages, STORE_LINK, storeLink } from './help-pages.ts';
-import { breadcrumbs, companySlugs, ldScript, sitemapFiles, steadyPick } from './search-pages.ts';
+import { addressesOf, breadcrumbs, companySlugs, ldScript, sitemapFiles, steadyPick } from './search-pages.ts';
 import { KINDS } from './kinds.ts';
 import { brandCopies, repostedElsewhere, sameRows } from './same-row.ts';
 
@@ -669,8 +670,9 @@ for (const j of staticJobs) {
   const job = jobOf.get(j.id)!;
   const locs = places.get(j.id)!;
   // City and state as search engines want them; "Remote - US" is not a city, and a place we can't split goes as written.
-  const hubs = [job.place, ...job.otherPlaces].filter(Boolean).map((p) => ({ addressLocality: p.slice(0, -4), addressRegion: p.slice(-2) }));
-  const spots = hubs.length ? hubs : locs.filter((l) => !/\bremote\b/i.test(l)).map((l) => ({ addressLocality: l.split(',')[0]!.trim() }));
+  const hubs = [job.place, ...job.otherPlaces].filter(Boolean);
+  const spots = addressesOf(hubs, locs, job.states);
+  const lastDay = deadlineOf(j.description, job.posted || j.postedAt!.slice(0, 10));
   const types = searchTypes(job);
   const ld = {
     '@context': 'https://schema.org/',
@@ -679,10 +681,12 @@ for (const j of staticJobs) {
     // The same words, headings and lists the page shows: search engines want both to agree, and HTML rather than one block.
     description: j.about,
     datePosted: job.posted || j.postedAt,
+    // The last day to apply, only when the posting gives one: a search engine takes the job down by itself after it.
+    ...(lastDay && lastDay >= today ? { validThrough: `${lastDay}T23:59` } : {}),
     // The logo is the company's own, from its job board; only said when this site serves it.
     hiringOrganization: { '@type': 'Organization', name: j.company, ...(SITE_URL && job.logo ? { logo: `${SITE_URL}/logos/${job.logo}` } : {}) },
     ...(job.workplace === 'remote' ? { jobLocationType: 'TELECOMMUTE', applicantLocationRequirements: (job.flags ?? 0) & FLAG.livesThere ? job.states.map((s) => ({ '@type': 'State', name: `${STATE_NAMES[s]}, USA` })) : { '@type': 'Country', name: 'USA' } } : {}),
-    ...(spots.length ? { jobLocation: spots.slice(0, 5).map((address) => ({ '@type': 'Place', address: { '@type': 'PostalAddress', ...address, addressCountry: 'US' } })) } : {}),
+    ...(spots.length ? { jobLocation: spots.map((address) => ({ '@type': 'Place', address })) } : {}),
     // Search engines ask for the base salary; an amount with commission in it is not one.
     ...(job.pay && !((job.flags ?? 0) & FLAG.notAllBase) && !['visit', 'session', 'class'].includes(job.pay.period) ? { baseSalary: { '@type': 'MonetaryAmount', currency: 'USD', value: { '@type': 'QuantitativeValue', ...((job.flags ?? 0) & FLAG.payMost ? {} : { minValue: job.pay.min }), ...((job.flags ?? 0) & FLAG.payLeast ? {} : { maxValue: job.pay.max }), unitText: { hour: 'HOUR', year: 'YEAR', week: 'WEEK', month: 'MONTH', day: 'DAY' }[job.pay.period as 'hour'] } } } : {}),
     ...(types.length ? { employmentType: types } : {}),
