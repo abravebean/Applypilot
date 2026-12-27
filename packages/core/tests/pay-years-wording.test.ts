@@ -362,6 +362,7 @@ describe('one posting for several levels asks what its lowest level asks', () =>
     ['Requirements\n- Junior Level - 2+ years of related experience\n- Mid Level - 8+ years of related experience\n- Senior Level - 12+ years of related experience', 2],
     ['- Inspector Level I ($27.00-$39.00): 1-5 years’ experience in manufacturing\n- Inspector Level II ($36.50-$45.00): 5-10 years’ experience in manufacturing', 1],
     ['- Senior: Bachelor’s degree with 5+ years of relevant experience\n- Staff: Bachelor’s degree with 7+ years of relevant experience', 5],
+    ['- Quality Inspector I: 1–3 years of inspection experience.\n- Quality Inspector II: 3–5 years of inspection experience.', 1],
     ['- Director: 10+ years in the industry, including 5+ years in project management\n- Senior Director: 15+ years of experience', 10],
     ['- Experienced, Level 3: 5+ years of related work experience\n- Lead, Level 4: 9+ years of related work experience', 5],
     ['Principal Systems Engineer: 5 years of experience\nSr Principal Systems Engineer: 8 years of experience', 5],

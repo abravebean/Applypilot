@@ -98,7 +98,8 @@ export function workTypeOf(title: string, field: string | null | undefined, text
   // A board that names both was filled in on purpose.
   const stated = said && (said.full || said.part) && !(board?.full && board.part) ? { ...said, contract: said.contract || (board?.contract ?? false) } : ((partOnly(own) && board?.full && !board.part ? { ...board, full: false, part: true } : board) ?? said ?? typeFromText(own));
   const titled = typeFromTitle(title);
-  const type = titled ? { ...titled, contract: stated?.contract ?? false } : stated;
+  const both = !titled && !(stated?.full && stated.part) && takesBoth(own);
+  const type = both ? { full: true, part: true, contract: stated?.contract ?? false } : titled ? { ...titled, contract: stated?.contract ?? false } : stated;
   return !type?.contract && endsByText(own) ? { full: type?.full ?? false, part: type?.part ?? false, contract: true } : type;
 }
 
@@ -115,6 +116,40 @@ export function withoutWrongType(title: string, field: string | null | undefined
   if (!line) return text;
   const [says, is] = [typeFromField(line[0]), workTypeOf(title, field, text)];
   return says && is && (is.full || is.part) && ((says.full && !is.full) || (says.part && !is.part)) ? withoutBoardLine(text) : text;
+}
+
+const OR = String.raw`(?: ?\/ ?|,? (?:and\/or|and|or|&) |, )`;
+const PRN_FIRST = String.raw`(?:(?:PRN|per[- ]diem|on[- ]call)${OR})?`;
+const FULL_AND_PART = String.raw`${PRN_FIRST}(?:full(?:[- ]?time)?${OR}(?:in )?part|part(?:[- ]?time)?${OR}full)[- ]?time\b`;
+const AND_MORE = String.raw`(?:,? ?(?:and|or|&|\/)? ?(?:PRN|per[- ]diem|on[- ]call|(?:day|evening|night|overnight|weekend)s?(?: only)?)\b)*`;
+const TO_CHOOSE = String.raw`(?:flexible|positions?|roles?|jobs?|opportunit(?:y|ies)|openings?|options?|schedules?|shifts?|hours|availability|work)`;
+/** Whose hours are meant when it isn't the job's: "for full-time and part-time employees". */
+const PEOPLE = String.raw`(?!${AND_MORE} (?:employ|associates|staff|team|benefit|faculty|students?|experience))`;
+/**
+ * Both offered, for the reader to choose: "We welcome full-time and part-time availability", "Whether you want part-time or full-time hours",
+ * "a registered nurse for night shift, part time or full time", or a line that says only "Full-time / Part-time opportunities available!".
+ * Some boards take one answer, so this stands beside it.
+ */
+const TAKES_BOTH = new RegExp(
+  [
+    // A line of its own.
+    String.raw`^\W{0,8}(?:(?:we (?:have|offer)|offering|now hiring|currently hiring|hiring|both|flexible|positions? available|schedules?|shifts?|availability)\b[ :–—-]*){0,3}${FULL_AND_PART}${AND_MORE}(?: ${TO_CHOOSE})*(?: (?:is |are |now )*(?:available|offered|open|welcome|considered|possible)(?: (?:now|immediately))?)?(?:[^\w:\n]{0,4}$|\W{0,4}\((?![^)\n]*(?:benefit|eligib))|\W{0,2}[|,;] ?(?:flexible|days?|evenings?|nights?|week|all shifts|make your)\b)`,
+    String.raw`\b(?:welcom(?:e|ing)|choose(?: from| between)?|whether you(?:['’]re| are| want| need| prefer| would like|['’]d like)?(?: (?:looking|searching|interested|seeking|to work|want|need|prefer))?(?: for| in)?|open to|can (?:be|work)|may be(?: filled as)?|available|offer(?:ed|s|ing)?|work|considered)(?: (?:as|an?|either|both|your))* ${FULL_AND_PART}${PEOPLE}`,
+    String.raw`\b(?:hiring|looking|searching|seeking)(?: immediately)?(?: for| to (?:fill|hire))?(?: an?| both)* ${FULL_AND_PART}${PEOPLE}(?!${AND_MORE} roles? (?:to|in|across)\b)`,
+    String.raw`\b${FULL_AND_PART}${AND_MORE}(?: ${TO_CHOOSE})+ (?:is |are |now )*(?:available|offered|open)\b|^\W{0,8}${FULL_AND_PART}${AND_MORE} available\b`,
+    String.raw`\bflexible (?:schedul\w+|hours|shifts|work schedules)[^.\n]{0,40}?${FULL_AND_PART}${PEOPLE}`,
+    String.raw`\b(?:looking for|seeking|hiring)\b[^.\n]{3,70}, ${FULL_AND_PART}\.?$`,
+  ].join('|'),
+  'i',
+);
+/** What such words say of everyone: "Benefits: flexible hours for full-time and part-time staff". */
+const FOR_EVERYONE = /\b(?:benefits?|eligib\w*|insurance|dental, |401\(?k|employees|team members|status|class(?:ification)?|experience|variety of|volunteer|students?|study|paid time|supervis\w+|grow into|promot\w+)\b/i;
+function takesBoth(text: string): boolean {
+  if (!/\bfull\b/i.test(text) || !/\bpart\b/i.test(text)) return false;
+  return text
+    .split(/(?<=[.!?]) |\n+/)
+    .filter((line) => line.length < 260 && /\bfull\b/i.test(line) && /\bpart\b/i.test(line))
+    .some((line) => line.split(/ ?[|·•] ?/).some((fact) => TAKES_BOTH.test(fact) && !FOR_EVERYONE.test(fact)));
 }
 
 /** What a line about the hours, or a sentence about this job, states outright. */
