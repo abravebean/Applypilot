@@ -25,7 +25,7 @@ import { hiringNow } from '@applypilot/core/discovery/hiring-now.ts';
 import { shiftsOf } from '@applypilot/core/discovery/shifts.ts';
 import { willTrain } from '@applypilot/core/discovery/will-train.ts';
 import { countsCommission, employerUnnamed, isOwnContractor, startsIfWon } from '@applypilot/core/discovery/strings-attached.ts';
-import { experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLevel } from '@applypilot/core/discovery/normalize.ts';
+import { countsStudentYears, experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLevel } from '@applypilot/core/discovery/normalize.ts';
 import { takesNewGraduates } from '@applypilot/core/discovery/starters.ts';
 import { isTemporary, workTypeOf } from '@applypilot/core/discovery/job-type.ts';
 import { takesExperience } from '@applypilot/core/ranking/blockers.ts';
@@ -369,7 +369,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const otherPlaces = [...new Set(j.locations.flatMap(citiesIn).filter((x) => x !== place && !borrowsState(x)))];
   // A senior title that waives one kind of experience ("no crypto experience required") still wants plenty of another.
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && (needsNoExperience(j.description, j.yearsMin) || (j.yearsMin === null && LEARNED_ON_THE_JOB.has(field) && !NEEDS_LICENSE.test(raw.title) && experienceIsAPlus(j.description)));
-  const entry = noExperience || ((j.yearsMin ?? 0) <= 2 && (Boolean(raw.starter) || saysEntryLevel(j.description))) || ((j.yearsMin ?? 0) <= 1 && takesNewGraduates(raw.title, j.description));
+  const entry = noExperience || ((j.yearsMin ?? 0) <= 2 && (Boolean(raw.starter) || saysEntryLevel(j.description))) || ((j.yearsMin ?? 0) <= 1 && takesNewGraduates(raw.title, j.description)) || (j.yearsMin !== null && j.yearsMin <= 2 && !/\b(?:ii|2)\b/i.test(raw.title) && countsStudentYears(j.description));
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
   const flags = postingFlags(withoutSchoolYear(j)) | (raw.told === 'onsite' ? FLAG.onsite : 0) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
   const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);

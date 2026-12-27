@@ -55,6 +55,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A 20-hour bank job showed $41,600 a year: its text said "prorated for part-time hires". When a number is shown, read the sentence around it for whom it is meant. (#535)
 - "Diploma Required or" on one line and "Associate's Degree Required" on the next was read as a degree ask: the reader took lines one by one. When a line ends in "or", read it with the next. (#536)
 - 2,000 jobs saying "new grads welcome" were left out of entry level, though a page for new graduates already read those words. When one page learns to read something, ask which filters should know it too. (#537)
+- A hospital's job showed as remote although its text says "Remote Position: No": our rule knew "Remote: No" only. When a posting has labeled lines, try each label with one more word in it. (#538)
 - iSolved went down for all 8,811 employers at once, and 26,000 jobs kept an Apply button that opened an error page: the check for offline systems left it out as "a server for each employer". When a crawl reads nothing from a system, open one of its pages the same day. (#522)
 - 11,000 jobs hid their 401(k): "loan assistance and 401(k)" was read as assisting somebody with it. When a rule leaves a line out for one word, list the lines it leaves out, by employer. (#521)
 - 1,977 Macy's jobs said "Pay not listed" though each gives its range on two lines. When a page says "not listed", search the whole text for the number, and count by employer. (#517)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { requiredDegree, visaSponsorship } from '../src/ranking/blockers.ts';
 import { classifyLines } from '../src/ranking/sections.ts';
 import { isTemporary, typeFromTitle } from '../src/discovery/job-type.ts';
-import { experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLevel } from '../src/discovery/normalize.ts';
+import { countsStudentYears, experienceIsAPlus, extractYearsRequired, needsNoExperience, saysEntryLevel } from '../src/discovery/normalize.ts';
 
 describe('what a posting says about visas', () => {
   it.each([
@@ -196,4 +196,23 @@ describe('"No experience required" beside a line that asks for some', () => {
     ['No restaurant experience required, we will train you.', null],
     ['0-1 years.\n- Must have 0-1 years of related experience', 0],
   ])('still: %s', (text, years) => expect(needsNoExperience(text, years)).toBe(true));
+});
+
+describe('a year or two that school may count toward', () => {
+  it.each([
+    '- 2+ years of research or development experience in antennas (internship and thesis work acceptable)',
+    '- 1+ years of experience in related field and/or strong internship experience',
+    '- 1+ years in manufacturing via professional work experience, project/research-based student experience, or a combination of both',
+    '- 1+ years of work/internship experience in planning',
+    '- 1-2 years of internship or full-time experience at a bank',
+  ])('%s', (text) => expect(countsStudentYears(`Requirements:\n${text}`)).toBe(true));
+  it.each([
+    '- 2+ years of professional (non-internship) software development experience',
+    '- 12 years of experience or internships',
+    "- 1+ year in a quota-carrying role (internships don't count)",
+    '- 1 year experience in an academic or non-academic research organization is required',
+    '- 2 years managing interns or co-ops',
+    '- 2 years of work experience, not including internships',
+    '- 2 years of retail experience',
+  ])('not %s', (text) => expect(countsStudentYears(`Requirements:\n${text}`)).toBe(false));
 });
