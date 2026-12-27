@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
-import { atsScan, canUnpack, closedStates, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, OFFER, OFFER_LABELS, offersIn, onUsajobs, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLike, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job } from '../shared.ts';
+import { atsScan, canUnpack, closedStates, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, OFFER, OFFER_LABELS, offersIn, onUsajobs, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -38,7 +38,7 @@ const { base, day, ext, report } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
-type Detail = Job & { locations: string[]; description: string; url: string; form?: string; /** Its job system is offline: Apply opens an error page. */ down?: true; ats: string; lastSeen?: string; typical?: TypicalPay };
+type Detail = Job & { locations: string[]; description: string; url: string; form?: string; /** Its job system is offline: Apply opens an error page. */ down?: true; ats: string; lastSeen?: string; typical?: TypicalPay; more?: More[] };
 
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
 let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
@@ -616,7 +616,7 @@ ${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</spa
 <h2 id="about-h">About the role</h2>
 ${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(whose(d.company))} page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
 <p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(siteOf(d))} ↗</a></p>
-<p><a href="${esc(base + moreLike(d).query)}" data-more>${esc(moreLike(d).label)} →</a></p>
+${moreLinks(d).map((m) => `<p><a href="${esc(base + m.query)}" data-more>${esc(m.label)} →</a></p>`).join('')}
 ${messageBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
 </section>
