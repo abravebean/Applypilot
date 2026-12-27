@@ -2,6 +2,7 @@ import { LAST_LOOK } from './last-look.ts';
 import { drawnLines } from './title.ts';
 import type { Field, Level, Workplace } from './types.ts';
 import { statesIn } from '@applypilot/core/config/places.ts';
+import { mayMatch, says } from '@applypilot/core/discovery/quick.ts';
 
 export { countryOf, statesIn } from '@applypilot/core/config/places.ts';
 
@@ -1330,7 +1331,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
-    return days || SAYS_HYBRID.test(text) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : !isHandsOn(title, text) && !NO_REMOTE.test(text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
+    return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     const said = text.replace(REMOTE_ELSEWHERE, ' ');
@@ -1338,7 +1339,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
     // "San Francisco, CA (in office 3 days a week)", though the company calls itself remote-first further down.
     const lines = whereLines(said);
     if (!lines.some((l) => LINE_FROM_HOME.test(l)) && lines.some((l) => TOWN_SOME_DAYS.test(l) && !NOT_SETTLED.test(l))) return 'hybrid';
-    if (NO_REMOTE.test(said) || onsiteHere(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
+    if (says(NO_REMOTE, said) || onsiteHere(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
     return daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : OPEN_TO_REMOTE.test(said) || SAYS_REMOTE.test(said) ? workplace : (lineSaysHere(said) ?? workplace));
   }
   return workplace;
@@ -1373,7 +1374,8 @@ export const outThere = (title: string): boolean => OUT_THERE.test(title) && !NO
 export function isHandsOn(title: string, text: string): boolean {
   if (outThere(title)) return true;
   if (!HANDS_ON.test(title) || (NOT_HANDS_ON.test(title) && !/\bfield service engineer\b/i.test(title))) return false;
-  const said = text.replace(/\u00a0/g, ' ').replace(NOT_THAT, ' ').replace(OUT_OF_A_TRUCK, ' ');
+  const plain = text.replace(/\u00a0/g, ' ').replace(NOT_THAT, ' ');
+  const said = mayMatch(plain, OUT_OF_A_TRUCK) ? plain.replace(OUT_OF_A_TRUCK, ' ') : plain;
   return !TEXT_SAYS_REMOTE.test(said) && !(GIVES_CARE.test(title) && BY_VIDEO.test(said));
 }
 
@@ -1418,8 +1420,8 @@ const NATIONWIDE = /^\W*(?:(?:the )?united states(?: of america)?|u\.?s\.?a?\.?|
  */
 export function remoteByText(title: string, text: string, locations: readonly string[]): boolean {
   if (isHandsOn(title, '') || ON_THE_SPOT.test(title) || TITLE_HYBRID.test(title) || /\bon-?site\b|\bin[- ](?:office|person)\b|\binstallation tech|\bwarehouse\b/i.test(title)) return false;
-  if (!PLACE_REMOTE.test(text) && !(locations.length > 0 && locations.every((l) => NATIONWIDE.test(l)) && REMOTE_TEAM.test(text))) return false;
-  if (NO_REMOTE.test(text) || SAYS_ONSITE.test(text) || PLACE_ONSITE.test(text) || SAYS_HYBRID.test(text) || THIS_HYBRID.test(text)) return false;
+  if (!says(PLACE_REMOTE, text) && !(locations.length > 0 && locations.every((l) => NATIONWIDE.test(l)) && REMOTE_TEAM.test(text))) return false;
+  if (says(NO_REMOTE, text) || SAYS_ONSITE.test(text) || PLACE_ONSITE.test(text) || says(SAYS_HYBRID, text) || THIS_HYBRID.test(text)) return false;
   return !OFFICE_DAYS.some((re) => re.test(text)) && !/\bnot (?:fully|100%|entirely|a) remote\b/i.test(text);
 }
 

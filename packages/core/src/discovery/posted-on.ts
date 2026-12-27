@@ -1,4 +1,5 @@
 import { dayOf } from './deadline.ts';
+import { says } from './quick.ts';
 
 /**
  * The day a job was first put up, as the posting's own text says it. A board gives a job a new date each time the employer
@@ -26,7 +27,7 @@ const LIKELY = /\bpost(?:ed|ing) (?:(?:open |start )?date|on)\b|\bposted\b|\bori
 const A_YEAR = 365;
 
 export function postedInText(description: string, today: string): string | null {
-  if (!LIKELY.test(description)) return null;
+  if (!says(LIKELY, description)) return null;
   const days = [...description.matchAll(SAID)].map((m) => dayOf(m[1]!)).filter((d) => d !== null && d <= today && (Date.parse(today) - Date.parse(d)) / 86_400_000 <= A_YEAR);
   return days.reduce((first, d) => (first && first <= d! ? first : d), null);
 }

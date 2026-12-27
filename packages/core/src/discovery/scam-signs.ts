@@ -5,6 +5,8 @@
  * sentence that says the company does NOT do this is the opposite of a sign.
  */
 
+import { says } from './quick.ts';
+
 export interface ScamSign {
   key: 'pay' | 'mail' | 'chat' | 'papers' | 'account';
   /** What the posting says, as a short sentence. */
@@ -79,7 +81,7 @@ export function linesNotDenied(text: string, denies: RegExp): string[] {
 /** The first thing worth checking, or null. Clear asks only: "daily pay" or "unlimited earnings" are how real employers write. */
 export function scamSign(title: string, text: string): ScamSign | null {
   const all = `${title}\n${text}`;
-  const maybe = SIGNS.filter((s) => s.re.test(all));
+  const maybe = SIGNS.filter((s) => says(s.re, all));
   if (!maybe.length) return null;
   for (const line of linesNotDenied(all, DENIES)) {
     const hit = maybe.find((s) => s.re.test(line));

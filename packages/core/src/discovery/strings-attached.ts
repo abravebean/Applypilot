@@ -55,12 +55,12 @@ export const employerUnnamed = (title: string, text: string): boolean => {
 
 /** What an amount is said to be: earnings with commission, a bonus or tips in them. */
 const COUNTS_MORE =
-  /\bO\.?T\.?E\b|\bon[- ]target (?:earnings?|compensation|income|pay)\b|\btotal (?:target |cash |annual |potential |yearly |first[- ]year |estimated )*(?:comp(?:ensation)?|earnings?|earning potential|income|cash|pay)\b(?! (?:package|philosophy|program))|\bearnings? potential\b|\bpotential (?:earnings?|income)\b|\b(?:average|typical|realistic|expected|top|first[- ]year|annual) (?:\w+ )?earn(?:ers|ings?)\b|\binclu(?:des?|ding|sive of) (?:[\w-]+,? ){0,4}(?:commissions?|bonus(?:es)?|incentives?|tips|gratuit\w+|variable)\b|(?<!per )\bbase ?(?:\+|\/) ?(?:bonus|commissions?|variable)\b|\bbased on (?:average )?commissions?\b|\b(?:with|after|w\/) tips\b|\bcommission[- ]based\b|\bsalary (?:\+|plus|and|&) (?:\w+ )?(?:commissions?|bonus(?:es)?)\b/i;
+  /\bO\.?T\.?E\b|\bon[- ]target (?:earnings?|compensation|income|pay)\b|\btotal (?:target(?:ed)? |cash |annual |potential |yearly |first[- ]year |estimated )*(?:comp(?:ensation)?|earnings?|earning potential|income|cash|pay)\b(?! (?:package|philosophy|program))|\bearnings? (?:potential|range)\b|\btarget total\b|\baverage year [\d -]+earnings\b|\bpotential (?:earnings?|income)\b|\b(?:average|typical|realistic|expected|top|first[- ]year|annual) (?:\w+ )?earn(?:ers|ings?)\b|\binclu(?:des?|ding|sive of) (?:[\w-]+,? ){0,4}(?:commissions?|bonus(?:es)?|incentives?|tips|gratuit\w+|variable)\b|(?<!per )\bbase ?(?:\+|\/) ?(?:bonus|commissions?|variable)\b|\bbased on (?:average )?commissions?\b|\b(?:with|after|w\/) tips\b|\bcommission[- ]based\b(?! on\b)|\bsalary (?:\+|plus|and|&) (?:\w+ )?(?:commissions?|bonus(?:es)?)\b/i;
 /** "Closers earn $150,000 a year". Not by the hour: "technicians earn $18 an hour" is a plain wage. */
-const EARN = /\b(?:earn|earning|make|making) (?:(?:anywhere|up to|between|over|an average of|from|upwards of) )*\$?$/i;
+const EARN = /\b(?:earn|earning|make|making) (?:(?:anywhere|up to|between|over|an average(?: of)?|from|upwards of) )*\$?$/i;
 /** The amount is the base, and the rest comes on top. */
 const IS_BASE = /\b(?:base|salary|hourly(?: rate| wage)?|starting (?:pay|rate|wage))(?: (?:salary|pay|rate|range|wage|compensation))*(?: (?:range|for this (?:role|position|job)))?(?: (?:is|of|from|between|starts? at|starting at))*\W{0,4}$/i;
-const ON_TOP = /\b(?:not? includ\w+|excluding|exclusive of|in addition to|on top of|before (?:commission|bonus|tips))\b/i;
+const ON_TOP = /\b(?:not? includ\w+|not inclusive of|excluding|exclusive of|in addition to|on top of|before (?:commission|bonus|tips))\b/i;
 /** The rest of a range and its unit: " - $600,000 USD per year". */
 const REST_OF_RANGE = /^(?:[\d,.]*\d)?\s?[km]?\+?(?:\s*(?:-|\u2013|\u2014|\u2060|to|and)+\s*(?:US)?\$?[\d,.]*\d\s?[km]?\+?)?\s*(?:USD)?\s*(?:(?:\/|per |an? )\s?(?:year|yr|hour|hr|annum)|annually|yearly|hourly)?/i;
 /** A job board's own unit, "per base + commission": the base when the two ends are close, everything together when they are far apart. */
@@ -69,6 +69,12 @@ const FAR_APART = 1.8;
 /** "For sales roles, the range provided is the role's On Target Earnings", in every posting of the company. */
 const FOR_SALES = /\bfor sales roles,? the range (?:provided|listed|shown) is [^.\n]{0,40}(?:on[- ]target|OTE)/i;
 const SELLS = /\b(?:account (?:executive|manager|director)|sales|business development)\b/i;
+/** The next sentence says it: "$18.00-$23.50 per hour. This includes incentive-based pay", "Pay earned is from Base Pay, Commissions". */
+const NEXT_SAYS = /^[^.!?]{0,80}[.!?]\s+(?:this|it|pay earned|the range)\s(?:includes|is from|is inclusive of) (?:[\w-]+,? ){0,4}(?:incentive|commission|bonus|tips|variable)/i;
+/** "$15.00 an hour + tips (averaging $18-21 an hour)": the amount that follows. */
+const TIPS_MAKE = /\btips \(?averag(?:ing|e) \$?$/i;
+/** One employer's note under every range it posts. */
+const RANGES_ABOVE = /\bon[- ]target ranges above include base plus\b/i;
 /** In brackets right after the amount, what it is made of: "($11 + profit share + tips)". Not "(plus commission)". */
 const MADE_OF = /^[^.;($]{0,12}\((?!\s*(?:\+|plus|not|excl|does|before|with))[^)]*(?:\+|\band\b|\bplus\b|&|\/|incl)[^)]*\b(?:variable|commissions?|bonus(?:es)?|tips)\b/i;
 /** "with an OTE of $140,000": earnings said of another amount. */
@@ -89,7 +95,7 @@ function amountAt(line: string, pay: { min: number; max: number }): number {
  * base, and the posting says so beside the amount itself. False when the amount is the base and the rest comes on top.
  */
 export function countsCommission(text: string, pay: { min: number; max: number }, title = ''): boolean {
-  if (SELLS.test(title) && FOR_SALES.test(text)) return true;
+  if ((SELLS.test(title) && FOR_SALES.test(text)) || RANGES_ABOVE.test(text)) return true;
   let heading = '';
   for (const line of text.split(/\n+/)) {
     const at = /\d/.test(line) ? amountAt(line, pay) : -1;
@@ -103,12 +109,14 @@ export function countsCommission(text: string, pay: { min: number; max: number }
     const before = lead.replace(/^.*[.!?]\s+(?=[A-Z$])/s, (cut) => (/\bsalary (?:\+|plus) commission[^.]*\.\s*$/i.test(cut) ? cut : '')).replace(/^.*\$\s?[\d,.]+k?(?:[^|;]*[|;])?/is, '');
     const after = line.slice(at, at + 170).replace(REST_OF_RANGE, '').replace(/^\W{0,2}[.!?]\s.*$/s, '').replace(/(?<=[a-z)][.!?])\s+[A-Z].*$/s, '');
     if (/\bbase(?: (?:salary|pay))?\W{0,4}$/i.test(before)) return false;
-    if (MADE_OF.test(after)) return true;
+    if (MADE_OF.test(after) || NEXT_SAYS.test(line.slice(at, at + 300).replace(REST_OF_RANGE, ''))) return true;
+    // "On-target earnings of $190,000 to $230,000 (base salary of $95,000)".
+    if (COUNTS_MORE.test(before) && /^\s?\(base (?:salary|pay)(?: of| is|:)? \$/i.test(after)) return true;
     if (/^k?\W{0,3}(?:in )?(?:annual |yearly )?(?:base|salary)\b/i.test(after)) return false;
     if (PER_BASE.test(after)) return pay.min >= 1000 && pay.max >= pay.min * FAR_APART;
     if (/^\W*(?:in )?(?:OTE\b(?! is)|on[- ]target|total comp)/i.test(after)) return !OF_ANOTHER.test(after.slice(0, 45));
     if (IS_BASE.test(before.replace(/\$\s*$/, '')) && !/\b(?:OTE|total|earnings?)\b/i.test(before)) return false;
-    if ((COUNTS_MORE.test(before) || (pay.min >= 1000 && EARN.test(before))) && !ON_TOP.test(before)) return true;
+    if ((COUNTS_MORE.test(before) || TIPS_MAKE.test(before) || (pay.min >= 1000 && EARN.test(before))) && !ON_TOP.test(before)) return true;
     const rest = after.replace(OF_ANOTHER, '');
     if (COUNTS_MORE.test(rest) && !ON_TOP.test(`${before} ${rest}`)) return true;
   }

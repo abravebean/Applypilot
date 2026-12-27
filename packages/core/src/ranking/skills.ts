@@ -7,6 +7,7 @@
  * Two parts: the patterns below, for names that need a hand-written rule ("C#", "Go", "Excel" the program and
  * not the verb), and the vocabulary in `vocab.ts` for every line of work, matched as whole phrases.
  */
+import { mayMatch } from '../discovery/quick.ts';
 import { PhraseIndex, type PhraseDef } from './phrases.ts';
 import { VOCAB, type SkillKind } from './vocab.ts';
 
@@ -565,7 +566,7 @@ export function skillMentions(text: string, extra: readonly SkillDef[] = [], con
   };
   for (const s of SKILLS) {
     if (only && !only.has(s.name)) continue;
-    const m = s.pattern.exec(text);
+    const m = mayMatch(text, s.pattern) ? s.pattern.exec(text) : null;
     if (m && !meansElse(s.name, text, m.index, m.index + m[0].length, whole)) add(s.name, m[0]);
   }
   for (const hit of PHRASES.find(text)) {
