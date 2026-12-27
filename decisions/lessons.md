@@ -40,6 +40,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
 - 5,166 remote jobs never say so in their own words; nearly all were right, about 75 were deckhands, drillers and doctors. Read the ones a posting is silent about, by kind of work. (#503)
+- iSolved went down for all 8,811 employers at once, and 26,000 jobs kept an Apply button that opened an error page: the check for offline systems left it out as "a server for each employer". When a crawl reads nothing from a system, open one of its pages the same day. (#522)
 - 11,000 jobs hid their 401(k): "loan assistance and 401(k)" was read as assisting somebody with it. When a rule leaves a line out for one word, list the lines it leaves out, by employer. (#521)
 - 1,977 Macy's jobs said "Pay not listed" though each gives its range on two lines. When a page says "not listed", search the whole text for the number, and count by employer. (#517)
 - 38 GE Vernova postings end with "This is a remote position" a few lines under "This is not a remote position". Before a sentence beats a board's own field, read every employer it would change. (#516)

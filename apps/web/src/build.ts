@@ -47,6 +47,7 @@ import { typicalPay } from './typical-pay.ts';
 import { moreLikes } from './more-like.ts';
 import { LEFT_DAYS, leftPacks } from './left-jobs.ts';
 import { townSpot } from './place.ts';
+import { downHosts } from './down-hosts.ts';
 import { writePacks } from './zip-packs.ts';
 import {
   filtersFromQuery,
@@ -180,7 +181,7 @@ for (const [j, field] of fieldBySkills(read)) j.field = field;
 const down = new Set(await store.readDown());
 const isDown = (id: string) => down.has(boardOf(id).split(':')[0]!);
 const open = down.size ? read.filter((j) => !isDown(j.id)) : read;
-const downHosts = down.size ? [...new Set(read.filter((j) => isDown(j.id)).map((j) => URL.parse(postingOf.get(j.id)!.url)?.host ?? ''))].filter(Boolean) : [];
+const offline = down.size ? downHosts(read.filter((j) => isDown(j.id)).map((j) => postingOf.get(j.id)!.url)) : [];
 if (down.size) console.log(`down right now: ${[...down].join(', ')}; ${read.length - open.length} jobs left out of the lists`);
 // The site's list comes in two files, newest jobs first: every list keeps that order, so the rows built here stay put when the page's script takes over.
 const newest = newestDays(open.filter((j) => j.country !== 'intl'), today);
@@ -989,7 +990,7 @@ write(
     noindex: true,
     scripts: ['assets/saved.js'],
     body: `<section class="wrap"><h1>My jobs</h1><p class="lede">Saved only in this browser. <a href="${BASE}answers/">My answers</a></p><div id="saved-root"><p class="muted wait">Loading…</p></div></section>
-<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(downHosts.length ? { down: downHosts } : {}) })}</script>`,
+<script id="boot" type="application/json">${JSON.stringify({ base: BASE, day: today, ...(offline.length ? { down: offline } : {}) })}</script>`,
   }),
 );
 
