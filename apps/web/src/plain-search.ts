@@ -127,10 +127,15 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   // "Jobs that need a degree" asks for something no filter does: its words are searched as typed.
   else if (/ (?:with|needs?|needing|requires?|requiring|wants?|asks? for) (?:an? )?(?:college )?degree(?= )/i.test(t)) return null;
 
+  // "Columbus, Ohio" is a city, as "Columbus, OH" is; not "Columbus Ohio State University".
+  const inState = NAMES.find(([, n]) => new RegExp(` ${escRe(n)}(?=,? |$)(?! (?:state|university|college)\\b)`, 'i').test(t));
+  const spelledOut = inState && places.filter((p) => p.endsWith(`, ${inState[0]}`)).map((p) => ({ p, re: new RegExp(` (?:(in|near|around) )?${escRe(p.slice(0, -4))},? ${escRe(inState[1])}(?=,? |$)`, 'i') })).sort((a, b) => b.p.length - a.p.length).find((x) => x.re.test(t));
+  if (spelledOut) t = `${t.replace(spelledOut.re, ' ').replace(/^[ ,]+| [ ,]+/g, ' ').trimEnd()} ${spelledOut.re.exec(t)![1] ?? 'in'} ${spelledOut.p.slice(0, -4)}, ${inState[0]} `;
+
   // Place: a city the site knows after "in" or "near" (or "City, ST" anywhere), then a state.
   const near = / (in|near|around|(?:within )?\d+ mi(?:les?)? (?:of|from|around)) ([a-z .'-]+?),?(?: ([a-z]{2}))?(?= (?:over|above|for|that|with|paying|posted|or)\b| $)/i.exec(t);
   const cityOf = (name: string, st?: string) => places.find((p) => (st ? p.toLowerCase() === `${name}, ${st}`.toLowerCase() : p.toLowerCase().startsWith(`${name.toLowerCase()}, `)));
-  const typed = near && !NAMES.some(([, n]) => n.toLowerCase() === near[2]!.toLowerCase()) ? near[2]!.replace(/^(?:nyc|new york city)$/i, 'New York') : null;
+  const typed = near && (near[3] || !NAMES.some(([, n]) => n.toLowerCase() === near[2]!.toLowerCase())) ? near[2]!.replace(/^(?:nyc|new york city)$/i, 'New York') : null;
   const city = typed ? (cityOf(typed, near![3]) ?? (/^washington,? d\.?c\.?$/i.test(typed) ? undefined : near![3] ? undefined : cityOf(typed))) : undefined;
   if (city) {
     out.places = [city];
