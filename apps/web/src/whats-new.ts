@@ -31,6 +31,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'Fewer filled jobs', text: 'Jobs at the biggest chains, like Kroger and Macy’s, now leave the list the day after they are filled.' },
+      { title: 'More entry level jobs', text: 'About 700 first jobs, like school bus monitor or pizza maker, now show up under Entry level.' },
       { title: 'Small towns on the map', text: 'Jobs in 153 more small towns, military bases and neighborhoods now show up when you search near them.' },
       { title: 'School jobs near you', text: 'About 130 school jobs had half a town name, like "Hill" for Chapel Hill. Fixed.' },
       { title: 'School and town jobs', text: 'Superintendents, classroom aides, firefighters and 911 dispatchers are now under the right kind of work.' },

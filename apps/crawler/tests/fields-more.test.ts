@@ -687,6 +687,8 @@ describe('work that people start with', () => {
     'Direct Support Professional (DSP) On-Call', 'Burger King Crew Team Member', 'Guest Room Attendant - Hilton Garden Inn', 'Wallowa County - Direct Support Professional (DSP)', 'Seasonal Starbucks Barista, Northridge',
     'Warehouse Janitorial Cleaner Days', 'Warehouse Janitorial Cleaner BNI1', 'WAREHOUSE JANITORIAL CLEANER MLB1 (H)', 'HVAC Parts Runner', 'Sanitation - FLEX Part Time Scheduling', 'Host / Hostess', '1st Shift Picker/Packer', 'Personal Care Aide (PCA)', 'In-Home Caregiver', 'Pool Lifeguard',
     'Clare Bridge Caregiver', 'Barista + Tips', 'Cashier @ Store 1965, Rainier Beach', 'Cashier $16.00 average starting hourly rate', 'Housekeeper-Full time', 'Dishwasher- days', 'Child Care Center Housekeeper', 'Party & Event Host', 'Pharmacy Cashier', 'Womens Locker Room Attendant', 'VCS Food Service Worker', 'Bus/Food Runner', 'Team Member Back of House', 'Pizza Crew Member', 'Kitchen Assistant / Dishwasher',
+    'School Bus Monitor', 'Bus Aide #18 (Fairmont Bus Garage)', 'School Crossing Guard (Part-Time/Year-Round)', 'Yard Staff - Part-Time', 'Burger King Food Crew', 'Pizza Maker - Cane Rosso', 'Environmental Services Aide', 'Food and Nutrition Services Worker - 3.75 hrs/day', 'LifeCafe Staff',
+    'Beverage Cart Attendant', 'Car Detailer - York, PA (Full-time)', 'Service Deli Clerk', 'Meat - Seafood Clerk', 'Food Service Utility (On Call)',
   ])('%s is entry level when the posting asks for no years', (title) => {
     expect(levelFor(title, null, false)).toBe('entry');
     expect(levelFor(title, 2, false)).toBe('mid');
@@ -695,8 +697,9 @@ describe('work that people start with', () => {
     'Registered Nurse', 'Line Cook', 'Server', 'Bartender', 'Dietary Aide / Cook', 'Caregiver / HHA / CNA', 'Team Member, CNC Operator (Mill / Lathe)', 'Construction Laborer / Off Road Truck Driver', 'Experienced Caregiver',
     'Driller/Exploration Team Member', 'Legal Team Member', 'Accounting Clerk', 'Truck Driver', 'Receptionist', 'Security Officer', 'Social Worker', 'Software Engineer', 'Starbucks Barista Trainer',
     'Certified Memory Care Caregiver', 'Executive Housekeeper', 'Medical Records Custodian', 'Seeking Experience Caregiver', 'Caregiver / Med Tech Specialist', 'Lab Services Worker', 'Flight Crew Member', 'Drill Crew Member',
+    'Bus Driver/Bus Monitor', 'Bus Attendant - CDL', 'Environmental Services Technician', 'Produce Associate Team Leader (Assistant Department Manager)', 'Associate Store Team Leader',
   ])('%s is not', (title) => expect(levelFor(title, null, false)).toBe('mid'));
-  it.each([['Senior Relocation Specialist (Packer, Sorter)', 'mid'], ['Senior Move Assistant', 'mid'], ['Senior Project Manager', 'senior']])('%s: %s', (title, want) => expect(levelOf(title)).toBe(want));
+  it.each([['Senior Relocation Specialist (Packer, Sorter)', 'mid'], ['Senior Move Assistant', 'mid'], ['Senior Project Manager', 'senior'], ['Burger King Management/Leadership', 'lead'], ['Bus Monitor Supervisor', 'lead']])('%s: %s', (title, want) => expect(levelOf(title)).toBe(want));
 });
 
 it.each([
