@@ -193,3 +193,18 @@ it('finds the town of a school job in its district’s name when the board gives
   expect(last(job('Ann Arbor, MI', { company: 'Novi Community School District' }))).toEqual(['Ann Arbor, MI']);
   expect(last(job('United States', { company: 'Prairie Lake School Division' }))).toEqual(['Canada']);
 });
+
+it('does not take the name of a company for a place', () => {
+  const clinic = (title: string, locations: string[]) => last(job('', { company: 'Maple Staffing', title, locations }));
+  expect(clinic('Behavior Technician in Yonkers, NY', ['Yonkers, NY', 'NY-Licensed Behavior Services, PLLC'])).toEqual(['Yonkers, NY']);
+  expect(clinic('Behavior Technician in Hamden, CT, Mornings', ['All of New York State', 'CT-Bright Maple ABA'])).toEqual(['Connecticut, United States']);
+  expect(clinic('Remote BCBA, Newark, NJ', ['Newark, NJ; Remote, New Jersey; Spring, TX', 'NJ-Bright Maple Corp'])).toEqual(['Newark, NJ', 'Remote, New Jersey']);
+  expect(clinic('Behavior Technician in Rye Brook, NY', ['Rye Brook', 'NY-Licensed Behavior Services, PLLC'])).toEqual(['Rye Brook, NY']);
+  expect(clinic('Producer', ['New York City - Maple Media, LLC', 'Los Angeles, CA'])).toEqual(['New York City - Maple Media, LLC', 'Los Angeles, CA']);
+  expect(clinic('Producer', ['Maple Media, LLC'])).toEqual(['Maple Media, LLC']);
+});
+
+it('mends a place that says two things at once', () => {
+  expect(mended('PA - Somerset (CSW)')).toBe('Somerset, PA');
+  expect(mended('US_Remote')).toBe('US_Remote');
+});

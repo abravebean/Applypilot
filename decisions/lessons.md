@@ -36,6 +36,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- 90 towns with a state's name in theirs (Missouri City, Texas) stood in two states: the rule was only ever tried on the towns we thought of. Run a rule about places over every town in our list. (#479)
 - Every "Minnesota, United States" job lost its state: the misspelled-town rule read the state as a slip for the town of Minneota. Run a rule that corrects words over the names of all states and big cities first. (#477)
 - One night's two new job systems added 21,000 jobs and 30 MB of texts, and the only sign was a line in the build's log. After a new source, read the build log's size and memory. (#476)
 - "High school degree" and "HS Diploma/GED" said nothing, and classroom aides looked like they needed an associate degree though a test will do. Compare what we show with the posting's own labels ("Education: …"). (#475)
