@@ -46,6 +46,7 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-33 | High | "Are you ineligible to work in the US?" gets the Yes of "eligible" | CONFIRMED | fixed | #380 |
 | BUG-34 | High | "Is there anything preventing you from working onsite?" gets the Yes of "can you work onsite" | CONFIRMED | fixed | #385 |
 | BUG-35 | Low | "Add a job from another site" sent empty while folded logs an error and says nothing | CONFIRMED | fixed | #439 |
+| BUG-36 | Low | Fill stops, and typed answers don't come back, when a site names the job "4512-qa-analyst" on one page and "4512" on the next | CONFIRMED | fixed | #513 |
 
 ## High
 
@@ -265,3 +266,8 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 6. Read, change, write on shared storage without a queue (bug 9).
 7. A save whose failure is ignored (bugs 7 and 16).
 8. Text from the whole page read as the result of a click (bug 1).
+
+### BUG-36. Fill stops when a site names the job in two ways
+CONFIRMED, Low, `apps/extension/src/filler/steps.ts` (`otherJob`, from the fix of BUG-20). "/jobs/4512-qa-analyst" and then
+"/jobs/4512/apply" were read as two jobs, so Fill didn't go on to the next page and what was typed didn't come back.
+Test: `apps/extension/tests/steps.test.ts`.

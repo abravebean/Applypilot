@@ -39,6 +39,25 @@ const radio = (label: string, options = ['Yes', 'No']): FormField => ({ label, t
 const num = (label: string): FormField => ({ label, type: 'number', required: true });
 const text = (label: string): FormField => ({ label, type: 'text', required: true });
 
+describe('where you live, from a list of wider places', () => {
+  const pick = (label: string, options: string[], c = ctx) => answerField({ label, type: 'select', required: true, options }, c);
+  it.each([
+    ['Where do you currently live?', ['Afghanistan', 'Mexico', 'United States'], 'United States'],
+    ['Where are you located?', ['Oregon', 'Texas', 'Utah'], 'Texas'],
+    ['Please select your current country of residence. All roles are remote.', ['Mexico', 'United States'], 'United States'],
+    ['What country are you based in?', ['Mexico', 'United States'], 'United States'],
+  ])('%s', (label, options, value) => {
+    expect(pick(label, options)).toMatchObject({ kind: 'option', value });
+  });
+  it('knows Georgia the state from Georgia the country, and leaves other cities alone', () => {
+    const georgian = { ...ctx, config: configFromSetup({ ...setup, location: { city: 'Macon', state: 'GA' } }) };
+    expect(pick('Where do you live?', ['France', 'Georgia', 'United States'], georgian)).toMatchObject({ value: 'United States' });
+    expect(pick('Where do you live?', ['Florida', 'Georgia', 'Texas'], georgian)).toMatchObject({ value: 'Georgia' });
+    expect(pick('Where do you live?', ['France', 'Georgia', 'Ghana'], georgian).kind).not.toBe('option');
+    expect(pick('Where do you live?', ['San Francisco', 'Oakland', 'Other']).kind).not.toBe('option');
+  });
+});
+
 describe('sponsorship questions asked either way round', () => {
   it('"require sponsorship?" → No for someone who needs none', () => {
     expect(answerField(radio('Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?'), ctx)).toMatchObject({ value: 'No' });

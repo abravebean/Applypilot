@@ -45,7 +45,10 @@ const agree = (x: string[], y: string[]) => (x.length <= y.length ? x.every((id)
 const jobIn = (u: URL): string | undefined => /\/(?:careers?|jobs?|j|positions?|openings?|postings?|vacanc(?:y|ies)|o)\/(?!(?:step|page|apply)\b)([^/]*\d[^/]*)(?:\/|$)/i.exec(u.pathname)?.[1]?.toLowerCase();
 const otherJob = (a: URL, b: URL): boolean => {
   const [x, y] = [jobIn(a), jobIn(b)];
-  return x !== undefined && y !== undefined && x !== y;
+  if (x === undefined || y === undefined) return false;
+  // "/jobs/4512-qa-analyst" or "/jobs/qa-analyst-4512" and then "/jobs/4512/apply" are one job, "/jobs/45" and "/jobs/4512" two.
+  const [short, long] = x.length < y.length ? [x, y] : [y, x];
+  return !(x === y || (long.startsWith(short) && /^[^a-z0-9]/.test(long.slice(short.length))) || (long.endsWith(short) && /[^a-z0-9]$/.test(long.slice(0, -short.length))));
 };
 /** Still the same application: the same site, and no other job's number in the address. */
 export function sameApplication(before: string, now: string): boolean {
