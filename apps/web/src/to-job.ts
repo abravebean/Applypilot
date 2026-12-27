@@ -216,7 +216,7 @@ function handsOnAt(p: IndexedJob): string[] | null {
   // A field technician or a deckhand sent all over the country: no town, and no work from home either.
   if ((!outThere(p.title) && !neverSaysRemote(p.description)) || countryOf(p.locations) !== 'us') return null;
   // "Orchard Park", "Buffalo": towns listed without their state are found on the map later.
-  const near = p.locations.filter((l) => !/\bremote\b/i.test(l) && !JUST_US.test(l.trim()) && !STATE_NAMES[l.trim()]);
+  const near = p.locations.filter((l) => /^(?!.*\bremote\b).+, (?:united states|usa?)$/i.test(l) && !STATE_NAMES[l.split(',')[0]!.trim()]);
   if (near.length) return near;
   const inTitle = STATE_AT_END.exec(title);
   const named = inTitle && (inTitle[1] ? STATE_NAMES[inTitle[1]] : inTitle[2]);

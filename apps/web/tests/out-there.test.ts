@@ -25,6 +25,7 @@ it('deckhands, millwrights and surveillance investigators are not remote when no
   expect(read('Construction Millwright Foreman - Iowa', [US], LONG)).toEqual(['onsite', 'Iowa, United States', 'us']);
   expect(read('Primary Care Physician: Mercer County, NJ', ['United States - Remote'], LONG)).toEqual(['onsite', 'New Jersey, United States', 'us']);
   expect(read('Primary Care Physician: Erie County, NY', ['Orchard Park, United States', 'Buffalo, United States', 'United States - Remote'], LONG).slice(0, 2)).toEqual(['onsite', 'Orchard Park, NY']);
+  expect(read('AB Deckhand', ['HQ', US], LONG)).toEqual(['onsite', 'United States', 'us']);
   expect(read('Surveillance Investigator I', ['Toledo, OH', US], 'We also offer remote investigations.')).toEqual(['onsite', 'Toledo, OH', 'us']);
   expect(read('AB Deckhand', [US], `${LONG} You plan the trips from home.`)[0]).toBe('remote');
   expect(read('Veterinarian', [US], `${LONG} You see pets by telehealth.`)[0]).toBe('remote');

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handsOnPlaces, remoteByText, settleWorkplace } from '../src/classify.ts';
+import { handsOnPlaces, isPlaceholder, remoteByText, settleWorkplace } from '../src/classify.ts';
 import { deadlineOf, deadlinePassed } from '@applypilot/core/discovery/deadline.ts';
 import { eventOver, ownStudentsOnly, staffOnly, saysNotOpen, seasonOver, startedLongAgo } from '../src/open.ts';
 import { isLive } from '../src/store.ts';
@@ -16,6 +16,7 @@ describe('postings that are not a job to get now', () => {
     ['Subcontractor Application', ''],
     ['Venture Training Program Application', ''],
     ['Three (3) Baseball Volunteers', ''],
+    ['School Board Member Vacancy', ''],
     ['Volunteers for 2026-27 School Year', ''],
     ['Keep me in mind for future growth', ''],
     ['Elementary Math Coach (Accepting Interest Only)', ''],
@@ -399,6 +400,12 @@ describe('jobs a board calls remote', () => {
     expect(settleWorkplace('Manager, Onsite Events Technology', '', 'remote')).toBe('remote');
   });
   it('a title that says hybrid settles it', () => expect(settleWorkplace('Paralegal / Hybrid Schedule', '', 'remote')).toBe('hybrid'));
+});
+
+describe('titles that name no job', () => {
+  it.each(['Create your own job', 'Propose your own role', 'STANDARD - Template (Copy)', '2weeks (Copy) (Copy)', '2027 Internships Inquiry - All Locations', 'Call for CVs - Project Finance'])('%s', (title) => expect(isPlaceholder(title)).toBe(true));
+  it.each(['Email Template Designer', 'Internship Coordinator', 'Summer Internship Opportunity', 'Account Executive (Copy)'])('%s names one', (title) => expect(isPlaceholder(title)).toBe(false));
+  it('someone who works for a board has a job', () => expect(saysNotOpen('Board Operator', '') || saysNotOpen('Executive Assistant, Board of Directors', '')).toBe(false));
 });
 
 describe('a posting that says it is done in person', () => {
