@@ -330,7 +330,8 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const locations = placesShown(posting);
   const stated = livesIn(raw);
   // "Remote (Texas)" that is closed to Californians is a job in Texas, not in 50 states.
-  const only = stated?.byName && namesState(locations) ? null : stated;
+  // A job in London under "for US-based roles we hire in these states" stays in London: that line is about other jobs.
+  const only = (stated?.byName && namesState(locations)) || countryOf(raw.locations) === 'intl' ? null : stated;
   const named = only && !namesState(locations) ? 'us' : countryOf(locations);
   const country = (named === 'unknown' && (placesAbroad(raw) || soundsAbroad(raw) || abroadByText(locations, raw.description) || paidAbroad(raw.title, locations, raw.description) || abroadByName(raw) || foreignLetters(raw) || titleAbroad(raw) || onlyAbroad(raw.description) || offshoreStaff(raw))) || ((raw.workplace === 'remote' || named === 'unknown') && named !== 'intl' && !only && hiresOnlyAbroad(raw.description)) || (named === 'mixed' && officeOnly(raw)) || (raw.workplace === 'remote' && named !== 'intl' && !namesState(locations) && !only && mustLiveAbroad(raw.description)) || (named !== 'intl' && (inHolland(raw.locations) || (!namesState(locations) && foreignLetters(raw)) || germanJob(raw) || remoteAbroad(raw.title, locations) || workAbroad(raw.title) || titleCityAbroad(raw))) ? 'intl' : named;
   // Pay is parsed as US dollars only, so a "$" amount on a job abroad is likely pesos or rupees: show none.

@@ -37,6 +37,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
+- A hiring event of December 16 was still listed on the 27th: its title named no day, its text did. Print each title pattern that is no job on all live jobs, and let the text answer what the title leaves open. (#498)
 - 700 school bus monitors, crossing guards and cleaning aides stood under "Mid level", so the Entry level button missed them. For a list of names, count what is left outside it by its last two words, not only what is inside. (#495)
 - "Hiring right away" came from "meeting the women's immediate needs", and "considers people with a record" from a line for Los Angeles applicants, on a job in Oregon. A promise has a "to whom": read the words around it and where the job is. (#494)
 - Teachers were shown as contract work ("Contract Length: 186 days"), and a job as needing no experience above a line that asks for it. A word means what its trade means by it: read each label's evidence by kind of employer. (#493)
