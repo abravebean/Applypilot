@@ -34,6 +34,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'Fewer filled jobs', text: 'Jobs at the biggest chains, like Kroger and Macy’s, now leave the list the day after they are filled.' },
       { title: 'Fewer false contract jobs', text: 'Permanent jobs that only mention a contract with a customer are no longer shown as contract or temp.', link: '?type=contract' },
+      { title: 'Experience counts on more jobs', text: 'Two thousand more jobs now show that work experience will do instead of a degree.', link: '?offers=experience' },
       { title: 'More benefits shown', text: 'Thousands more jobs now show the health insurance or 401(k) their posting offers, also in the filter.', link: '?offers=retirement' },
       { title: 'More part-time jobs found', text: '1,500 jobs whose posting says full-time or part-time in its own way now show it, also in the filter.', link: '?type=part' },
       { title: 'Pay on 3,200 more jobs', text: 'Jobs at Macy’s, Northwell and Warby Parker said “Pay not listed”. Now they show the pay from the posting.' },
