@@ -1,7 +1,7 @@
 /** First-time visitors, also with only a keyboard or a screen reader: fewer steps, less text, focus that goes somewhere useful. */
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { a11y, base, launch, listReady, open, RESUME_TEXT } from './browser.ts';
+import { a11y, base, launch, listReady, open, overflowsX, RESUME_TEXT } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => void (browser = await launch()));
@@ -47,6 +47,40 @@ describe('someone new', () => {
     expect(await focused(page)).toBe('count');
     expect(page.url()).toBe(url);
     expect(await page.locator('#count').textContent()).toMatch(/^\d+ jobs/);
+    await clean();
+  });
+
+  it('after five results of a search, a resume is offered, and saving one comes back to that search', async () => {
+    const { page, clean } = await open(browser, '/', 'desktop', { openFilters: false });
+    await listReady(page);
+    const offer = page.locator('.row-offer');
+    expect(await offer.count()).toBe(0); // nothing searched yet
+    await page.fill('#q', 'engineer');
+    await page.keyboard.press('Enter');
+    await offer.waitFor();
+    expect(await page.locator('#rows > li').evaluateAll((all) => all.filter((li) => !li.matches('.row-more')).findIndex((li) => li.matches('.row-offer')))).toBe(5);
+    expect(await a11y(page)).toEqual([]);
+    await offer.locator('a').click();
+    await page.waitForURL(/\/resume\//);
+    await review(page);
+    await page.click('text=Save and see matches');
+    await page.waitForURL(/q=engineer/);
+    await listReady(page);
+    expect(await page.inputValue('#q')).toBe('engineer');
+    expect(await page.inputValue('#sort')).toBe('match');
+    expect(await offer.count()).toBe(0);
+    await clean();
+  });
+
+  it('“No thanks” ends the offer for good', async () => {
+    const { page, clean } = await open(browser, '/?q=engineer', 'phone', { openFilters: false });
+    await listReady(page);
+    expect(await overflowsX(page)).toBe(false);
+    await page.click('.row-offer button');
+    expect(await page.locator('.row-offer').count()).toBe(0);
+    await page.reload();
+    await listReady(page);
+    expect(await page.locator('.row-offer').count()).toBe(0);
     await clean();
   });
 

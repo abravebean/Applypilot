@@ -523,7 +523,11 @@ ${saved || inBrowser ? '' : kit}
     adding = false;
     inBrowser = true;
     drawn = '';
-    location.assign(`${base}?sort=match#near`);
+    // From a search on the list ("Rank them for me"), it goes back to that search instead, which has its own place.
+    const back = new URLSearchParams(new URLSearchParams(location.hash.slice(1)).get('back') ?? '');
+    back.set('sort', 'match');
+    back.delete('page');
+    location.assign(String(back) !== 'sort=match' ? `${base}?${back}` : `${base}?sort=match#near`);
   });
 }
 

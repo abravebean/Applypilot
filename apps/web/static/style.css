@@ -988,6 +988,12 @@ details.report[open] { display: block; flex: 1 1 100%; }
   .row .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
 
+/* After a few results of a search: a resume puts the best ones first. */
+.row-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px; border-bottom: 1px solid var(--line); background: var(--accent-soft); }
+.row-offer p { flex: 1 1 280px; margin: 0; }
+.row-offer button { min-height: 44px; }
+.row .c-pay .none { font-weight: 400; font-family: var(--sans); }
+
 /* A job the company posts in many places: one row, and the rest on request. */
 .row-more { margin: -8px 0 0; padding: 0 18px; font-size: 13px; color: var(--ink-2); }
 .row-more button { min-height: 36px; padding: 4px 0; border: 0; background: none; color: var(--accent-ink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

@@ -429,6 +429,19 @@ function rowOf(j: Job, state?: TrackState): string {
   return rowHtml(j, day, base, m && { score: m.score, full: m.full, why: whyFits(j, profile!, myFields) }, state, askedFor(j), 'on', foundNear(j, f));
 }
 
+/** Someone who searched and has read a few results is asked for a resume once there; "No thanks" ends it for good. */
+const OFFER_AFTER = 5;
+const offersResume = (rows: number) => loaded && !profile && !pageNo && rows > OFFER_AFTER && !isDefault() && !getTipsOff().includes('resume');
+// The search goes along after a "#", so saving the resume comes back to it, ranked.
+const resumeOffer = () =>
+  `<li class="row-offer"><p><strong>Which of these fit you best?</strong> Add your resume to see. It stays in your browser.</p><a class="btn ghost" href="${base}resume/#back=${encodeURIComponent(filtersToQuery(f))}">Rank them for me</a> <button type="button" class="linkish" data-no-resume>No thanks</button></li>`;
+rowsEl.addEventListener('click', (e) => {
+  if (!(e.target as Element).closest('[data-no-resume]')) return;
+  setTipsOff([...getTipsOff(), 'resume']);
+  rowsEl.querySelector('.row-offer')?.remove();
+  rowsEl.querySelectorAll<HTMLElement>('a.row-link')[OFFER_AFTER]?.focus({ preventScroll: true });
+});
+
 function renderRows() {
   const tracked = getTracked();
   const pages = Math.max(1, Math.ceil(folded.rows.length / PAGE));
@@ -436,13 +449,15 @@ function renderRows() {
   const from = pageNo * PAGE;
   const slice = folded.rows.slice(from, from + PAGE);
   const one = (j: Job) => (hiddenJobs.has(j.id) ? hiddenRowHtml(j, whyNot(j, f)) : rowOf(j, tracked[j.id]?.state));
+  const offer = offersResume(slice.length);
   rowsEl.innerHTML = slice.length
     ? slice
-        .map((j) => {
+        .map((j, i) => {
           const rest = folded.more.get(j.id);
-          if (!rest) return one(j);
+          const before = offer && i === OFFER_AFTER ? resumeOffer() : '';
+          if (!rest) return before + one(j);
           const open = opened.has(j.id);
-          return `${one(j)}${moreHtml(j, rest, open ? 'open' : 'shut')}${open ? rest.map(one).join('') : ''}`;
+          return `${before}${one(j)}${moreHtml(j, rest, open ? 'open' : 'shut')}${open ? rest.map(one).join('') : ''}`;
         })
         .join('')
     : newestIn || olderComing
