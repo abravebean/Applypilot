@@ -79,6 +79,10 @@ describe('night and weekend jobs', () => {
     ['Quiet hours are 10pm - 7am', ''],
   ])('text: %s → "%s"', (text, want) => expect(read('Team Member', text)).toBe(want));
 
+  it('knows a few hours of cleaning in the evening from a night shift', () => {
+    expect(read('Part-Time Evening Bank Cleaner', 'Schedule: Monday/Wednesday/Friday. Approximately 1 hours per night. Flexible start after 5:30pm')).toBe('');
+    expect(read('Cleaner', 'Schedule: 3 nights per week')).toBe('night');
+  });
   it('keeps to the shift the title names', () => {
     expect(read('Test Technician (1st Shift)', '- 1st shift 6:00 AM - 2:30 PM\n- 3rd shift 10 PM - 6:30 AM')).toBe('');
     expect(read('RN, Day Shift', 'Night shift nurses are paid more.')).toBe('');
