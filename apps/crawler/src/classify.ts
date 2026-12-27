@@ -947,11 +947,15 @@ function besideTheBoss(title: string): Field {
 /** At a bank, "Assistant Vice President" is a rank, and nobody's assistant. */
 const A_RANK = /(?<!\b(?:executive|administrative|special) )\b(?:assistant|associate) (?=vice[- ]president\b)/gi;
 
+/** "Civil Craft Laborer", "Electrical Journeyman", "Residential Electrical Installer", "Aircraft Structural Mechanic": "civil" or "electrical" names the trade, not an engineer's desk. */
+const BY_HAND =
+  /^(?!.*\b(?:engineers?|engineering|designers?|drafters?|architects?|project managers?|estimators?|planners?|analysts?|scientists?|instructors?|sales|software)\b).*\b(?:laborers?|installers?|journeym[ae]n|helpers?|mechanic|electricians?|pipefitters?|painters?|assemblers?|packers?|craft operators?|process operators?|autoclave operators?|(?:electrical|mechanical) crew lead|repair crew)\b/i;
 export function fieldOf(written: string): Field {
   const raw = written.replace(GIVES_OR_ASKS, '').replace(A_RANK, '').trim() || written;
   const first = fieldRead(raw);
   const second = SECOND_LOOK[first]?.find(([, re]) => re.test(raw))?.[0] ?? first;
   const field = LAST_LOOK[second]?.find(([, re]) => re.test(raw))?.[0] ?? (second === 'admin' ? besideTheBoss(raw) : second);
+  if (field === 'engineering' && BY_HAND.test(raw)) return 'trades';
   return field === 'engineering' || field === 'other' ? (TECHNICIANS.find(([, re]) => re.test(raw))?.[0] ?? field) : field;
 }
 function fieldRead(raw: string): Field {

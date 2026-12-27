@@ -147,3 +147,34 @@ describe('a degree that is named but not asked for', () => {
     expect(findBlockers(classifyLines(aide), { requiresSponsorship: false }).some((b) => b.kind === 'degree')).toBe(false);
   });
 });
+
+describe('a list that goes on "or 9 years of experience" in a sentence or a line of its own', () => {
+  const asks = (t: string) => findBlockers(classifyLines(t), { requiresSponsorship: false }).some((b) => b.kind === 'degree');
+  it.each([
+    "Requirements:\n- Bachelor's Degree and a minimum of 12 years of prior related experience; or, in lieu of a degree, a minimum of 16 years of prior related experience.",
+    "Requirements:\n- Bachelor's degree and a minimum of 4 years of prior relevant experience; or, graduate degree and a minimum of 2 years of prior related experience; or, in lieu of a degree, minimum of 10 years of prior related experience",
+    "Requirements:\n- Typically requires a minimum of 5 years of related experience with a Bachelor's degree; or 3 years and a Master's degree; or a PhD without experience; or equivalent work experience.",
+    "Requirements:\n- Bachelor's degree in Computer Science or a related field;\n- or a high school diploma/GED with four additional years of relevant experience.",
+    "Requirements:\n- Bachelor's degree in Construction, Civil Engineering or Construction Management, or\n- Equivalent experience",
+    "Requirements:\n- Bachelor's degree in project management or business administration,\n- or a minimum of six (6) years of relevant experience.",
+    "Requirements:\n- Bachelor's degree in a related field with three (3) or more years of relevant experience.\n- Alternatively, seven (7) or more years of relevant professional experience.",
+    "Minimum Education:\n- Bachelor's degree in Logistics or Engineering. An equivalency of four (4) additional years' experience in the areas below with a high school diploma/GED.",
+    "Requirements:\n- Bachelor's degree in accounting. 4 additional years of relevant experience may substitute.",
+    "Requirements:\n- Master's degree with 12 years of experience.\nThe Government may, at its sole discretion, accept relevant experience performing substantially similar duties in lieu of the minimum educational degree requirement.",
+  ])('experience will do: %s', (t) => {
+    expect(asks(t)).toBe(false);
+    expect(level(t)).toBeNull();
+    expect(takesExperience(classifyLines(t))).toBe(true);
+  });
+  it.each([
+    "Requirements:\n- Typically requires 7 years of related experience with a Bachelor's degree; or 5 years with a Master's degree; or 3 years with a PhD.",
+    "Requirements:\n- Master's degree in Clinical Psychology.\n- or at least 5 years post license experience in psychology.",
+    "Requirements:\n- Bachelor's degree in nursing.\n- Valid license or permit.\n- 5 years of experience.",
+    "Requirements:\n- Bachelor's degree in Biology.\n- Forklift certificate\n- or 2 years of warehouse experience.",
+    "Requirements:\n- BS/MS degree in Computer Science or…\n- 10+ years of professional experience.",
+    "Requirements:\n- Juris Doctor degree from an accredited school.\n- Bachelor's degree from a four-year university; or 5 years of equivalent experience in legal practice.",
+    "Requirements:\n- Bachelor's degree in Finance required.\n- MBA\n- or 10 years of banking experience.",
+  ])('a degree all the same: %s', (t) => {
+    expect(asks(t)).toBe(true);
+  });
+});

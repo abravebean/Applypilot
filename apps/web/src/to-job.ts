@@ -127,6 +127,7 @@ export function payOf(raw: Pick<IndexedJob, 'ats' | 'title' | 'description' | 'p
 
 /** "TX", "SC, United States": the state's name. "GA" alone may be a country, and `statesIn` knows. */
 const stateInFull = (place: string): string => place.replace(/^[A-Z]{2}(?=$|, United States$)/, (code) => (statesIn(place)[0] === code ? STATE_NAMES[code]! : code));
+const A_STATE = new Set(Object.values(STATE_NAMES).map((name) => name.toLowerCase()));
 
 /**
  * One place, said once. Boards list the place and then the office's name, the state or the country ("665 Clyde Avenue,
@@ -142,6 +143,11 @@ function eachOnce(listed: string[], remote: boolean): string[] {
   const towns = new Set(read.flatMap((p) => p.cities));
   const states = new Set([...towns].map((c) => c.slice(-2)));
   const out = read.filter((p) => {
+    // "Pecos, Texas, United States" and "PECOS", "Brooklyn Park, MN" and "Brooklyn Park" (read as Brooklyn, NY). A bare "Vancouver" beside "Vancouver, WA" may be the one in Canada, and "Washington" the state.
+    if (!p.text.includes(',') && !p.remote && !A_STATE.has(p.text.toLowerCase())) {
+      const fuller = read.filter((q) => q.text.toLowerCase().startsWith(`${p.text.toLowerCase()}, `));
+      if (fuller.length && (p.country !== 'intl' || fuller.some((q) => q.country === 'intl'))) return false;
+    }
     if (p.cities.length > 1) return true;
     if (p.cities.length === 1) {
       const same = read.filter((q) => q !== p && q.cities.length === 1 && q.cities[0] === p.cities[0]);
