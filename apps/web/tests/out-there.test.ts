@@ -19,6 +19,17 @@ it('work at the customer’s machine or behind a wheel is not remote, whatever i
 it.each(['Driver Recruiter', 'Virtual CNA', 'Remote Support Field Technician', 'IT Deployment Technician', 'Tower Technician Certification Auditor', 'Caregiver Coach', 'Field Technician Trainer', 'Pharmacy Technician'])('%s stays remote', (title) =>
   expect(read(title, [US])[0]).toBe('remote'));
 
+const LONG = 'You work with our crew and follow the plan of the day. '.repeat(14);
+it('deckhands, millwrights and surveillance investigators are not remote when no word of the posting says so', () => {
+  expect(read('AB Deckhand', [US], LONG)).toEqual(['onsite', 'United States', 'us']);
+  expect(read('Construction Millwright Foreman - Iowa', [US], LONG)).toEqual(['onsite', 'Iowa, United States', 'us']);
+  expect(read('Primary Care Physician: Mercer County, NJ', ['United States - Remote'], LONG)).toEqual(['onsite', 'New Jersey, United States', 'us']);
+  expect(read('Primary Care Physician: Erie County, NY', ['Orchard Park, United States', 'Buffalo, United States', 'United States - Remote'], LONG).slice(0, 2)).toEqual(['onsite', 'Orchard Park, NY']);
+  expect(read('Surveillance Investigator I', ['Toledo, OH', US], 'We also offer remote investigations.')).toEqual(['onsite', 'Toledo, OH', 'us']);
+  expect(read('AB Deckhand', [US], `${LONG} You plan the trips from home.`)[0]).toBe('remote');
+  expect(read('Veterinarian', [US], `${LONG} You see pets by telehealth.`)[0]).toBe('remote');
+});
+
 it('jobs only for people abroad are abroad', () => {
   expect(read('Data Specialist', ['Remote (unspecified)'], 'Must be a Filipino citizen currently residing in the Philippines.')[2]).toBe('intl');
   expect(read('Scheduler', ['NIC', 'Remote (NIC)'])[2]).toBe('intl');

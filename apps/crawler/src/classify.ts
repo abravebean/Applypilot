@@ -193,7 +193,7 @@ const LAST_RULES: Array<[Field, RegExp]> = [
   ['software', /\b(swe|applied ai|agentic|cto|chief technology officer|tech lead|head of ai|director of technology)\b/i],
   ['it', /\b((director|head|manager|vp) of it|it (intern|director|asset)|chief information officer|crm administrator|data cent(er|re))\b/i],
   ['operations', /\b(safety specialist|chief operating officer|coo)\b/i],
-  ['operations', /\b((general|branch|regional|district|area|site) manager|hse|eh&s|safety (professional|director|officer)|transportation|order management|change manager|engagement manager|bizops|community association manager|real estate manager|facility manager|service delivery|site director)\b/i],
+  ['operations', /\b((general|branch|regional|district|area|site) manager|hse|eh&s|safety (professional|director|officer)|transportation|order management|change (?:manager|enablement)|engagement manager|bizops|community association manager|real estate manager|facility manager|service delivery|site director)\b/i],
   ['admin', /\b(office administrator|front office)\b/i],
   ['admin', /\b(document control|mailroom|office services|registration specialist|workplace (manager|associate|experience)|(executive|project) administrator)\b/i],
   ['sales', /\b(field reps?|(personal|commercial) lines (producer|account executive)|insurance producer|(in|out)bound (& outbound )?caller|family (protection|services) (representative|specialist)|(policy|member) (enrollment|services|guidance) (representative|specialist)|specialist seller|market development (manager|representative)|commercial referral partner)\b/i],
@@ -239,7 +239,7 @@ const PLAIN_RULES: Array<[Field, RegExp]> = [
   ['qa', /\b(quality|verification|validation)\b|^((senior|sr\.?|lead|junior) )?qc\b/i],
   ['engineering', /\b(survey manager|resident project representative|instrumentation|radar|chip|asic|semiconductor|telecom\w*|transmission|substation|plan reviewer|zoning|urban plann\w*|wireline|hydrogen|nuclear|photonics|optics)\b/i],
   ['education', /\b(nursery|early childhood|ed tech|erzieher\w*|dean|mentor|youth|kids|children'?s?|aftercare|after[- ]care|student|academic|literacy|librar\w*|language (coach|expert)|chess|scholars?|curricul\w*|facilitator|(math|science|english|reading) (expert|specialist|interventionist)|(grade|k-?\d+) )\b/i],
-  ['sales', /\b((new|used) car manager|internet manager|landman|new business|closer|director of accounts|account (leader|lead|supervisor|strategist|coordinator)|independent dealer|market (manager|president|leader|director)|solutions? (director|manager|executive|specialist|consult\w*|lead)|field representative|enablement|(alliance|partner|partner program|channel|commercial|revenue) (director|manager|lead|program|specialist)|retention specialist|(franchise|route|remote|life|licensed|medicare|benefit) (agent|sales|development)|agent (in training|trainee|apprentice)|closing|quoting|bid (manager|specialist)|proposals?|rfp|monetization|business (relations|dev))\b/i],
+  ['sales', /\b((new|used) car manager|internet manager|landman|new business|closer|director of accounts|account (leader|lead|supervisor|strategist|coordinator)|independent dealer|market (manager|president|leader|director)|solutions? (director|manager|executive|specialist|consult\w*|lead)|field representative|(?<!change )enablement|(alliance|partner|partner program|channel|commercial|revenue) (director|manager|lead|program|specialist)|retention specialist|(franchise|route|remote|life|licensed|medicare|benefit) (agent|sales|development)|agent (in training|trainee|apprentice)|closing|quoting|bid (manager|specialist)|proposals?|rfp|monetization|business (relations|dev))\b/i],
   ['support', /\b((client|customer|member|user|guest|participant|provider) (\w+ )?(solutions|associate|specialist|support|engagement|delivery|services?|success|operations|manager|lead|coordinator|experience|representative|director|partner)|professional services|implementation|deployment (lead|manager|specialist)|support (associate|lead|specialist|representative|staff|agent|supervisor|manager)|call handler|csr|service (representative|specialist|associate|advisor))\b/i],
   ['admin', /\b(executive (business )?partner|records?|scheduling|scheduler|file|filing|administrator|administration|business administrator|office|receiver|front desk|typist|student worker|municipal clerk|permit \w+)\b/i],
   ['healthcare', /\b(health(?!\s*$)|wellness|clinic|cnas|rns|lpns|payer enrollment|community support|hospital|care|prn|aide|nutrition|fertility)\b/i],
@@ -944,8 +944,11 @@ function besideTheBoss(title: string): Field {
   const field = fieldOf(title.replace(HELPS_RUN, ''));
   return field === 'other' || field === 'product' ? 'admin' : field;
 }
+/** At a bank, "Assistant Vice President" is a rank, and nobody's assistant. */
+const A_RANK = /(?<!\b(?:executive|administrative|special) )\b(?:assistant|associate) (?=vice[- ]president\b)/gi;
+
 export function fieldOf(written: string): Field {
-  const raw = written.replace(GIVES_OR_ASKS, '').trim() || written;
+  const raw = written.replace(GIVES_OR_ASKS, '').replace(A_RANK, '').trim() || written;
   const first = fieldRead(raw);
   const second = SECOND_LOOK[first]?.find(([, re]) => re.test(raw))?.[0] ?? first;
   const field = LAST_LOOK[second]?.find(([, re]) => re.test(raw))?.[0] ?? (second === 'admin' ? besideTheBoss(raw) : second);
@@ -1209,7 +1212,7 @@ const NOT_THE_OFFICE = /\b(?:primarily|mostly) remote\b|\b(?:clients?|customers?
 const NO_REMOTE_HIRES = /\b(?:unable to|cannot|can['’]t|do not|don['’]t|not (?:able to|currently|considering)|no)\b[^.\n]{0,40}\bremote\b(?: \w+)?/gi;
 
 /** Said of some people, some jobs or some weeks, not of this job. */
-const ONLY_SOME = /\b(?:if|those|candidates?|employees who|anyone|local|locals|near|within(?! (?:an? )?(?:reasonable|commut\w+)\b)|miles|radius|outside|prioriti\w*|prefer\w*|ideal\w*|optional|fewer|hybrid option|remote-based|for (?:folks|\w* ?\w* ?employees|team members|people|anyone)|may|might|or (?:\w+ )?remote|remote (?:or|option)|except|unless|first|onboarding|listed as|some(?! (?:regular|in-office|flexibility))|most|other roles|depending|encouraged|as you|typically)\b/i;
+const ONLY_SOME = /\b(?:if|those|candidates?|employees who|anyone|local|locals|near|within(?! (?:an? )?(?:reasonable|commut\w+)\b)|miles|radius|outside|prioriti\w*|prefer\w*|ideal\w*\b(?! for)|optional|fewer|hybrid option|remote-based|for (?:folks|\w* ?\w* ?employees|team members|people|anyone)|may|might|or (?:\w+ )?remote|remote (?:or|option)|except|unless|first|onboarding|listed as|some(?! (?:regular|in-office|flexibility))|most|other roles|depending|encouraged|as you|typically)\b/i;
 const OPEN_TO_REMOTE = /\b(?:fully|100%|completely|entirely) remote\b|\bremote[- ]first\b|\bwork from anywhere\b|\bopen to remote\b|\bremote (?:candidates|applicants|option|position|role)\b|\b(?:location|workplace|work model)\s*:\s*[^\n.]{0,30}\bremote\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i;
 
 /**
@@ -1217,7 +1220,7 @@ const OPEN_TO_REMOTE = /\b(?:fully|100%|completely|entirely) remote\b|\bremote[-
  * an in-office role, based in Atlanta": said of this job, so a word about working remotely elsewhere in the text doesn't undo it.
  */
 const HERE_ONSITE =
-  /\bthis (?:is an? )?(?:(?!not\b|remote|hybrid|travel)[\w%-]+,? ){0,4}(?:on-?site|in[- ](?:person|office)) (?:position|role|job|opportunity)\b|^\W*(?:on-?site|in[- ](?:person|office)) (?:position|role) ?(?::|at our\b)|\(\s*(?:on-?site position|(?:in[- ]person|on-?site) required)\s*\)|\bapplicants will be considered for an in[- ]office role\b/i;
+  /\bthis (?:is an? )?(?:(?!not\b|remote|hybrid|travel)[\w%-]+,? ){0,4}(?:on-?site|in[- ](?:person|office))(?:,? (?!and\b|or\b|remote|hybrid)[\w-]+)? (?:position|role|job|opportunity)\b|\bthis role is for in[- ]person \w+ at our\b|^\W*(?:on-?site|in[- ](?:person|office)) (?:position|role) ?(?::|at our\b)|\(\s*(?:on-?site position|(?:in[- ]person|on-?site) required)\s*\)|\bapplicants will be considered for an in[- ]office role\b/i;
 const onsiteHere = (text: string): boolean =>
   /\b(?:on-?site|in[- ](?:person|office))\b/i.test(text) &&
   !/\b(?:fully|100%|completely|entirely) remote\b|\bremote[- ]first\b|\bthis (?:is a |role is |position is )(?:\w+ )?remote\b/i.test(text) &&
@@ -1367,7 +1370,7 @@ const SOME_FROM_HOME = /\bhybrid\b(?!,? (?:role|position|responsible|pay|shift)\
  * office to report to, and "Remote" is where people look for work they can do from home.
  */
 const OUT_THERE =
-  /\b(?:field (?:services? |engineering |installation )?(?:technician|tech)|(?:wind(?: hub)?|wind turbine|tower|cabling|rail ?car|generator|diesel|deployment|installation|commissioning|construction materials?)(?: \w+)? (?:technician|installer)|radar installer|(?:route|relief|otr|cdl(?:[- ]a)?|truck|delivery|tanker)(?: \w+)? driver|cna|c\.n\.a\.|hha|chief cook|line cook)s?\b/i;
+  /\b(?:field (?:services? |engineering |installation )?(?:technician|tech)|(?:wind(?: hub)?|wind turbine|tower|cabling|rail ?car|generator|diesel|deployment|installation|commissioning|construction materials?)(?: \w+)? (?:technician|installer)|radar installer|(?:route|relief|otr|cdl(?:[- ]a)?|truck|delivery|tanker)(?: \w+)? driver|cna|c\.n\.a\.|hha|chief cook|line cook|surveillance investigator)s?\b/i;
 const FROM_A_DESK = /\b(?:software|it|desktop|network|help|desk|cloud|data|support|auditor|certification|instructor|virtual|remote|tele\w*|triage|cod(?:er|ing)|review\w*)\b/i;
 export const outThere = (title: string): boolean => OUT_THERE.test(title) && !NOT_HANDS_ON.test(title) && !FROM_A_DESK.test(title);
 
@@ -1381,12 +1384,13 @@ export function isHandsOn(title: string, text: string): boolean {
 
 /** Work tied to a school, a patient, a plant or a building, though its title says nothing of tools. */
 const PLACE_BOUND =
-  /\b(?:(?:elementary|middle|high)[- ]school\b[^,|]{0,20}\bteacher|(?:pre-?k|preschool|kindergarten|classroom|infant|toddler) (?:lead |assistant )?teacher|home health\w*|in[- ]home|(?:physical|occupational) therap(?:ist|y)(?: assistant)?|speech[- ]language pathologist|registered nurse|licensed (?:practical|vocational) nurse|lpn|lvn|cna|hha|patient care (?:associate|technician)|medical assistant|(?:in-)?plant manager|(?:restaurant|store|site|facilit(?:y|ies)) manager|facilit(?:y|ies) (?:engineer|maintenance \w+)|manufacturing engineer|safety coordinator|(?:roof|quality|home|building|construction|property) inspector|quality control manager|close protection|cdl|brand ambassador|videographer|ground operations|survey crew|primary care physician|family (?:medicine|practice) physician|pediatrician|(?:associate |general )?dentist|optometrist|phlebotomist)\b/i;
-const NOT_BOUND = /\b(?:remote|virtual|tele\w*|online|wfh|triage|utilization|review\w*|cod(?:er|ing)|recruiter|consultant|consulting|software|supplier|case manager|informatics|educator|writer)\b/i;
+  /\b(?:(?:elementary|middle|high)[- ]school\b[^,|]{0,20}\bteacher|(?:pre-?k|preschool|kindergarten|classroom|infant|toddler) (?:lead |assistant )?teacher|home health\w*|in[- ]home|(?:physical|occupational) therap(?:ist|y)(?: assistant)?|speech[- ]language pathologist|registered nurse|licensed (?:practical|vocational) nurse|lpn|lvn|cna|hha|patient care (?:associate|technician)|medical assistant|(?:in-)?plant manager|(?:restaurant|store|site|facilit(?:y|ies)) manager|facilit(?:y|ies) (?:engineer|maintenance \w+)|manufacturing engineer|safety coordinator|(?:roof|quality|home|building|construction|property) inspector|quality control manager|close protection|cdl|brand ambassador|videographer|ground operations|survey crew|primary care physician|family (?:medicine|practice) physician|pediatrician|(?:associate |general )?dentist|optometrist|phlebotomist|(?:underground |water well )?driller|(?:siding|gutters?|roofing|windows?|flooring|drywall|framing) (?:sub)?contractors?|subcontractors? - 1099|top helpers?|toolmaker|deckhand|tankerman|(?:first|second|third|1st|2nd|3rd|chief|piloting) mate|superintendant|first officers?|voter registration representative|photographers? (?:&|and) assistants?|hospice (?:\w+ )?social worker|sleep tech(?:nician|nologist)?|maintenance tech|(?:build|event tech) crew|veterinarian)\b|^(?:mate|team member)$/i;
+const NOT_BOUND = /\b(?:remote|virtual|tele\w*|online|wfh|triage|utilization|review\w*|cod(?:er|ing)|recruiter|consultant|consulting|software|supplier|case manager|informatics|educator|writer|quality control assistant)\b/i;
 /** Any word at all of working from somewhere else. */
 const FROM_AFAR = /\bremote|\bhybrid\b|\bfrom home\b|\bvirtual|\btele(?!vision|scop)|\bhome[- ]?(?:based|office)|\banywhere\b|\bwfh\b|(?<!\b(?:patients|members|customers|clients|people|families|practices|clinics|offices|stores|schools|locations|communities) )\bnationwide\b|\bdistributed (?:team|company|workforce)\b/i;
 /** A text long enough to have said that a school nurse's job is done from home, and it doesn't. */
-export const boundToPlace = (title: string, text: string): boolean => PLACE_BOUND.test(title) && !NOT_BOUND.test(title) && text.length >= 600 && !FROM_AFAR.test(text);
+export const neverSaysRemote = (text: string): boolean => text.length >= 600 && !FROM_AFAR.test(text);
+export const boundToPlace = (title: string, text: string): boolean => PLACE_BOUND.test(title) && !NOT_BOUND.test(title) && neverSaysRemote(text);
 
 /** Ladders, attics, 50 pounds or more to lift: nobody does that from home. "Climbing the ladder" is a career. */
 const BODY_WORK = /\bclimb\w*[^.\n]{0,40}\bladders\b|\bclimb (?:a|tall|extension) [^.\n]{0,20}\bladder\b|\b(?:attics?|crawl ?spaces?|rooftops)\b|\b(?:lift|carry)\w*[^.\n]{0,60}(?<![\d,.$])(?:[5-9]\d|1\d\d)\s?\+?\s?(?:lbs?|pounds)\b|\bjob ?sites?\b|\bcompany (?:vehicle|truck|van)\b/gi;
