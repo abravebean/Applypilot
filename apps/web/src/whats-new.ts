@@ -32,6 +32,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'Fewer filled jobs', text: 'Jobs at the biggest chains, like Kroger and Macy’s, now leave the list the day after they are filled.' },
+      { title: 'More part-time jobs found', text: '1,500 jobs whose posting says full-time or part-time in its own way now show it, also in the filter.', link: '?type=part' },
       { title: 'Pay on 3,200 more jobs', text: 'Jobs at Macy’s, Northwell and Warby Parker said “Pay not listed”. Now they show the pay from the posting.' },
       { title: 'Office days are said', text: 'Over 200 jobs listed as remote now say hybrid or on-site, because the posting asks you into the office.', link: '?workplace=remote' },
       { title: 'Popular searches fit', text: 'HR jobs no longer lists every title with “$20/hr”, and restaurant jobs no longer has server engineers.' },
