@@ -1,3 +1,4 @@
+import { asksCitizenship, takesResidents } from './citizenship.ts';
 import type { DescriptionLine } from './sections.ts';
 
 export type BlockerKind = 'degree' | 'clearance' | 'citizenship' | 'sponsorship' | 'suspicious';
@@ -10,6 +11,8 @@ export interface Blocker {
   kind: BlockerKind;
   /** The posting line that triggered it, verbatim. */
   evidence: string;
+  /** Citizenship only: a green card will do as well, as for every "US person" under export law. */
+  residentsToo?: boolean;
 }
 
 // "MS"/"BS"/"BA" count only next to "in", "or" or "degree" ("MS Office" is software);
@@ -36,7 +39,7 @@ const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i
 
 const CLEARANCE = new RegExp(
   [
-    /\bts\/sci\b|\b(top secret|ts\/sci|secret|security|public trust|dod|doe|government)([\s-]level)?\s+(security\s+)?clearances?\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/,
+    /\bts\/sci\b|\b(top secret|ts\/sci|ts|secret|security|public trust|dod|doe|government)([\s-]level)?\s+(security\s+)?clearances?\b|\bclearance (is )?required\b|\bobtain (and maintain )?(an? )?[\w/ ]{0,20}clearance\b|\bactive clearance\b/,
     // Named without the word: "Active Secret or higher", "ability to obtain and maintain a Public Trust", "Interim Secret".
     /\b(active|current) (top )?secret\b|\binterim (dod )?(top )?secret\b|\b(active|current) public trust\b|\bpublic trust (is )?required\b/,
     /\b(obtain|hold|maintain|pass)(,? (and\/or|and|or) (obtain|hold|maintain))? an? (\w+ )?public trust\b/,
@@ -52,13 +55,8 @@ const CLEARANCE_HEADING = /^\W*(?:required )?(?:security )?clearance(?: level| r
 const FIRMLY = /\b(?:must|required|requires?|mandatory)\b(?! but\b)|^\W*eligib(?:le|ility) (?:to|for)\b/i;
 /** What a clearance would bring (more pay, other work), what may not be lied about, or the company's other jobs: this job doesn't ask for one. */
 const CLEARANCE_MENTIONED =
-  /\bclearance may (?:provide|give|open|offer)\b|\b(?:those|candidates|applicants|employees|anyone) with an? (?:active )?(?:security )?clearances? (?:will|may|can) (?:receive|earn|get|be paid)\b|\brepresentations?\b[^.]*\bclearance status\b|\b(?:some|certain) (?:of our )?(?:other )?(?:roles|positions|jobs|project assignments)\b(?!.*\bthis (?:role|position|job)\b)|^\W*for (?:any |all |those )?(?:positions|roles|jobs) (?:requiring|that require|with)\b|^\W*for (?:u\.?k\.?|canad\w+|australia\w*) (?:roles|positions|applicants|candidates)\b|\bany current or prior\b/i;
+  /\bfactors\b[^.]*\bclearances\b|\bmany of our (?:roles|positions|jobs)\b|\bclearance may (?:provide|give|open|offer)\b|\bclearances? may only be granted\b|\b(?:those|candidates|applicants|employees|anyone) with an? (?:active )?(?:security )?clearances? (?:will|may|can) (?:receive|earn|get|be paid)\b|\brepresentations?\b[^.]*\bclearance status\b|\b(?:some|certain) (?:of our )?(?:other )?(?:roles|positions|jobs|project assignments)\b(?!.*\bthis (?:role|position|job)\b)|^\W*for (?:any |all |those )?(?:positions|roles|jobs) (?:requiring|that require|with)\b|^\W*for (?:u\.?k\.?|canad\w+|australia\w*) (?:roles|positions|applicants|candidates)\b|\bany current or prior\b/i;
 const NO_CLEARANCE = /\bno (active |current |security |government )*clearance\b|\bclearance\b[^.;?]{0,30}[?:]+ ?(?:no|none|n\/a|not (?:required|applicable|needed))\b|\bclearance (is |are )?not (required|needed|necessary)\b|\b(customs|credit|medical|import|export) clearance\b/i;
-const CITIZENSHIP =
-  /\b(must be (a )?u\.?\s?s\.? person|u\.?\s?s\.? persons? (only|status)|must be (a )?u\.?\s?s\.? citizen|u\.?\s?s\.? citizen(ship)? (is |are )?(required|only)|only u\.?\s?s\.? citizens|(?:only open|open only|limited|restricted) to u\.?\s?s\.? (?:citizens|persons)|must be u\.?\s?s\.? persons|u\.?\s?s\.? citizenship is (?:needed|mandatory|a must)|citizenship is required|green card holders only|(requires?|requiring) (active )?u\.?\s?s\.? citizenship)\b/i;
-/** Anyone who may work here can apply: "a US citizen, green card holder, or otherwise authorized to work in the US". */
-const CITIZEN_OR_AUTHORIZED = /\bor (?:be )?(?:otherwise |legally |currently )*(?:authori[sz]ed|eligible|permitted) to work\b|\bor (?:otherwise )?(?:have|hold|possess) (?:an? )?(?:valid |current |legal |existing )*(?:work (?:authori[sz]ation|permit)|authori[sz]ation to work)\b/i;
-const CITIZEN_FOR_SOME_JOBS = /^(?!.*\bthis (?:role|position|job)\b).*\b(?:some|certain) (?:of our )?(?:other )?(?:roles|positions|jobs|project assignments)\b/i;
 const ANSWERED_NO = /^\W*(?:no|none|n\/?a|not (?:required|applicable|needed))\b(?!,)/i;
 /** "Employer-sponsored health insurance" is a benefit, so only sponsor, sponsoring and sponsorship count. */
 const VISA_SPONSOR = String.raw`(?<!\b(?:the|trial|study|clinical|event|executive|project|title|corporate|bank) )\bsponsor(?:ing|ships?)?\b(?! (?:banks?|deals?|sales|revenue|partner\w*|packages?|activations?|brands?|events?|stud(?:y|ies))\b)`;
@@ -218,7 +216,12 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
       const none = /\bclearance(?: (?:level|required|requirements?|needed))?\W*$/i.test(text) && ANSWERED_NO.test(line.slice(line.lastIndexOf(text) + text.length).trim() || (lines[at + 1]?.text ?? ''));
       const firm = context !== 'preferred' || FIRMLY.test(text) || CLEARANCE_HEADING.test(lines[at - 1]?.text ?? '');
       if (CLEARANCE.test(text) && !none && !NO_CLEARANCE.test(text) && !CLEARANCE_MENTIONED.test(text) && firm && !PREFERRED.test(text)) add('clearance', quote(text));
-      if (CITIZENSHIP.test(text) && !CITIZEN_OR_AUTHORIZED.test(text) && !CITIZEN_FOR_SOME_JOBS.test(text)) add('citizenship', quote(text));
+      if (asksCitizenship(text, context !== 'preferred' || /\beligib|\brequire/i.test(lines[at - 1]?.text ?? ''))) {
+        const residentsToo = takesResidents(text, line, lines.slice(at + 1, at + 6).map((l) => l.text).join(' '));
+        // One sentence that takes citizens only settles it, whatever the export-law paragraph says.
+        if (!residentsToo && found.get('citizenship')?.residentsToo) found.delete('citizenship');
+        if (!found.has('citizenship')) found.set('citizenship', { kind: 'citizenship', evidence: quote(text), ...(residentsToo ? { residentsToo } : {}) });
+      }
       if (opts.requiresSponsorship && NO_SPONSORSHIP.test(text)) add('sponsorship', quote(text));
       if (!aside && SUSPICIOUS.test(text)) add('suspicious', quote(text));
     }

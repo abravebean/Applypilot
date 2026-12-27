@@ -43,6 +43,13 @@ describe('posting checks (no resume needed)', () => {
     expect(checks[2]!.title).toMatch(/sponsor/i);
   });
 
+  it('says when a green card will do as well as citizenship', () => {
+    const title = (text: string) => postingChecks(`Requirements:\n- ${text}`).map((c) => c.title);
+    expect(title('Must be a U.S. citizen.')).toEqual(['Asks for US citizenship']);
+    expect(title('Must be a U.S. person under ITAR.')).toEqual(['Asks for US citizenship or a green card']);
+    expect(title('Must be a U.S. citizen or lawful permanent resident.')).toEqual(['Asks for US citizenship or a green card']);
+  });
+
   it('a degree with an experience alternative, or a preferred clearance, is not flagged', () => {
     expect(postingChecks("Requirements:\n- Bachelor's degree in Biology or related field — OR — 3+ years of lab experience")).toEqual([]);
     expect(postingChecks("Requirements:\n- Bachelor's degree or equivalent experience\nNice to have:\n- Secret clearance")).toEqual([]);
