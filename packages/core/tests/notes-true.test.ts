@@ -160,8 +160,12 @@ describe('a wish is no demand', () => {
     expect(needsNoExperience('You cannot do this job with no trucking knowledge at all.\nExperience is not required to apply.', null)).toBe(false);
   });
   it('a posting that calls its own job entry level is believed', () => {
-    const yes = ['This entry-level position will play an important role in supporting the team.', 'This is an entry level role with a path for advancement.', '- Entry-level position'];
-    const no = ['You will supervise entry-level staff.', 'This is not an entry-level position.', 'We hire at every level, entry level included.'];
+    const yes = ['This entry-level position will play an important role in supporting the team.', 'This is an entry level role with a path for advancement.', '- Entry-level position',
+      'The Universal Banker is an entry level position responsible for helping customers.', 'Functions in an entry-level position, with an increasing degree of proficiency.', 'The Training Program is an accelerated, entry-level position designed to prepare you.',
+      'We have an immediate full-time opening for an entry-level, Branch Safety Inspector.', 'Northwind is seeking an entry-level Geologist.', 'This role is ideal for entry-level candidates.', 'Entry-level candidates are also encouraged to apply!', '- Entry-level friendly with paid training',
+      'Job Segmentation\nEntry Level', 'Employment Type: Full-Time, Entry-level', 'Seniority level: Entry-Level'];
+    const no = ['Whether you are seeking entry-level employment or a new challenge, we train you.', 'We are looking for entry-level and experienced drivers alike.', 'Experience: Entry level sales background essential', 'Must complete the Entry-Level Driver Training when required.', 'A nurse who has completed an entry level Nursing education program.', 'Trains and supervises entry-level trainees.',
+      'You will supervise entry-level staff.', 'This is not an entry-level position.', 'We hire at every level, entry level included.'];
     expect(yes.map(saysEntryLevel)).toEqual(yes.map(() => true));
     expect(no.map(saysEntryLevel)).toEqual(no.map(() => false));
   });

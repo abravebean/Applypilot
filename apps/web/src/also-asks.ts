@@ -77,6 +77,8 @@ const LICENSE = new RegExp(
   ].join('|'),
   'iu',
 );
+/** "Valid driver's license required, CDL preferred": the wish is for the second one. */
+const CDL_WISHED = /[,;(–—-]\s*(?:and |but |with |an? |valid |class [ab] )*(?:cdl|commercial (?:driver['’]?s? )?licen[sc]e)\b[^.;,()]{0,40}\b(?:preferred|a plus|desired|desirable|helpful|beneficial)\b\)?/gi;
 /** Not asked of everyone who applies, or not about the applicant's own license. */
 const LICENSE_MAYBE = /\b(?:(?:acquire|qualify for|interest in)(?=[^.;]{0,70}\b(?:licen|cdl|obtain))|supports employees|prefered|persons holding|w\/i|if|when|whenever|where(?! (?:employed|you live))|unless(?! otherwise)|may|might|preferred|prefer|preferably|a plus|either|ideally|recommended|helpful|desired|desirable|encouraged|optional|bonus|some|certain|depending|only|obtain|able to get|training|trainees?|protection|numbers?|copy|photo|passport or|social security|identification|identity|proof of identity|screening|checks?|verif\w+|i-9|uk|clients?|customers?|patients?|residents?|visitors?|students?|issu(?:e|es|ing)|appl(?:y|ies|ications?) for|suspended licen|expedite|upload|bring|radiation|forklift operator|(?:systems?|plant|treatment|water|crane|equipment) operators?|dependent|track(?:s|ing)?|document|expir\w+|equipment|medical eligibility|conclusion|willing to|additional comp\w+|preferable|eligible to drive|quebec)\b|\bwithin [^.;]{1,25}\b(?:days|months)\b|\blicen[sc]es?,?(?: \([^)]*\),?)? (?:(?:and\/)?or (?!cdl|commercial)|forklift)|\b(?:no|not|without|non)\b[^.;,]{0,25}\b(?:licen[sc]e|cdl\b)|\b(?:licen[sc]e|cdl)\b[^.;,]{0,20}\b(?:not|isn['’]t)\b/i;
 const FOR_TRUCKS = /\b(?<!licen[sc]e or (?:a )?)(?:cdl|commercial (?:motor )?(?:vehicle )?(?:drivers?|driving(?= licen)|operator)|class (?:a|b)\b(?! (?:or|and|\/) (?:class )?c\b))/i;
@@ -192,7 +194,10 @@ export function alsoAsks(text: string, title = ''): Ask[] {
       if (/\btools?\b/i.test(line) && !NO_MUST.test(line) && OWN_TOOLS.test(line)) out.add('tools');
       if (/\b(?:non-?)?(?:tobacco|nicotine|cotinine|smok)/i.test(line) && !/\bnot (?:included|required|part)\b/i.test(line) && NO_NICOTINE.test(line)) out.add('nicotine');
       if (/\b(?:faith|beliefs?|temple|church|christ|christians?|jesus|catholics?|god|jews?|muslims?)\b/i.test(line) && !/\b(?:preferred|preference|not required|not be required|not necessary|need not|needn['’]t|embody|role model|character traits|intellectual tradition|(?:or|and) (?:one who|someone|be (?!an? (?:active )?member))|a plus|regardless)\b/i.test(line) && !FOR_OTHERS.test(line) && SAME_FAITH.test(line)) out.add('faith');
-      if (/licen[sc]e|\bcdl\b/i.test(line) && !LICENSE_MAYBE.test(line) && LICENSE.test(line)) out.add(FOR_TRUCKS.test(line) ? 'cdl' : 'license');
+      if (/licen[sc]e|\bcdl\b/i.test(line)) {
+        const first = line.replace(CDL_WISHED, ' ');
+        if (!LICENSE_MAYBE.test(first) && LICENSE.test(first)) out.add(FOR_TRUCKS.test(first) ? 'cdl' : 'license');
+      }
       if (context !== 'ignore' && /\b(?:19|2\d|twenty)/i.test(line) && !AGE_MAYBE.test(line)) {
         const said = AGE.exec(line)?.slice(1).find(Boolean);
         if (said) age = Math.max(age, Number(said) || 21);

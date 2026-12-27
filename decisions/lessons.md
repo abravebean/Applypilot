@@ -51,6 +51,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A rule that says "a weight after 'handle' isn't lifted" also lost "lift and handle 50 pounds", and "occasionally" was read for the number before it. Print old against new for every live job and read it by employer: the tests I had written all passed. (#532)
 - 100 remote jobs stood in their head office's town: "remote" and "must live in the US" were in two sentences, the rule read one. Read the sentence after, too. (#533)
 - 2,800 jobs showed no job type though the text counted their hours ("Hours / Pay Period: 80"): only the words "full-time" were looked for. When a fact is missing, search for its number too. (#533)
+- 730 jobs said "is an entry-level position" and were shown as mid level: the rule knew only "this entry-level position". Take the word itself, list every line that has it, then write the rule. (#534)
 - iSolved went down for all 8,811 employers at once, and 26,000 jobs kept an Apply button that opened an error page: the check for offline systems left it out as "a server for each employer". When a crawl reads nothing from a system, open one of its pages the same day. (#522)
 - 11,000 jobs hid their 401(k): "loan assistance and 401(k)" was read as assisting somebody with it. When a rule leaves a line out for one word, list the lines it leaves out, by employer. (#521)
 - 1,977 Macy's jobs said "Pay not listed" though each gives its range on two lines. When a page says "not listed", search the whole text for the number, and count by employer. (#517)
