@@ -34,7 +34,7 @@ describe('company logos', () => {
     save('workday:birch', [job('workday:birch', 'Birch')]);
     const found = await boardOfCompany(new FileStore(dir), '2026-12-26');
     // Two jobs each; Oakline's are on two boards.
-    expect([...found].map(([c, b]) => [c, b.board]).sort()).toEqual([['Elm', 'jazzhr:elm'], ['Oakline', 'ashby:oakline']]);
+    expect([...found].map(([c, b]) => [c, b.board]).sort((a, b) => a[0]!.localeCompare(b[0]!))).toEqual([['Elm', 'jazzhr:elm'], ['Oakline', 'ashby:oakline']]);
   });
 
   it("finds the company's logo, never the job board's own", () => {

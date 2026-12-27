@@ -2,7 +2,7 @@
  * Saves each company's logo as its own job board shows it, so the site can show real logos served from here: a
  * visitor's browser never asks a third party for them.
  *
- *   node apps/web/scripts/fetch-logos.ts --state .crawl-state [--minutes 40]
+ *   node apps/web/scripts/fetch-logos.ts --state .crawl-state [--minutes 30]
  *
  * Results live in <state>/logos/ (logos.json + image files) and are reused: a company is looked up once, and a
  * board with no logo is tried again after 30 days. Stops at the time budget; the next run carries on. The companies
@@ -196,7 +196,7 @@ async function main() {
   console.log(`logos: ${Object.values(known).filter((e) => e.file).length} saved, ${todo.length} to look up`);
 
   // From here: reading every board first takes minutes of its own.
-  const deadline = Date.now() + Number(flag('minutes', '40')) * 60_000;
+  const deadline = Date.now() + Number(flag('minutes', '30')) * 60_000;
   const site = (process.env.SITE_URL ?? '').replace(/\/$/, '');
   const http = new PoliteHttp({ userAgent: `Mozilla/5.0 (compatible; ApplyPilotBot/0.1; +${site}/bot/)`, minIntervalMs: 350, timeoutMs: 15_000, retries: 1, groups: [{ hostSuffix: 'job-boards.greenhouse.io', minIntervalMs: 10_000 }, { hostSuffix: 'careers.hireology.com', minIntervalMs: 1000 }, ...CRAWL_RATE_GROUPS] });
   // The same robots.txt rules as the crawler, from the same saved answers.
