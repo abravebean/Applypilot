@@ -10,6 +10,7 @@ describe('requiredDegree', () => {
     expect(level("Requirements:\n- Bachelor's degree in Education required.")).toBe(2);
     expect(level("Requirements:\n- Master's degree in Statistics.")).toBe(3);
     expect(level('Requirements:\n- PhD in Chemistry.')).toBe(4);
+    expect(level('Requirements:\n- Knows where founders are: labs, PhD programs, hackathons.')).toBe(null);
   });
   it('takes the lowest level when several are named', () => {
     expect(level("Requirements:\n- Bachelor's or Master's degree in a related field.")).toBe(2);

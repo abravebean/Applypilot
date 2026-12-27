@@ -26,6 +26,10 @@ describe('postingFlags: only what the posting itself says', () => {
     expect(postingFlags('This is a 6-month contract position with a chance to convert.') & FLAG.contract).toBeTruthy();
     expect(postingFlags('This is a temporary assignment covering a leave.') & FLAG.contract).toBeTruthy();
     expect(postingFlags('You will review vendor contracts.') & FLAG.contract).toBe(0);
+    for (const ends of ['Contract Duration: 12 months, starting in January.', 'Contract Length - 13 weeks', 'Contract Duration\nBase Period: 1 January 2027 to 31 December 2027', 'We need a pharmacist for a 3-month contract.', 'This is a W2 contract.']) expect(postingFlags(ends) & FLAG.contract, ends).toBeTruthy();
+    // A customer's contract, a school's year, and what the job isn't.
+    for (const not of ['Track renewals early and forecast them by product and contract term.', 'Contract Length: 260 Days', 'Contract Duration: Permanent', 'This is a 9.5 month contract position with benefits.', 'This is not a 1099 contract position.', "W-2 advantages you won’t find with 1099 contract work."])
+      expect(postingFlags(not) & FLAG.contract, not).toBe(0);
     expect(kindsOf({ title: 'Dental Assistant', level: 'mid', flags: FLAG.contract })).toEqual(['contract']);
     expect(kindsOf({ title: 'Dental Assistant', level: 'mid' })).toEqual(['full']);
   });

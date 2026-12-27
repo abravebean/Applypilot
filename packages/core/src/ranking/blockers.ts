@@ -232,7 +232,7 @@ const DEGREE_LEVELS: Array<[DegreeLevel, RegExp]> = [
   [1, /\bassociate(['’]?s)?( degree| of (science|arts|applied science))|\bassociate(?=,? (or |and )?(an? )?(bachelor|baccalaureate|master))|\bassociate['’]s\b|\b(a\.?\s?a\.?s?|a\.?\s?s\.?)\s+degree\b/i],
   [2, /\bbachelor|\bbaccalaureate\b|\b(4|four)[- ]year (college |university )?degree\b|\bundergraduate degree\b|\b(bs|ba)\/(ba|bs)\b|\bbsn (is )?required\b|\b(bs|ba|bsn|b\.\s?s\.|b\.\s?a\.)(?=\s+(in|or|and\/or|degree)\b)|\b(bs|ba|bsn)\/(ms|ma|msn)\b|\b(bs|ba|bsc|b\.\s?s\.|b\.\s?a\.)(?=\s*[,/]\s*(and |or )?(bs|ba|ms|ma|msc|m\.|ph\.?\s?d|master|advanced|higher))/i],
   [3, /\bmaster(['’]s|s (is )?required(?! \w)|s degree|s? of (science|arts|engineering|business|social work|public|education|library|divinity))\b|(?<!\b(top|leading|pre) )\bmba\b(?! (program|student|candidate|intern|recruit|level|class|cohort|hire))|\bmsn\b|\b(ms|ma|m\.\s?s\.|m\.\s?a\.)(?=\s+(in|or|degree)\b)/i],
-  [4, /\bph\.?\s?d\b|(?<!\bjuris )\bdoctorate\b|\bdoctoral degree\b|\bdoctor of (philosophy|science)\b/i],
+  [4, /\bph\.?\s?d\b(?! programs?\b)|(?<!\bjuris )\bdoctorate\b|\bdoctoral degree\b|\bdoctor of (philosophy|science)\b/i],
 ];
 
 /** By federal law a classroom aide needs an associate degree, or 48 to 60 college credits, or a passed test: often three lines of a list. */

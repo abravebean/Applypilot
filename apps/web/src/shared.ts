@@ -97,6 +97,11 @@ const NOT_WHERE_YOU_WORK = /\bon-?site (?:with (?:our |the )?clients? or (?:with
 /** "Remote: No", "Work From Home 100%: No", "This is not a remote position", "Position is not eligible for telework". "Not fully remote" leaves some days at home. */
 const NOT_FROM_HOME =
   /\b(?:remote(?: (?:job|positions?|worker|type|work|eligible|work eligible))?|work[- ]from[- ]home(?: 100%)?|telework(?: eligible)?)\s?[:?]\s?(?:no\b(?!\.? ?\d)|not (?:available|eligible)\b)|\bnot (?:an? |eligible for )?(?:virtual\/ ?)?(?:remote|telework|work[- ]from[- ]home)(?:(?: or |\/ ?)hybrid)?(?: (?:position|role|job|work)\b|(?= ?(?:[.,;*)]|$)))|\bno remote (?:or hybrid )?(?:options?|work)\b/i;
+/** "This is a contract position", "Contract Duration: 6 months", "a 3-month contract". Not the "contract term" of a customer, nor "Contract Length: 260 days", a school's year. */
+const JOB_ENDS =
+  /\b(?:this is a|is a|this) (?:\d+[- ](?:month|week) )?(?:contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)(?: to hire)? (?:position|role|assignment|job|opportunity)\b|\b(?:w-?2|1099|corp-to-corp) contract\b|\bcontract (?:length|duration|term) ?(?:\([^)]{1,12}\) ?)?(?:[:–—-]|is\b|of\b|(?=base period|\d\d?\/\d))(?! ?(?:permanent|regular|indefinite|student|first|n\/a|[12]\d\d)\b)|(?:^|[^\d.])\d+[- ](?:month|week) contract\b(?! faculty)/i;
+/** "This is not a 1099 contract position", "advantages you won't find with 1099 contract work". */
+const NO_1099 = /\b(?:not|never|unlike|\w+n['’]t)\b[^.]{0,30}\b1099 contract\b/gi;
 /** Read from the posting's own words; a flag means "the posting says so", never a guess. */
 export function postingFlags(text: string): number {
   let f = 0;
@@ -109,7 +114,7 @@ export function postingFlags(text: string): number {
   if (lv) f |= lv << DEGREE_SHIFT;
   // Asking for high school and no more firmly than that is asking for no degree.
   else if (HIGH_SCHOOL_WILL_DO.test(t) && !asksCollegeCredits(lines) && !/\b(advanced|law|medical|professional) degree\b|\bJ\.?D\.?\b|\bM\.?D\.?\b/.test(t)) f |= FLAG.noDegree;
-  if (/\b(this is a|is a|this) (\d+[- ](month|week) )?(contract|temporary|temp|contract-to-hire|temp-to-hire|seasonal)( to hire)? (position|role|assignment|job|opportunity)\b|\b(w-?2|1099|corp-to-corp) contract\b|\bcontract (length|duration|term)\b|\b\d+[- ](month|week) contract\b/i.test(t)) f |= FLAG.contract;
+  if (JOB_ENDS.test(t.replace(NO_1099, ' '))) f |= FLAG.contract;
   if (/\b(on-?site|in[- ]person|in[- ]office|in the office|on location|at our (office|clinic|hospital|store|facility|location))\b/i.test(t.replace(NOT_WHERE_YOU_WORK, ' ')) || NOT_FROM_HOME.test(t)) f |= FLAG.onsite;
   return f;
 }

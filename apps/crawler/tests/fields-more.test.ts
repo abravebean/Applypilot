@@ -751,6 +751,8 @@ it('believes a title that says where the work is done', () => {
     ['Pediatric Care Manager (RN) - Hybrid in Leon County, FL', 'onsite', 'hybrid'],
     ['Senior Executive Assistant (Hybrid Waltham, MA)', 'onsite', 'hybrid'],
     ['Legal Assistant Hybrid', 'onsite', 'hybrid'],
+    ['Client Management Lead (Hybrid; Carolinas)', 'onsite', 'hybrid'],
+    ['Backend Engineer - Hybrid 2 Days - Reston, VA', 'onsite', 'hybrid'],
     ['Network Tech - Onsite', 'hybrid', 'onsite'],
     ['Project Coordinator (In-Person)', 'hybrid', 'onsite'],
     // Other things are remote, hybrid or on-site too.

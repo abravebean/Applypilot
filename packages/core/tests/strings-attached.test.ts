@@ -52,6 +52,9 @@ describe('an independent contractor', () => {
     'Manage 1099 contractors in the field.',
     'We offer both W-2 employee and 1099 independent contractor opportunities.',
     'Onboard 1099 contractors.',
+    'For 1099 contractor roles, this includes live identity verification.',
+    'Our clinicians, mostly nurse practitioners working as 1099 contractors, see patients in 40 states.',
+    'Understanding of a 1099 contract.',
   ])('no: %s', (line) => expect(isOwnContractor('Therapist', `Join us.\n${line}`)).toBe(false));
 });
 
