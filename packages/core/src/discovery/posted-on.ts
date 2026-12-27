@@ -23,11 +23,14 @@ const LABEL = [
 const SAID = new RegExp(String.raw`(?<!\b(?:internal(?:ly)?|updated?|last|re-?)[ -])\b(?:${LABEL})${GAP}${DAY_NAME}${DATE}`, 'gi');
 const LIKELY = /\bpost(?:ed|ing) (?:(?:open |start )?date|on)\b|\bposted\b|\boriginal open date|\bdate of position opening/i;
 
-/** A date older than this is left from a text the employer copied. */
-const A_YEAR = 365;
+/**
+ * A date older than this is left from a text the employer copied, or has the old year typed by habit: "January 6, 2026" on a
+ * job put up on January 6, 2027.
+ */
+const TOO_OLD = 330;
 
 export function postedInText(description: string, today: string): string | null {
   if (!says(LIKELY, description)) return null;
-  const days = [...description.matchAll(SAID)].map((m) => dayOf(m[1]!)).filter((d) => d !== null && d <= today && (Date.parse(today) - Date.parse(d)) / 86_400_000 <= A_YEAR);
+  const days = [...description.matchAll(SAID)].map((m) => dayOf(m[1]!)).filter((d) => d !== null && d <= today && (Date.parse(today) - Date.parse(d)) / 86_400_000 <= TOO_OLD);
   return days.reduce((first, d) => (first && first <= d! ? first : d), null);
 }
