@@ -1,3 +1,4 @@
+import { says } from '@applypilot/core/discovery/quick.ts';
 import { linesNotDenied } from '@applypilot/core/discovery/scam-signs.ts';
 import { decoded } from './seeds.ts';
 import type { Posting, Seed } from './types.ts';
@@ -38,7 +39,7 @@ const CLICK_COUNTER = /\b(?:apply(?:\s+(?:at|here))?|link\s+to\s+apply)\s*:?\s*h
 /** Being paid for one's own opinions, not hired to do work. */
 export function looksLikeSurveyAd(title: string, description: string): boolean {
   const plain = description.replace(/<[^>]+>/g, ' ');
-  return SURVEY_TITLE.test(title) || STUDY_TITLE.test(title) || SURVEY_TEXT.test(plain) || CLICK_COUNTER.test(plain);
+  return SURVEY_TITLE.test(title) || STUDY_TITLE.test(title) || says(SURVEY_TEXT, plain) || says(CLICK_COUNTER, plain);
 }
 
 /** A scam posting by its own words (title and description). Also run on saved jobs, so new rules clear old ones. */
@@ -46,6 +47,7 @@ export function looksLikeScam(title: string, description: string): boolean {
   // Sentence by sentence, skipping the anti-scam warnings real employers add ("we will never ask for an
   // application fee or contact you on WhatsApp"), so honest postings aren't caught by their own warning.
   const plain = `${title}\n${description}`.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
+  if (!says(SCAM_TEXT, plain) && !says(SCAM_MORE, plain)) return false; // most postings stop here, before anything is cut up
   return linesNotDenied(plain, WARNING).some((line) => !(HONEST.test(line) && !/\breimburs/i.test(line)) && (SCAM_TEXT.test(line) || SCAM_MORE.test(line)));
 }
 /** Unpaid or volunteer roles: not a job, and a common bait ("unpaid until funding is secured"). */
@@ -109,6 +111,7 @@ const THIS_SEAT_UNPAID =
 export function looksUnpaid(title: string, description: string): boolean {
   if ((UNPAID_TITLE.test(title) && !(LEADS_VOLUNTEERS.test(title) && !/\bunpaid\b/i.test(title))) || /^Job type: (unpaid|volunteer)/im.test(description)) return true;
   const plain = description.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
+  if (!says(VOLUNTEER_SEAT, plain) && !says(THIS_SEAT_UNPAID, plain) && !/\bunpaid\b/i.test(plain) && !says(UNPAID, plain)) return false;
   return plain.split(/(?<=[.!?])\s+|\n+/).some((line) => VOLUNTEER_SEAT.test(line) || THIS_SEAT_UNPAID.test(line) || (UNPAID.test(line) && !UNPAID_NOT_THE_JOB.test(line) && !OTHER_PAY.test(line)));
 }
 

@@ -54,6 +54,9 @@ const RUN_ON = new RegExp(
   'g',
 );
 
+/** One of its words, right after a small letter: looked for first, since the rule itself stops at every letter. */
+const RUNS_ON = /[a-z](?:The|This|Our|We|You|M(?:ust|inimum)|Bachelor|Master|Associate|High|Experience|Ability|Knowledge|One|Two|Three|Four|Five|Six|Seven|Eight|Ten|Location|Pay|P(?:osition|referred)|Salary|Schedule|Hours|Job|Compensation|Re(?:quire|sponsib)|Qualifications|Valid|License)/;
+
 /** "…evaluating associatesMaintains safety of the facility…managementSupports the club": a whole list of duties in one line, not a full stop in it. */
 const DUTY = /(?<=[a-z]{3})(?=[A-Z][a-z]{3,} [A-Za-z])/;
 const asList = (line: string): string => {
@@ -151,7 +154,9 @@ export function readable(text: string): string {
   if (s.includes('**')) s = s.replace(/\*{2,}/g, '');
   if (/^#{1,5} /m.test(s)) s = s.replace(/^#{1,5} +/gm, '');
   if (/[<>=~]{3}/.test(s)) s = s.replace(/[<>=~]{3,}/g, ' ');
-  s = s.replace(/^[^\n]{600,}$/gm, asList).replace(RUN_ON, '\n').replace(HEADING_STUCK, '\n').replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
+  s = s.replace(/^[^\n]{600,}$/gm, asList);
+  if (RUNS_ON.test(s)) s = s.replace(RUN_ON, '\n');
+  s = s.replace(HEADING_STUCK, '\n').replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
   // "page turns.- Assist with"
   if (s.includes('.- ')) s = s.replace(/(?<=[a-z]{3}\.)- (?=[A-Z][a-z])/g, '\n- ');
   if (/: ?(?:null|undefined|NaN)[ \t]*$/m.test(s)) s = s.replace(/^[^\n]{0,80}: ?(?:null|undefined|NaN)[ \t]*$/gm, '');

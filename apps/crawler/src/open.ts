@@ -3,6 +3,7 @@
  * deadline that has passed, last summer's internship. Boards leave them up for months, and applying to one is time lost.
  */
 import { closest, dayOf, MONTHS } from '@applypilot/core/discovery/deadline.ts';
+import { says } from '@applypilot/core/discovery/quick.ts';
 
 /** "New York – Job Pool", "Literacy Coach (Accepting Interest Only)", "Reverse Engineer – FUTURE NEED"; not a "Talent Network Manager". */
 const POOL_TITLE =
@@ -101,7 +102,7 @@ export function ownStudentsOnly(title: string, description: string, company: str
   const help = STUDENT_HELP.test(title);
   if (!byTitle && !help && !/\benrolled|\bmatriculated|\bcurrent student|\bstudent employ|\bwork[- ]study/i.test(description)) return false;
   const text = plainOf(description);
-  if (!byTitle && !help && !STUDENT_TEXT.test(text) && !ENROLLED_HERE.test(text)) return false;
+  if (!byTitle && !help && !says(STUDENT_TEXT, text) && !ENROLLED_HERE.test(text)) return false;
   // Only at a school: "must be enrolled at NYU" to sell NYU a newspaper is open to any student there.
   if (A_SCHOOL.test(company)) return true;
   if (/^[A-Z]{2,5}$/.test(company)) return NAMES_SCHOOL.test(text);
@@ -113,7 +114,7 @@ export function ownStudentsOnly(title: string, description: string, company: str
 export function staffOnly(title: string, description: string): boolean {
   if (STAFF_TITLE.test(title) || FORMER_INTERNS.test(title) || FROM_ABROAD_ONLY.test(title) || PIVOTS.test(title) || (ENDS_INTERNAL.test(title) && !WORKS_INSIDE.test(title))) return true;
   if (!/\b(?:current|internal|existing|returning|going out|please upload)\b/i.test(description)) return false;
-  return STAFF_TEXT.test(plainOf(description));
+  return says(STAFF_TEXT, plainOf(description));
 }
 
 /** "until the position is filled", "may be on hold": said before it, these take it back. "This is not an immediate opening, and work will depend on clients" stands. */
@@ -171,8 +172,8 @@ export function saysNotOpen(title: string, description: string): boolean {
   if (TAKEN_TITLE.test(title) || TEMPLATE_TITLE.test(title) || POOL_MARK.test(title) || (POOL_TITLE.test(title) && !RUNS_ONE.test(title)) || PIPELINE_TITLE.test(title) || LIST_TITLE.test(title) || FORM_TITLE.test(title) || VOLUNTEERS.test(title)) return true;
   const text = plainOf(description);
   if (SCHOOL_POOL.test(title) && SCHOOL_BOARD.test(text)) return true;
-  if (ON_A_LIST.test(text) || NO_JOB_FIRST.test(text.trimStart().slice(0, 200)) || (text.length < 400 && SIGNPOST.test(text))) return true;
-  if (!NOT_NOW.some((re) => re.test(text))) return false; // most jobs stop here, before anything is cut up
+  if (says(ON_A_LIST, text) || NO_JOB_FIRST.test(text.trimStart().slice(0, 200)) || (text.length < 400 && SIGNPOST.test(text))) return true;
+  if (!NOT_NOW.some((re) => says(re, text))) return false; // most jobs stop here, before anything is cut up
   return text
     .split(/(?<=[.!?])\s+|\n+/)
     .some((s) => NOT_NOW.some((re) => {

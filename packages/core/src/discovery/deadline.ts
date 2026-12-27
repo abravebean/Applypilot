@@ -1,4 +1,6 @@
 /** The last day to apply, as a posting states it. The crawl leaves out jobs past it; the job page shows it. */
+import { says } from './quick.ts';
+
 const plainOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
 
 export const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
@@ -51,8 +53,8 @@ const DAY_BEFORE = /\bposting is effective until [\d: ]+pm on the day before\b/i
 export function deadlineOf(description: string, posted: string | null = null): string | null {
   if (!/\b(?:deadline|clos(?:e|es|ing)|appl(?:y|ications?)|end date|expires|remain|submit)\b/i.test(description)) return null;
   const text = plainOf(description).replace(LABEL_ABOVE, '$1 ');
-  const plain = DEADLINE.some((re) => re.test(text));
-  if (!plain && !(posted && DEADLINE_NO_YEAR.some((re) => re.test(text)))) return null;
+  const plain = DEADLINE.some((re) => says(re, text));
+  if (!plain && !(posted && DEADLINE_NO_YEAR.some((re) => says(re, text)))) return null;
   for (const line of text.split(/(?<=[.!?]) +(?=[A-Z])|\n+/)) {
     for (const re of plain ? DEADLINE : DEADLINE_NO_YEAR) {
       const said = re.exec(line);

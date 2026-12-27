@@ -100,6 +100,14 @@ describe('an amount with commission, bonuses or tips in it', () => {
     ['Compensation: $36,920 - $100,000 per base + commission', 36920, 100000],
     ['Compensation: $130,000 - $185,000 per year\nField Sales Trainer | 130k - 185K+ Earning Potential', 130000, 185000],
     ['Estimated annual salary of $350,000- $380,000 (base/variable) with uncapped commissions.', 350000, 380000],
+    ['Total Targeted Cash\n$115,000\u2014$185,000 USD', 115000, 185000],
+    ['Boston, MA: $178,000 - $197,000\nOn target ranges above include base plus a portion of variable compensation.', 178000, 197000],
+    ['Potential pay range of $18.00-$23.50 per flat rate hour. This includes incentive-based pay, so your skills drive your income.', 18, 23.5],
+    ['Team members can earn from $25 to $33 per hour. Pay earned is from Base Pay, Commissions and Tips.', 25, 33],
+    ['The OTE (on-target earnings) inclusive of base + commission is in the range of $190,000 to $230,000 (base salary of $95,000 to $115,000).', 190000, 230000],
+    ['Our drivers make an average $100,000 to $105,000 per year.', 100000, 105000],
+    ['$15.00 an hour + tips (averaging $18-21 an hour)', 18, 21],
+    ['Compensation: $53,600 target total ($41,600 base + $12,000 variable target after training).', 53600, 53600],
   ])('counts them: %s', (text, min, max) => expect(countsCommission(text, { min, max })).toBe(true));
   it.each([
     ['Base pay: $80,000 - $300,000 - The salary range listed here has been provided', 80000, 300000],
@@ -126,6 +134,9 @@ describe('an amount with commission, bonuses or tips in it', () => {
     ['A new guard will earn no less than $105,000 in base earnings during their first year', 105000, 105000],
     ['Compensation: $15 - $16 per base + bonus', 15, 16],
     ['Compensation: $80,000 - $90,000 per base + commission', 80000, 90000],
+    ['The expected base pay range for this position in the San Francisco area is $72,000 - $90,000, not inclusive of potential equity, bonus or benefits.', 72000, 90000],
+    ['Pay range $35-$40 per hour, plus commission based on experience.', 35, 40],
+    ['$20.32 per hour + tips averaging $5-$9 per shift hour', 20.32, 20.32],
   ])('is the base: %s', (text, min, max) => expect(countsCommission(text, { min, max })).toBe(false));
   it('reads the note a company puts in every posting, for its sales jobs only', () => {
     const text = 'For sales roles, the range provided is the role’s On Target Earnings ("OTE") range.\nAnnual Salary:\n$380,000—$450,000 USD';
