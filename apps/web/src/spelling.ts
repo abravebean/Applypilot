@@ -33,13 +33,16 @@ export function respell(query: string, seen: ReadonlyMap<string, number>): strin
     // A short known word has real neighbours ("nurse", "purse"), so only a long one may be a shared slip.
     if (own >= TRUSTED && word.length < 7) return word;
     const least = own >= TRUSTED ? own * FAR_MORE : TRUSTED;
+    const by = word.length >= 7 ? 2 : 1;
     let best = '';
-    let by = word.length >= 7 ? 2 : 1;
-    let times = 0;
+    let most = 0;
     for (const [known, n] of seen) {
       if (n < least || known === word || (own >= TRUSTED && sameWord(word, known)) || (known[0] !== word[0] && known[1] !== word[1])) continue;
       const d = slips(word, known, by);
-      if (d < by || (d === by && n > times)) [best, by, times] = [known, d, n];
+      if (d > by) continue;
+      // The nearer word, unless a word one slip further is far more common: "costumer" is "customer" on a job list, not "costume".
+      const likely = n / 100 ** d;
+      if (likely > most) [best, most] = [known, likely];
     }
     if (!best) return word;
     changed = true;

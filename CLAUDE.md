@@ -105,7 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- "Costumer service" found 0 jobs with no "Did you mean": enough titles share the slip to look like a real word. Type real slips on the live list, not only in tests. (#478)
+- "Costumer service" found 0 jobs with no "Did you mean": the nearest word was "costume". Type real slips and plurals ("nurses") on the live list, not only in tests. (#480)
 - 5 of 114 refusals to sponsor a visa were read as nothing said ("will not be sponsored for work authorization"). For a rule that looks for a "no", read the lines it left unread too. (#459)
 - 47 of 1,182 postings were said to need a degree though a lower line took experience instead: only one sentence was read. Read the whole posting for what undoes a demand. (#457)
 - Fill typed "Yes" in a "Driver's license number" box: our probes only asked full questions. Try each rule on bare labels, and read what 462 real forms still leave empty. (#443)

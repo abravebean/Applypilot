@@ -660,13 +660,17 @@ function placeOf(text: string, w: string, needle: string): number {
   if (not) while (i >= 0 && not.test(wordRound(text, i + (needle[0] === ' ' ? 1 : 0)))) i = text.indexOf(needle, i + needle.length);
   return i;
 }
+/** "Nurses", "drivers", "internships": people name the work in the plural, titles hardly ever do. Not "sales" or "operations", which are words of their own. */
+const PEOPLE = /^(?=.{5})(?:.*(?:er|or|ist|ian|ant|ent|ship)|nurse|aide|clerk|cook|chef|maid|guard|tutor|coach|tech|intern|pilot|barista|mechanic)s$/;
+const singular = memo((w: string): string | null => (PEOPLE.test(w) ? w.slice(0, -1) : null));
 /** The word is in the job's title, company or place (or is a short form of words there). */
 const inListing = (j: Job, w: string): boolean => {
   const { text } = haystack(j);
   // A short form is that word only ("ux" is not in "Luxury", "it" not in "Item"). Other words match from their start,
   // as they are typed; a long one also inside another ("sitter" in "Babysitter", but not "dog" in "Datadog").
   const own = w.length <= 3 && SYNONYMS[w] ? text.includes(` ${w} `) : placeOf(text, w, ` ${w}`) >= 0 || (w.length >= 5 && placeOf(text, w, w) >= 0);
-  return own || (alsoCalled(w)?.some((s) => named(j, text, s) >= 0) ?? false) || (partsOf(w)?.every((p) => inListing(j, p)) ?? false);
+  const one = singular(w);
+  return own || (one !== null && text.includes(` ${one} `)) || (alsoCalled(w)?.some((s) => named(j, text, s) >= 0) ?? false) || (partsOf(w)?.every((p) => inListing(j, p)) ?? false);
 };
 /** A job's name with its words apart ("Nurse Practitioner or Physician Assistant" for "nurse assistant") is likely another job. */
 const APART = 0.5;
@@ -853,7 +857,7 @@ function findIn(j: Job, query: Query): string[] | typeof NOT_FOUND {
 /** What a listing has to hold for `inListing` to say yes to a word: one of these, or every one of `parts`. */
 interface Needles { any: string[]; parts: string[] | null }
 const needlesOf = memo((w: string): Needles => ({
-  any: [w.length <= 3 && SYNONYMS[w] ? ` ${w} ` : w.length >= 5 ? w : ` ${w}`, ...(alsoCalled(w) ?? []).map((s) => ` ${s.replace('@', '')}`)],
+  any: [w.length <= 3 && SYNONYMS[w] ? ` ${w} ` : w.length >= 5 ? w : ` ${w}`, ...(singular(w) ? [` ${singular(w)} `] : []), ...(alsoCalled(w) ?? []).map((s) => ` ${s.replace('@', '')}`)],
   parts: partsOf(w),
 }));
 /** Marks (1) each job of a stretch that may have the word; jobs it leaves out can't. */
