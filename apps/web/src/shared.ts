@@ -1247,14 +1247,17 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   const titleHit = f.q ? 0.4 * Math.min(...readQuery(f.q).words.map((w) => inTitle(j, w)), 1) : 0;
   // A job found only by a skill it asks for sits below every job whose title, company or place matched.
   const bySkill = f.q && !f.exact && skillsFoundBy(j, f.q).length > 0 ? -1.2 : 0;
-  // Someone who picked a town wants jobs there: one posted in 42 cities at once comes after those, and so does one that names no employer.
-  const everywhere = (f.places.length || f.states.length) && j.otherPlaces.length >= MANY_PLACES ? -0.6 : 0;
+  // Someone who picked a town wants jobs there: one posted in 42 cities at once comes after
+  // those however new it is and whatever its title (they earn up to 1.55), and so does one that names no employer.
+  const everywhere = notOnlyHere(j, f) ? (match === undefined ? -1.6 : -0.6) : 0;
   const nobody = (j.flags ?? 0) & FLAG.unnamed ? -0.4 : 0;
   const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill + everywhere + nobody;
   return match === undefined ? base : match / 100 * 3 + base * 0.5;
 }
 
 const MANY_PLACES = 9;
+/** Found for a town or state that is one of many the job is posted in. */
+const notOnlyHere = (j: Job, f: Filters): boolean => (f.places.length > 0 || f.states.length > 0) && j.otherPlaces.length >= MANY_PLACES;
 /** Relevance a company's 2nd, 3rd … job gives up, so results mix companies. */
 export const COMPANY_REPEAT_PENALTY = 0.12;
 /** What a search for an employer by name gives its own jobs: more than all their repeats take away. */
@@ -1380,10 +1383,15 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
     // An everyday name also finds what employers call the job ("handyman": Maintenance Technician). By relevance, titles that say the name itself lead.
     const typed = f.sort === 'rel' ? readQuery(f.q).words.filter((w) => titlesFor(w)) : [];
     const steps: Job[][] = [[], [], [], [], []];
+    // By relevance, a job posted in 42 cities waits for the ones only here: those with the name, or the whole kind of work when that was the search.
+    const wide: Job[] = [];
+    const after = readQuery(f.q).kind ? 4 : 3;
     for (const j of list) {
       const step = own?.(j) ? 0 : 1 + searchStep(j, f.q);
-      steps[step === 0 || (step === 1 && typed.every((w) => inTitle(j, w) > SAID_OTHERWISE)) ? step : step + 1]!.push(j);
+      if (step && step < after - 1 && f.sort === 'rel' && notOnlyHere(j, f)) wide.push(j);
+      else steps[step === 0 || (step === 1 && typed.every((w) => inTitle(j, w) > SAID_OTHERWISE)) ? step : step + 1]!.push(j);
     }
+    steps.splice(after, 0, wide);
     return steps.flat();
   };
   if (f.sort === 'new') out = byScore(out, () => 0).map((x) => x.j);

@@ -47,6 +47,17 @@ describe('jobs in the town that was picked', () => {
     expect(sortJobs([wide, here], f, today).map((j) => j.id)).toEqual(['here', 'wide']);
     expect(relevance(wide, DEFAULT_FILTERS, today)).toBe(relevance(job('x', 'Accountant'), DEFAULT_FILTERS, today)); // no town picked
   });
+  it('also when the wide one is new, states pay and has the searched word in its title', () => {
+    const wide = job('wide', 'Finance Consultant', { otherPlaces: Array.from({ length: 41 }, (_, i) => `Town ${i}, TX`), pay: { min: 90_000, max: 120_000, period: 'year' } });
+    const here = job('here', 'Staff Accountant', { posted: '2026-11-10' });
+    expect(sortJobs([wide, here], { ...f, q: 'finance' }, today).map((j) => j.id)).toEqual(['here', 'wide']);
+  });
+  it('a job title: the ones named so here, then the wide ones, then what only mentions a word of it', () => {
+    const wide = job('wide', 'Nurse Practitioner', { otherPlaces: Array.from({ length: 41 }, (_, i) => `Town ${i}, TX`) });
+    const jobs = [wide, job('part', 'Office Clerk', { company: 'Nurse Next Door' }), job('here', 'Nurse Practitioner', { posted: '2026-11-20' })];
+    expect(sortJobs(jobs, { ...f, q: 'nurse' }, today).map((j) => j.id)).toEqual(['here', 'wide', 'part']);
+    expect(sortJobs(jobs, { ...f, q: 'nurse', sort: 'new' }, today)[0]!.id).toBe('wide'); // newest first means newest first
+  });
   it('and jobs that name no employer come after ones that do', () => {
     const jobs = [job('no', 'Accountant', { flags: FLAG.unnamed }), job('yes', 'Accountant', { posted: '2026-12-20' })];
     expect(sortJobs(jobs, DEFAULT_FILTERS, today).map((j) => j.id)).toEqual(['yes', 'no']);
