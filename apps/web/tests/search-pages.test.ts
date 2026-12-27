@@ -52,6 +52,7 @@ describe('addresses and picks', () => {
     expect(addressesOf([], ['United States', 'USA', 'Remote - US'], [])).toEqual([us]);
     expect(addressesOf([], ['LA'], ['CA'])).toEqual([{ ...us, addressLocality: 'LA', addressRegion: 'CA' }]);
     expect(addressesOf([], ['North Plant'], ['OH'])).toEqual([{ ...us, addressLocality: 'North Plant', addressRegion: 'OH' }]);
+    expect(addressesOf([], ['United States', '02. Canada', 'Canada', 'Central Territory'], [])).toEqual([us]);
     expect(addressesOf([], ['Remote'], [])).toEqual([]);
     expect(addressesOf(Array.from({ length: 9 }, (_, i) => `Town ${i}, OH`), [], ['OH'])).toHaveLength(5);
   });
