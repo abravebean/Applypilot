@@ -22,6 +22,7 @@ describe('requiredDegree', () => {
     expect(level("Requirements:\n- Master's degree in social work.\nThe University offers bachelor's degrees in more than 200 areas.")).toBe(3);
   });
   it('leaves unreadable postings null, never guessing', () => {
+    expect(level("Requirements:\n- Develops degree plans for bachelor's degree students.\n- Reports to the Associate Dean of degree programs.")).toBeNull();
     expect(level('Requirements:\n- Degree required.')).toBeNull();
     expect(level("Requirements:\n- Bachelor's degree or equivalent experience.")).toBeNull();
     expect(level("Requirements:\n- Master's degree preferred.")).toBeNull();
@@ -33,6 +34,8 @@ describe('requiredDegree', () => {
     '5 years relevant experience may be substituted for the BA/BS degree requirement',
     'Four (4) years of additional experience may be substituted for a Bachelor’s degree.',
     'Relevant work experience may be considered in lieu of formal education',
+    'An additional 4 years of relevant work experience may be considered in lieu of a completed degree',
+    'While possessing the stated degree is preferred, Northwind also may consider applicants who hold some combination of coursework and experience, or who have extensive related professional experience.',
     '3+ years in test engineering; in lieu of a degree, 7+ years of hands-on experience required',
     'Employer will accept any suitable combination of education, training, or experience.',
     'OR a combination of education and experience',

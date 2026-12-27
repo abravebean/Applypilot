@@ -94,6 +94,7 @@ describe('what a posting asks for besides work and school', () => {
     ['Some positions may require a valid driver’s license and a good driving record.', ''],
     ['You must bring a copy of your driver’s license and social security card.', ''],
     ['- Helps clients get a driver’s license', ''],
+    ['Valid driver’s license required, CDL preferred', 'license'],
     ['- Hold a full UK driving licence', ''],
     // An age over 18.
     ['- Must be at least 21 years of age.', 'age 21'],

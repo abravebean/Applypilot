@@ -531,7 +531,22 @@ const OUTRIGHT = /\bexperience (?:is |are )?(?:strictly |absolutely )?(?:require
 const asksOutright = (text: string): boolean => says(OUTRIGHT, text) && ASKS_OUTRIGHT.test(text);
 export const experienceIsAPlus = (text: string): boolean => PLUS_ONLY.test(text) && !ASKS_ELSEWHERE.test(text) && !asksOutright(text);
 /** "This entry-level position will…", "This is an entry level role": said of the job itself. */
-const SAID_ENTRY = /\b(?:this|our) (?:is (?:an?|our) )?(?:[\w-]+,? ){0,3}entry[- ]level (?:[\w-]+ ){0,3}(?:position|role|job|opportunity|opening)\b|(?:^|\n)\W*entry[- ]level (?:position|role|job|opportunity)\b/i;
+const ENTRY = String.raw`entry[- ]level`;
+const SAID_ENTRY = new RegExp(
+  [
+    String.raw`\b(?:this|our) (?:is (?:an?|our) )?(?:[\w-]+,? ){0,3}${ENTRY} (?:[\w-]+ ){0,3}(?:position|role|job|opportunity|opening)\b`,
+    String.raw`(?:^|\n)\W*${ENTRY} (?:position|role|job|opportunity)\b`,
+    // "The Universal Banker is an entry level position", "functions in an entry-level position"
+    String.raw`\b(?:is|functions in) an? (?:[\w-]+,? ){0,3}${ENTRY}(?:[ ,/]+[\w-]+){0,3}? (?:position|role|job|opportunity|program)\b`,
+    // "has an immediate opening for an entry-level, Branch Safety Inspector", "is seeking an entry-level Geologist"
+    String.raw`\b(?:hiring|seeking|looking for|opening for|searching for)(?: (?:an?|motivated,?|multiple|passionate|full[- ]time))* ${ENTRY}\b(?! (?:and|or|to|through|employment|work|opportunity)\b)`,
+    // "ideal for entry-level candidates", "Entry-level candidates are also encouraged to apply"
+    String.raw`\bideal for ${ENTRY}\b|\b${ENTRY}(?: [\w'’-]+)? (?:(?:are|is) )?(?:also )?(?:welcomed?\b|encouraged to apply|friendly\b)`,
+    // "Experience Level: Entry Level", "Employment Type: Full-Time, Entry-level", "Job Segmentation Entry Level"
+    String.raw`(?:^|\n)\W*(?:(?:seniority|experience|career|job|position|professional) level|employment type|job segmentation|level|experience)\s*:?\s*(?:full[- ]time, )?${ENTRY}\b(?! (?:sales|experience))`,
+  ].join('|'),
+  'iu',
+);
 export const saysEntryLevel = (text: string): boolean => says(SAID_ENTRY, text) && !/\b(?:not|isn['’]t|beyond|than) (?:an? )?entry[- ]level\b/i.test(text);
 
 /** "You cannot do this job with no logistics knowledge at all", below "experience is not required to apply". */

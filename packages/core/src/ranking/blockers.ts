@@ -34,7 +34,7 @@ const DEGREE_EQUIVALENT =
 const DEGREE_NEGATED =
   /\bno ([\w-]+ )?(or )?degree\b|\bno (?:[\w-]+(?: ?[,/])? ){1,7}degree (?:is |are )?(?:required|needed|necessary)\b|\bdegree (is )?not (required|necessary)\b|\bwithout an? (?:\w+ ){0,2}degree\b(?![^.;]*\bnot be\b)|\b(?:do(?:es)? not|do(?:es)?n['’]t) (?:typically |usually |generally )?(?:require|need)\b[^.;]{0,50}\bdegree\b|\bin (?:the )?absence of an? degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b|\bdegree\b ?[(:,] ?not (?:required|necessary)\b|\bdegree(?: in [\w ]{2,40})? (?:(?:may|can|will) (?:be )?substitut\w*|(?:may|can) be used|accounts? for|counts? (?:as|for|toward))\b|\bpoints for\b|\bif applicable\b/i;
 /** What the employer offers, or another kind of master: not something it asks for. */
-const NOT_A_DEGREE = /\btuition\b|\bscrum master|\bbachelor(ette)? part(y|ies)\b|\bscholarships?\b|\bdegree levels?\b|\bfollowed by\b|\b(?:offers?|awards?|confers?)\b[^.]{0,80}\b(?:degrees|programs)\b/i;
+const NOT_A_DEGREE = /\btuition\b|\bscrum master|\bbachelor(ette)? part(y|ies)\b|\bscholarships?\b|\bdegree levels?\b|\bfollowed by\b|\bdeans?\b|\badvanced degree programs\b|\bdegree (?:plans?|progress|completion)\b|\b(?:misdemeanor|felony|falsification)\b|\b(?:offers?|awards?|confers?)\b[^.]{0,80}\b(?:degrees|programs)\b/i;
 /** An intern still in school: "currently pursuing a BS, MS or PhD" asks for no finished degree. */
 const APPLICANT_STUDIES = /\b(?:currently|actively|presently) (?:enrolled|pursuing|working (?:on|toward))|\bcurrent(?:ly)? (?:enrollment|a student)\b|\b(?:must be|you are|you['’]re) (?:enrolled in|pursuing|working towards?)\b/i;
 const STILL_STUDYING = /\b(?:currently|actively|presently) (?:enrolled|pursuing|working (?:on|toward))|\bcurrent(?:ly)? (?:enrollment|a student)\b|^\W*(?:must be |be )?(?:enrolled in|pursuing|working towards?)\b|\b(?:be|is|are|student|students|candidates?) (?:enrolled in|pursuing|working towards?)\b|\brising (?:sophomore|junior|senior)s?\b|\bexpected (?:graduation|to graduate)\b|\bgraduat(?:ing|ion date) (?:in|by|between)\b/i;
@@ -171,7 +171,7 @@ export function sentences(text: string): string[] {
  */
 const STANDS_IN = new RegExp(
   [
-    String.raw`\b(?:years?|yrs|experience|background)\b[^.;]{0,240}\b(?:(?:may|can|will|could) (?:also )?(?:be )?(?:substitut\w+|accepted|considered|used) (?:(?:as a substitute|for substitution) )?(?:for|instead of)|in lieu of|in place of) (?:an? |the |any )?(?:(?:formal|above|stated|required|minimum|educational|college|university|four-year|4-year|associate['’]?s?) ){0,3}(?:degree|education|bachelor|ba ?\/ ?bs|bs ?\/ ?ba|b\.?s\.?\b|b\.?a\.?\b)`,
+    String.raw`\b(?:years?|yrs|experience|background)\b[^.;]{0,240}\b(?:(?:may|can|will|could) (?:also )?(?:be )?(?:substitut\w+|accepted|considered|used) (?:(?:as a substitute|for substitution) )?(?:for|instead of)|in lieu of|in place of) (?:an? |the |any )?(?:(?:formal|completed|above|stated|required|minimum|educational|college|university|four-year|4-year|associate['’]?s?) ){0,3}(?:degree|education|bachelor|ba ?\/ ?bs|bs ?\/ ?ba|b\.?s\.?\b|b\.?a\.?\b)`,
     String.raw`(?:^|[.;])\W*(?:or\W+)?in lieu of (?:an? |the )?(?:(?:formal|required|college|university|associate['’]?s?|bachelor['’]?s?) )?(?:degree|education)\b[^.;]*\b(?:years?|yrs|experience)\b`,
     String.raw`\b(?:equivalent|suitable|acceptable) combinations? of (?:(?:relevant|related|formal) )?(?:education|training|experience)\b[^.;]*\bexperience\b`,
     // "OR a combination of education and experience", "Any equivalent combination of knowledge, skills, education, and experience", "Other combinations of education and/or experience may be considered"
@@ -182,6 +182,8 @@ const STANDS_IN = new RegExp(
     String.raw`\bequivalency of\b[^.;]*\byears?['’]? (?:of )?(?:[\w-]+ ){0,3}?experience\b`,
     // "May substitute two years experience for a degree", "Substitution of a Bachelor's degree is allowable", "Degree Equivalency Clause"
     String.raw`\bsubstitute (?:[\w()+-]+ ){1,3}years?['’]? (?:of )?(?:[\w-]+ ){0,3}?experience for\b[^.;]{0,30}\b(?:degree|education)\b|\bsubstitution of an? (?:bachelor|associate)['’]?s? degree is allow|\bdegree equivalency clause\b`,
+    // Comcast, under "Associate's Degree": "While possessing the stated degree is preferred, Comcast also may consider applicants who hold some combination of coursework and experience"
+    String.raw`\b(?:consider|accept|welcome)\w* (?:applicants|candidates|those|individuals|people|applications from \w+) [^.;]*\b(?:combination of|extensive|equivalent|comparable)\b[^.;]*\bexperience\b`,
     // "4 additional years of relevant experience may substitute", "may substitute the education requirement with 10 years of relevant experience"
     String.raw`\b(?:relevant|related|work|additional) experience (?:may|can|will) (?:be )?substituted?\W*$|\bsubstitute the education\w* requirements? with\b[^.;]*\byears\b`,
   ].join('|'),

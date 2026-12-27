@@ -43,6 +43,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'Lifting weights', text: 'Job pages now show the weight you lift regularly, not the heaviest one you may lift now and then.' },
       { title: 'Remote from any state', text: 'More remote jobs open to the whole US now say so, instead of naming the head office’s town.', link: '?workplace=remote' },
       { title: 'More jobs say their hours', text: 'About 2,800 more jobs now say full-time or part-time, read from lines like “24 hours per week” or “PRN”.', link: '?type=part' },
+      { title: 'More entry-level jobs found', text: 'Jobs that call themselves entry level in their text are now listed that way: about 730 more.', link: '?level=entry' },
       { title: 'Experience counts on more jobs', text: 'Two thousand more jobs now show that work experience will do instead of a degree.', link: '?offers=experience' },
       { title: 'More benefits shown', text: 'Thousands more jobs now show the health insurance or 401(k) their posting offers, also in the filter.', link: '?offers=retirement' },
       { title: 'More part-time jobs found', text: '1,500 jobs whose posting says full-time or part-time in its own way now show it, also in the filter.', link: '?type=part' },
