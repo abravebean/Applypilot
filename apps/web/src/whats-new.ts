@@ -32,6 +32,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'Fewer filled jobs', text: 'Jobs at the biggest chains, like Kroger and Macy’s, now leave the list the day after they are filled.' },
+      { title: 'Popular searches fit', text: 'HR jobs no longer lists every title with “$20/hr”, and restaurant jobs no longer has server engineers.' },
       { title: 'Pages hold still', text: 'Searches and job pages no longer jump while they load on a phone.' },
       { title: 'More entry level jobs', text: 'About 700 first jobs, like school bus monitor or pizza maker, now show up under Entry level.' },
       { title: 'Small towns on the map', text: 'Jobs in 153 more small towns, military bases and neighborhoods now show up when you search near them.' },

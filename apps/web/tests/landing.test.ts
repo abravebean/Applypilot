@@ -65,10 +65,10 @@ describe('landing pages', () => {
 
   it('a popular search gathers the titles employers use for it, with its cities and its remote jobs', () => {
     const some = [
-      ...Array.from({ length: 6 }, () => job('Material Handler', 'Dallas, TX')),
-      ...Array.from({ length: 6 }, () => job('Warehouse Associate', 'Dallas, TX')),
-      ...Array.from({ length: 12 }, () => job('Customer Support Specialist', '', { workplace: 'remote' })),
-      ...Array.from({ length: 12 }, () => job('HR Generalist', '', { workplace: 'remote' })),
+      ...Array.from({ length: 6 }, () => job('Material Handler', 'Dallas, TX', { field: 'trades' })),
+      ...Array.from({ length: 6 }, () => job('Warehouse Associate', 'Dallas, TX', { field: 'trades' })),
+      ...Array.from({ length: 12 }, () => job('Customer Support Specialist', '', { workplace: 'remote', field: 'support' })),
+      ...Array.from({ length: 12 }, () => job('HR Generalist', '', { workplace: 'remote', field: 'people' })),
     ];
     const pages = new Map(themePages(some, '2026-12-23').map((l) => [l.path, l]));
     expect(pages.get('/jobs/warehouse/dallas-tx/')!.jobs).toHaveLength(12);
@@ -80,6 +80,20 @@ describe('landing pages', () => {
       const f = filtersFromQuery(landingQuery(l));
       expect(some.filter((j) => matches(j, f, '2026-12-23')).length, l.path).toBe(l.jobs.length);
     }
+  });
+
+  it('a word in a title is not enough: the kind of work has to fit the page', () => {
+    const some = [
+      ...Array.from({ length: 12 }, () => job('Restaurant Server', 'Dallas, TX', { field: 'hospitality' })),
+      ...Array.from({ length: 12 }, () => job('SQL Server Administrator', 'Dallas, TX', { field: 'it' })),
+      ...Array.from({ length: 12 }, () => job('HR Generalist', 'Dallas, TX', { field: 'people' })),
+      ...Array.from({ length: 12 }, () => job('Flatbed Driver, $26/hr', 'Dallas, TX', { field: 'trades' })),
+      ...Array.from({ length: 12 }, () => job('Software Engineer, Driver Metrics', 'Dallas, TX', { field: 'software' })),
+    ];
+    const titles = (path: string) => [...new Set(themePages(some, '2026-12-23').find((l) => l.path === path)!.jobs.map((j) => j.title))];
+    expect(titles('/jobs/restaurant/')).toEqual(['Restaurant Server']);
+    expect(titles('/jobs/human-resources/dallas-tx/')).toEqual(['HR Generalist']);
+    expect(titles('/jobs/driver/')).toEqual(['Flatbed Driver, $26/hr']);
   });
 
   it('a night shift page goes by the hours the posting states, like its filter', () => {

@@ -39,6 +39,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
 - 5,166 remote jobs never say so in their own words; nearly all were right, about 75 were deckhands, drillers and doctors. Read the ones a posting is silent about, by kind of work. (#503)
+- "HR jobs" held 370 jobs paid "$20/hr" and "Restaurant jobs" had SQL Server engineers: the pages went by one word in a title. Read a list's rows by kind of work, the rare kinds first. (#511)
 - Google was told that "Arizona" and "United States" are towns: only the page people see was ever read. Read what a page says to machines too. (#510)
 - Dun & Bradstreet was listed as "Dnb" for weeks: their job system names nobody, and we never asked its page. When a name is made up from an address, look for where the employer itself writes it. (#508)
 - SoFi stood under a Facebook sign and Toast under an award badge: any picture labelled "logo" was taken, and nobody looked. Look at what is shown, all of it, on one sheet. (#507)

@@ -3,6 +3,7 @@
  * role in a city ("Registered Nurse jobs in Austin, TX" or "Remote Registered Nurse jobs"). Each lists the newest
  * matching roles from the same public index every visitor downloads, so nothing about a visitor is revealed.
  */
+import type { Field } from '@applypilot/crawler/src/types.ts';
 import { filtersFromQuery, isRankOnly, jobsMatching, roleOf, type Job } from './shared.ts';
 
 export interface Landing {
@@ -42,6 +43,12 @@ const titled = (name: string, ...titles: string[]): Theme => ({
   remote: true,
 });
 
+/**
+ * The same, among these kinds of work only. A title's word alone let 370 jobs "$20/hr" onto the HR page, SQL Server
+ * engineers onto the restaurant one and bank managers onto the retail one.
+ */
+const among = (fields: readonly Field[], theme: Theme): Theme => ({ ...theme, query: `${theme.query}&${new URLSearchParams({ field: fields.join(',') })}` });
+
 /** Page address, the list's own filter, and how the page is called, everywhere and in a city. */
 const THEMES: Record<string, Theme> = {
   remote: { query: 'workplace=remote', title: () => 'Remote jobs', cities: 0 },
@@ -63,44 +70,44 @@ const THEMES: Record<string, Theme> = {
   'federal-government': { query: 'q=federal+government+jobs', title: (place) => `Federal government jobs${inPlace(place)}`, cities: CITIES },
   'hiring-now': { query: 'now=1', title: (place) => `Jobs${inPlace(place)} hiring right away`, cities: SOME_CITIES },
   apprenticeships: { ...titled('Apprentice', 'Apprentice', 'Apprenticeship'), title: (place) => `Apprenticeships${inPlace(place)}`, remote: false },
-  warehouse: titled('Warehouse', 'Warehouse', 'Material Handler', 'Forklift', 'Order Picker', 'Order Selector', 'Package Handler'),
-  retail: titled('Retail', 'Retail', 'Cashier', 'Sales Associate', 'Store Associate', 'Stocker'),
-  'customer-service': titled('Customer service', 'Customer Service', 'Customer Support', 'Call Center'),
+  warehouse: among(['trades', 'operations', 'hospitality', 'admin'], titled('Warehouse', 'Warehouse', 'Material Handler', 'Forklift', 'Order Picker', 'Order Selector', 'Package Handler')),
+  retail: among(['sales', 'hospitality', 'support'], titled('Retail', 'Retail', 'Cashier', 'Sales Associate', 'Store Associate', 'Stocker')),
+  'customer-service': among(['support', 'sales', 'hospitality', 'healthcare', 'admin'], titled('Customer service', 'Customer Service', 'Customer Support', 'Call Center')),
   'data-entry': titled('Data entry', 'Data Entry'),
   office: titled('Office', 'Administrative Assistant', 'Office Assistant', 'Office Manager', 'Receptionist'),
-  restaurant: titled('Restaurant', 'Restaurant', 'Server', 'Cook', 'Dishwasher', 'Bartender', 'Barista', 'Busser'),
+  restaurant: among(['hospitality'], titled('Restaurant', 'Restaurant', 'Server', 'Cook', 'Dishwasher', 'Bartender', 'Barista', 'Busser')),
   barista: titled('Barista', 'Barista'),
-  hotel: titled('Hotel', 'Hotel', 'Front Desk', 'Room Attendant'),
-  driver: titled('Driver', 'Driver'),
+  hotel: among(['hospitality', 'trades'], titled('Hotel', 'Hotel', 'Front Desk', 'Room Attendant')),
+  driver: among(['trades', 'hospitality'], titled('Driver', 'Driver')),
   'delivery-driver': titled('Delivery driver', 'Delivery Driver', 'Route Driver'),
-  'truck-driver': titled('Truck driver', 'Truck Driver', 'CDL'),
-  cleaning: titled('Cleaning', 'Cleaner', 'Housekeeper', 'Housekeeping', 'Janitor', 'Custodian'),
-  construction: titled('Construction', 'Construction', 'Carpenter', 'Roofer', 'Concrete'),
-  electrician: titled('Electrician', 'Electrician'),
-  hvac: titled('HVAC', 'HVAC'),
-  plumbing: titled('Plumbing', 'Plumber', 'Plumbing'),
-  welding: titled('Welding', 'Welder', 'Welding'),
+  'truck-driver': among(['trades'], titled('Truck driver', 'Truck Driver', 'CDL')),
+  cleaning: among(['trades', 'hospitality', 'healthcare', 'education'], titled('Cleaning', 'Cleaner', 'Housekeeper', 'Housekeeping', 'Janitor', 'Custodian')),
+  construction: among(['trades', 'engineering', 'product', 'operations'], titled('Construction', 'Construction', 'Carpenter', 'Roofer', 'Concrete')),
+  electrician: among(['trades', 'engineering'], titled('Electrician', 'Electrician')),
+  hvac: among(['trades', 'engineering', 'product'], titled('HVAC', 'HVAC')),
+  plumbing: among(['trades', 'engineering', 'product'], titled('Plumbing', 'Plumber', 'Plumbing')),
+  welding: among(['trades', 'engineering'], titled('Welding', 'Welder', 'Welding')),
   mechanic: titled('Mechanic', 'Mechanic', 'Automotive Technician', 'Diesel Technician'),
-  maintenance: titled('Maintenance', 'Maintenance'),
-  manufacturing: titled('Manufacturing', 'Manufacturing', 'Production', 'Machine Operator', 'Assembler'),
+  maintenance: among(['trades', 'engineering', 'operations'], titled('Maintenance', 'Maintenance')),
+  manufacturing: among(['trades', 'engineering', 'operations', 'qa', 'hospitality'], titled('Manufacturing', 'Manufacturing', 'Production', 'Machine Operator', 'Assembler')),
   'security-guard': titled('Security guard', 'Security Guard', 'Security Officer'),
-  landscaping: titled('Landscaping', 'Landscaper', 'Landscaping', 'Landscape', 'Groundskeeper'),
-  nursing: titled('Nursing', 'Nurse', 'Nursing', 'RN', 'LPN', 'LVN'),
+  landscaping: among(['trades', 'engineering', 'design'], titled('Landscaping', 'Landscaper', 'Landscaping', 'Landscape', 'Groundskeeper')),
+  nursing: among(['healthcare', 'education'], titled('Nursing', 'Nurse', 'Nursing', 'RN', 'LPN', 'LVN')),
   cna: titled('CNA', 'CNA', 'Nursing Assistant', 'Nurse Aide'),
-  caregiver: titled('Caregiver', 'Caregiver', 'Home Health Aide', 'Direct Support Professional'),
+  caregiver: among(['healthcare'], titled('Caregiver', 'Caregiver', 'Home Health Aide', 'Direct Support Professional')),
   'medical-assistant': titled('Medical assistant', 'Medical Assistant'),
-  dental: titled('Dental', 'Dental'),
-  pharmacy: titled('Pharmacy', 'Pharmacy', 'Pharmacist'),
+  dental: among(['healthcare'], titled('Dental', 'Dental')),
+  pharmacy: among(['healthcare'], titled('Pharmacy', 'Pharmacy', 'Pharmacist')),
   'social-worker': titled('Social worker', 'Social Worker'),
-  teacher: titled('Teacher', 'Teacher'),
-  'child-care': titled('Child care', 'Child Care', 'Childcare', 'Daycare', 'Preschool', 'Nanny'),
-  accounting: titled('Accounting', 'Accountant', 'Accounting', 'Bookkeeper'),
-  'human-resources': titled('HR', 'Human Resources', 'HR', 'Recruiter'),
-  cybersecurity: titled('Cybersecurity', 'Cybersecurity', 'Cyber Security', 'Security Analyst', 'Security Engineer'),
+  teacher: among(['education', 'healthcare'], titled('Teacher', 'Teacher')),
+  'child-care': among(['education', 'healthcare'], titled('Child care', 'Child Care', 'Childcare', 'Daycare', 'Preschool', 'Nanny')),
+  accounting: among(['finance', 'admin', 'healthcare'], titled('Accounting', 'Accountant', 'Accounting', 'Bookkeeper')),
+  'human-resources': among(['people'], titled('HR', 'Human Resources', 'HR', 'Recruiter')),
+  cybersecurity: among(['security', 'it', 'operations'], titled('Cybersecurity', 'Cybersecurity', 'Cyber Security', 'Security Analyst', 'Security Engineer')),
   'it-support': titled('IT support', 'IT Support', 'Help Desk', 'Desktop Support', 'Service Desk'),
   'data-analyst': titled('Data analyst', 'Data Analyst'),
   'social-media': titled('Social media', 'Social Media'),
-  writing: titled('Writing', 'Writer', 'Copywriter', 'Editor'),
+  writing: among(['marketing', 'healthcare', 'design'], titled('Writing', 'Writer', 'Copywriter', 'Editor')),
   'graphic-design': titled('Graphic design', 'Graphic Designer', 'Graphic Design'),
   paralegal: titled('Paralegal', 'Paralegal', 'Legal Assistant'),
 };
