@@ -278,3 +278,14 @@ describe('headings as real postings write them', () => {
     expect(findBlockers(classifyLines('Benefits\n- Gym\nWe are unable to sponsor visas for this role.'), { requiresSponsorship: true }).map((b) => b.kind)).toEqual(['sponsorship']);
   });
 });
+
+describe('an ask that is short like a heading', () => {
+  const kept = (line: string) => classifyLines(`${line}\nMust be friendly with guests`).some((l) => l.text === line);
+  it.each(['Must have 2 years experience', 'You must have a car', 'Must have retail experience', 'Must have Secret clearance', 'Must be 21', 'Required 3 years in sales'])('kept: %s', (line) => expect(kept(line)).toBe(true));
+  it.each(['Must Haves', 'Must have skills', 'Must have experience', 'Must have:', 'You must have the following', 'Requirements'])('a heading: %s', (line) => expect(kept(line)).toBe(false));
+  it('still opens the list under it', () => expect(classifyLines('Must have 2 years experience\nForklift license').at(-1)!.context).toBe('required'));
+  it('"Preferred 2 years experience" is one wish; what follows is not', () => {
+    const [wish, next] = classifyLines('Preferred 2 years experience\nValid license and clean record');
+    expect([wish!.context, next!.context]).toEqual(['preferred', 'other']);
+  });
+});
