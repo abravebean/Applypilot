@@ -63,6 +63,7 @@ browser like a visitor would; none of them check internals.
 | Phone to computer | "Send to computer" (phones only) shares or copies a link holding only job ids after the "#"; opening it asks before adding, never changes a job already there, says what is no longer listed, asks the host for nothing that tells which jobs | `ui/handoff`, `handoff.test.ts` |
 | Same job in many places | a company's job with the same title in many cities takes one row, also when each title names its own town or store number, "Same job in N more places" lists the rest and puts them away, saving works on them, the total still counts each opening, pages count different jobs; landing pages say it in plain text | `ui/fold`, `fold.test.ts`, `row-title.test.ts` |
 | First job | no jobs on the resume: tap work you'd like, matches, a one-page resume from schooling and skills | `ui/resume` |
+| Resume offered in a search | after five results, on page one, without a resume; saving comes back to the same search, best match first; "No thanks" ends it | `ui/newcomer` |
 | Resume in Spanish | read with its own words, matched by English titles, a note in both languages about the PDF | core `resume-spanish.test.ts`, `ui/resume` |
 | Matching | list ranked, fit % and reasons on the job page | `ui/resume` |
 | Job keywords | with a resume: missing keywords (the extension's scan); tapping one asks where it was used (roles/projects, likeliest preselected), refuses an unfinished line, adds the saved line and rescans | `ui/edge-cases` |
