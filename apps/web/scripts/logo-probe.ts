@@ -57,7 +57,7 @@ const robots = new Robots(await store.readRobots(), today, async (url) => {
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
   return { status: res.status, text: await res.text() };
 });
-for (const [ats, all] of picked) {
+for (const all of picked.values()) {
   for (let i = 0; i < each && i < all.length; i++) {
     const { key, seed, url } = all[Math.floor((i * all.length) / Math.min(each, all.length))]!;
     const page = boardPage(key);

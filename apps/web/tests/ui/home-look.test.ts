@@ -61,7 +61,7 @@ describe('Kinds of work', () => {
       const link = (await tile.getAttribute('href'))!;
       const says = Number((await tile.locator('span').textContent())!.replace(/\D/g, ''));
       expect(says).toBeGreaterThan(0);
-      expect(requests.filter((u) => !/icon/.test(u) && /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]); // the pictures are drawn in the page
+      expect(requests.filter((u) => !/icon|\/logos\//.test(u) && /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]); // the pictures are drawn in the page; company logos are files
       await tile.click();
       await expect.poll(() => count(page)).toBe(says);
       expect(page.url()).toContain('field=healthcare');
