@@ -58,6 +58,7 @@ describe('postings that are not a job to get now', () => {
     ['Program Support Specialist', 'GOH is recruiting in anticipation of potential future openings that are subject to final approval and funding. No guarantee of position availability can be made at this time.'],
     ['Journeyman Electrician', "We're always hiring for upcoming utility-scale projects. Apply now and we'll reach out when a project in your region mobilizes."],
     ['Customer Operations Support', 'We are building a pool of pre-qualified candidates so we can move quickly when a position becomes available.'],
+    ['Active Duty Tour', 'NOTE: This is not a position posting. The purpose of this questionnaire is to register interest.'],
     ['Corinth Veterinary Clinic', "Don't see the right opening? We'd still love to hear from you. We're always looking for people who care about animals."],
     ['Get in touch', "Interested in being a part of Twenty One Capital, but don't see a job that looks quite right? We want to hear from you!"],
     ['Board Certified Behavior Analyst (BCBA)', 'Join Our BCBA Talent Network\nHybrid Board Certified Behavior Analyst (BCBA)'],

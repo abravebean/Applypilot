@@ -102,3 +102,12 @@ describe('a paragraph too long for a phone', () => {
     expect(shortParagraphs(endless).join(' ')).toBe(endless.trim());
   });
 });
+
+describe("fields of the employer's own hiring system", () => {
+  const page = (line: string) => postingHtml(`About the role\nYou will greet guests at the front desk and answer the phone.\nRequirements\n- Two years at a front desk\n- ${line}`);
+  it.each(['Is this position grant-funded?: No', 'Shift: Level 5', 'Hiring Range Minimum and Maximum Per Period: null', 'Alternative Work Schedule (AWS): H - 8/40 Clock Schedule', 'Additional Information: * based on job, location, and more', 'Cost Center: 701806', 'Pay Range: $null-$null'])('are left out: %s', (line) => {
+    expect(page(line)).not.toContain(line.slice(0, 12));
+    expect(page(line)).toContain('greet guests');
+  });
+  it.each(['Shift: Second Shift', 'Travel Required: No', 'Work From Home: No', 'Experience: None', 'Additional Information: Bring your own knives'])('what a visitor can use stays: %s', (line) => expect(page(line)).toContain(line));
+});

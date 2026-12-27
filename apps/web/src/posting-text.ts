@@ -15,6 +15,9 @@ const BULLET = /^[-–•*·◦▪●○‣➢➤✓✔]\s*(?=\S)/;
 const NOT_THE_JOB = /\b(benefits?|perks?|offers?|rewards?|insurance|paid|bonus(es)?!*$|time off|401|compensation|salary|disclosures?|disclaimer|accommodations?|privacy|our (culture|values|guarantee|promise|commitment|story|mission)|equal opportunity|eeo|how we work|hiring process|next steps|in it for you|get in return)\b|^why\b|^who (are we|we are)\b|^(please )?note\b|^about (?!(the|this|your|you)\b)|^(ready|belong) to\b/i;
 /** Said at the top of the page already. */
 const REPEATS = /^(job title|title|position( title)?|company( name)?|employer)\s*[:：]/i;
+/** A field of the employer's own hiring system, or one nobody filled in: "Is this position grant-funded?: No", "Shift: Level 5", "Pay: null". */
+const FOR_STAFF =
+  /^[-–•*\s]*(?:(?:is this position )?grant[- ]funded\b[^:]{0,3}:|shift: level \w+\W*$|(?:workday start time|alternative work schedule|(?:ukg )?pay rule|cost center|charge to location|recruiting type|requisition [\w ]{2,30}|marketing category|posting (?:requirement|option)|diversity reporting|quality requisition|vault access|converted from hiring plan|export to early career|allow text messages to candidate|indeed organization name|temp conversion|loss control video link)\b[^:]{0,20}:|additional information: ?\*|[^:]{2,60}: ?(?:null|undefined|n\/?a|not applicable|show\/hide|\$?null ?- ?\$?null)\W*$)/i;
 /** A sentence of an opening paragraph that is about the opening. The rest there is the company's story. */
 const OF_THE_JOB = /\b(this (role|position|job|opportunity|person)|the (role|position|ideal)|as an? |you(’|')?(ll| will| are| have)|looking for|seeking|hiring|responsible for|to join|shifts?|schedule|full[- ]time|part[- ]time|hybrid|remote|on-?site)\b/i;
 /** Said word for word in thousands of postings, and of no use to someone choosing a job. */
@@ -56,7 +59,7 @@ function contextOf(heading: string, before: LineContext): LineContext {
 }
 
 function sectionsOf(text: string): Section[] {
-  const lines = text.split('\n').map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l));
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l) && !FOR_STAFF.test(l));
   const out: Section[] = [{ heading: '', context: 'other', lines: [], cut: false }];
   const listAfter = (i: number): string[] => {
     let to = i + 1;

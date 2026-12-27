@@ -165,7 +165,7 @@ const ON_A_LIST = new RegExp(
   'i',
 );
 /** How a page that is no job starts: "Don't see the right opening? We'd still love to hear from you", "Join Our BCBA Talent Network". */
-const NO_JOB_FIRST = /^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:description\W+)?(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |a |an )?(?:right |perfect |suitable )?(?:opening|position|role|job|fit)\b|^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:description\W+)?join our (?:[\w&]+ ){0,3}talent (?:network|community|pool)\b|^\W*explore future opportunities with\b/i;
+const NO_JOB_FIRST = /^\W*(?:note\W+)?this is not a (?:position|job) posting\b|^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:description\W+)?(?:(?:[\w’',]+ ){0,12}but )?don['’]?t see (?:the |a |an )?(?:right |perfect |suitable )?(?:opening|position|role|job|fit)\b|^\W*(?:job type\W+(?:(?:full|part)-time\W+)*)?(?:description\W+)?join our (?:[\w&]+ ){0,3}talent (?:network|community|pool)\b|^\W*explore future opportunities with\b/i;
 
 /** The posting says itself that there is no job to get now. */
 export function saysNotOpen(title: string, description: string): boolean {
