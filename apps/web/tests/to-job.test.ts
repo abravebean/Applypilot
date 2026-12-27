@@ -177,6 +177,17 @@ describe('reading postings for the build', () => {
     expect(years('No Experience Needed - Car Sales', 'Requirements:\n- 1 year of sales experience')).toBeNull();
     expect(years('Senior Analyst', 'No experience? No problem, we train.\nRequirements:\n- 6 years of experience')).toBe(6);
   });
+  it('Remote is no second place where the posting rules it out', () => {
+    const at = (description: string) => placesShown({ ...raw(1), title: 'Systems Administrator', company: 'Acme', workplace: 'onsite', description, locations: ['Reston, VA', 'Remote (United States)'] } as IndexedJob);
+    expect(at('Location: Reston, VA (fully on-site, no remote option available)')).toEqual(['Reston, VA']);
+    expect(at('ON-SITE, FIELD-BASED. THIS IS NOT A REMOTE POSITION.')).toEqual(['Reston, VA']);
+    expect(at('You run our servers. Some teams work remotely.')).toEqual(['Reston, VA', 'Remote (United States)']);
+    const by = (title: string, workplace: string, ...locations: string[]) => placesShown({ ...raw(1), title, company: 'Acme', workplace, description: 'Join our crew.', locations } as IndexedJob);
+    expect(by('Professional Painter - Naples', 'onsite', 'Naples, FL', 'Remote (United States)')).toEqual(['Naples, FL']);
+    expect(by('Journeyman Electrician', 'onsite', 'Rochester, NY', 'Remote US')).toEqual(['Rochester, NY']);
+    expect(by('Data Analyst', 'hybrid', 'Austin, TX', 'Remote (United States)')).toHaveLength(2);
+    expect(by('Professional Painter', 'onsite', 'Remote (United States)')).toEqual(['Remote (United States)']);
+  });
   it("a department, a region or the office's own name is no second place", () => {
     const at = (company: string, workplace: string, ...locations: string[]) => placesShown({ ...raw(1), title: 'Data Analyst', company, workplace, locations } as IndexedJob);
     expect(at('The City of Fort Worth', 'onsite', 'Water/WW', 'City Hall')).toEqual(['Fort Worth, TX']);

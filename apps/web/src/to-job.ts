@@ -188,7 +188,15 @@ function eachOnce(listed: string[], remote: boolean): string[] {
 }
 
 /** Where a job is, as its page and its row both say it: towns with their state, and none of a board's stand-ins. */
-export const placesShown = (posting: IndexedJob): string[] => eachOnce(placesRead(posting), posting.workplace === 'remote');
+export function placesShown(posting: IndexedJob): string[] {
+  const places = eachOnce(placesRead(posting), posting.workplace === 'remote');
+  if (posting.workplace !== 'onsite' || places.length < 2 || !places.some((p) => A_REMOTE_PLACE.test(p))) return places;
+  // "Reston, VA" and "Remote (United States)" on a posting that says "fully on-site, no remote option available", or on a painter's, whose board means "no office".
+  const towns = places.filter((p) => !A_REMOTE_PLACE.test(p));
+  const { title, description } = posting;
+  return towns.length && (isHandsOn(title, description) || outThere(title) || boundToPlace(title, description) || settleWorkplace(title, description, 'remote') === 'onsite') ? towns : places;
+}
+const A_REMOTE_PLACE = /^\W*(?:(?:united states|us|usa)\W+)?(?:fully )?remote(?: (?:location|office))?(?:\W+(?:united states|us|usa|north america))*\W*$/i;
 
 /** "California City, California" on a remote job: the board's form asked for a city, and the recruiter meant the state. */
 const STATE_AS_CITY = /^(Ohio|California|Colorado|Florida|Texas|Illinois|Arizona|Virginia) City, (?:\1|[A-Z]{2})(?=, United States$|$)/;

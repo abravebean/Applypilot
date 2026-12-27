@@ -340,6 +340,18 @@ const A_BONUS = /\b(?:sign(?:ing)?[- ]?on|signing|referral|retention|annual|quar
 /** A longer heading of wishes: "Desired Experience / Nice to Have", "Special knowledge (nice to have, but not required)". */
 const WISHES_HEADING = /^[^.;]{0,40}[\s(/–-]nice[- ]to[- ]haves?(?:,? but not required)?\)?(?: \/ [\w ]{1,25})?$|^nice[- ]to[- ]haves? \/ [\w ]{1,25}$|\(preferred\)$/i;
 
+/** "Must have 2 years experience", "You must have a car", "Required 3 years in sales": short like a heading, but an ask of its own, and the list goes on under it. */
+const YEARS_NAMED = /\d\)?\s*\+?\s*(?:years?|yrs?)\b/i;
+const ASK_OPENING = /^(?:you )?must (?:have|be|possess) (?:an? |the |own |your |at least )?(?=\S)/i;
+const HEADING_ENDS = /\b(?:skills?|qualifications?|requirements?|qualities|attributes|abilities|traits|criteria|competenc\w+|credentials|following|these|items|list|to|have|be|work|the (?:role|job|position))$/i;
+const JUST_EXPERIENCE = /^(?:(?:work|relevant|prior|previous|professional|required|key|job|technical|skills?|and|&|knowledge|\/)\s*)*experiences?$/i;
+function asksItself(line: string): boolean {
+  if (/[:：…]\s*$|\.{3}\s*$/.test(line)) return false;
+  if (YEARS_NAMED.test(line)) return true;
+  const rest = ASK_OPENING.test(line) ? line.replace(ASK_OPENING, '').trim() : '';
+  return rest !== '' && !HEADING_ENDS.test(rest) && !JUST_EXPERIENCE.test(rest);
+}
+
 /** What part of a posting a heading line starts; null when it is no heading we know. */
 export function headingPart(line: string): PostingPart | null {
   if (/^[-•*·]/.test(line)) return null; // bullets are never headers
@@ -354,6 +366,8 @@ export function headingPart(line: string): PostingPart | null {
   if (A_BONUS.test(said)) return 'ignore';
   if (HEADER_BOTH.test(said)) return 'required';
   if (HEADER_PREFERRED.test(said) && !/\bmust[- ]haves?\b/i.test(said)) {
+    // "Preferred 2 years experience": a wish of its own; what follows may well be asked for.
+    if (YEARS_NAMED.test(said) && !ending.test(line)) return null;
     // "MBA preferred" and "Spanish is a plus" are lines of a plain list, not the start of a preferred section.
     const fact = !/[:：]\s*$/.test(line) && PREFERRED_FACT.exec(said);
     return fact && !HEADING_WORDS.test(fact[1]!) ? null : 'preferred';
@@ -475,6 +489,7 @@ function readParts(description: string): PartLine[] {
       current = header !== 'aside' ? PART_CONTEXT[header] : current === 'ignore' ? 'other' : current;
       // A short "Nice to have: AWS" is a heading and its first line in one: what follows the colon is kept.
       // "Required Clearance: Top Secret" says nothing without its label.
+      if (header === 'required' && !said && asksItself(text)) read(text);
       if (said) read(/\bclearance\b[^:：]*[:：]/i.test(text) ? text : said);
       continue;
     }
