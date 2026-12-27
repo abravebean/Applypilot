@@ -44,6 +44,7 @@ What changed for people using ApplyPilot, newest first.
 - **No "Remote" beside a painter's town**: about 590 on-site jobs (field technicians, electricians, caregivers, and postings that say "not remote") no longer list "Remote (United States)" as a second place.
 - **Short asks are read**: a line like "Must have secret clearance" or "Must have 2 years experience" is no longer taken for a heading and left out.
 - **Full-time or part-time, your choice**: about 3,300 jobs whose text offers both ("Full-time and part-time positions available") were listed under one or neither. They now show under both. A posting for "Inspector I" and "Inspector II" now asks for the lower one's years.
+- **Years that are only a wish**: about 2,800 jobs said "1+ years asked" though their posting only prefers them ("1 year in child care, daycare, or preschool settings is preferred"). They no longer do. "Degree or 1-3 years of experience" is no longer shown as asking for a degree (136 jobs).
 - **"FT" and "PT" at the end of a title**: about 680 jobs like "Product Demonstrator PT" (Acosta, Michaels, FedEx) now show as full-time or part-time.
 - **A diploma or a degree**: about 270 jobs, many of them nursing, take a diploma, college credits or years of work on one line "or" a degree on the next. They no longer say a degree is required.
 - **Long-term substitutes are temporary jobs**: about 1,000 school jobs like "Long Term Substitute, Grade 4" now show under temporary work, not only full-time.

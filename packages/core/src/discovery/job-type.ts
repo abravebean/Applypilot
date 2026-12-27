@@ -120,7 +120,7 @@ export function withoutWrongType(title: string, field: string | null | undefined
 
 const OR = String.raw`(?: ?\/ ?|,? (?:and\/or|and|or|&) |, )`;
 const PRN_FIRST = String.raw`(?:(?:PRN|per[- ]diem|on[- ]call)${OR})?`;
-const FULL_AND_PART = String.raw`${PRN_FIRST}(?:full(?:[- ]?time)?${OR}(?:in )?part|part(?:[- ]?time)?${OR}full)[- ]?time\b`;
+const FULL_AND_PART = String.raw`${PRN_FIRST}(?:full(?:[- ]?time)?${OR}(?:in |PRN${OR}|per[- ]diem${OR})?part|part(?:[- ]?time)?${OR}(?:PRN${OR}|per[- ]diem${OR})?full)[- ]?time\b`;
 const AND_MORE = String.raw`(?:,? ?(?:and|or|&|\/)? ?(?:PRN|per[- ]diem|on[- ]call|(?:day|evening|night|overnight|weekend)s?(?: only)?)\b)*`;
 const TO_CHOOSE = String.raw`(?:flexible|positions?|roles?|jobs?|opportunit(?:y|ies)|openings?|options?|schedules?|shifts?|hours|availability|work)`;
 /** Whose hours are meant when it isn't the job's: "for full-time and part-time employees". */

@@ -48,6 +48,10 @@ describe('blockers, however they are written', () => {
     ['Benefits include, but are not limited to, employer-sponsored health insurance', ''],
     ['We do not charge for company-sponsored lunches', ''],
     ['We will sponsor visas', ''],
+    ['Qualifications\n- Bachelor Degree in Safety or 1-3 years Safety experience - Required', ''],
+    ['Qualifications\n- Bachelor’s degree in Business or two to four years of experience', ''],
+    ['Qualifications\n- Bachelor’s degree in Business and 1-3 years of experience', 'degree'],
+    ['Qualifications\n- 2–5 years of quality experience with a technical bachelor’s degree, or 1–3 years with a master’s degree', 'degree'],
   ])('%s → %s', (text, want) => {
     expect(findBlockers(text.split('\n').flatMap(lines), { requiresSponsorship: true }).map((b) => b.kind).join()).toBe(want);
   });
