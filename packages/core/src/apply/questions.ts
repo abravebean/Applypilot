@@ -588,6 +588,8 @@ const RULES: Rule[] = [
     test: /(require|need|will you).{0,60}sponsor|sponsorship (is |will be )?required|visa sponsorship|\b(require|need)\b.{0,40}\b(visa|immigration) (support|assistance)\b|\b(?:will|do|would) you\b.{0,40}\b(?:require|need)\b.{0,60}\b(?:petition|application|participate in|support|file)\b.{0,60}\bvisa\b/i,
     answer: (f, c) => {
       const needs = answersOf(c.config).work_authorization.requires_sponsorship_now_or_future;
+      const unaided = mayWorkUnaided(f, c);
+      if (unaided) return unaided;
       if (!NEED_DENIED.test(asking(f.label))) return yesNo(f, needs, 'sponsorship');
       // "Please confirm that you do not need sponsorship": Yes says none is needed.
       if (ASKS_TO_CONFIRM.test(asking(f.label))) return yesNo(f, typeof needs === 'boolean' ? !needs : undefined, 'sponsorship');
@@ -932,6 +934,22 @@ const YES_IS_TROUBLE =
 const asking = (label: string): string => (label.replace(/\b(?:[a-z]\.){2,}/gi, (m) => m.replaceAll('.', '')).match(/[^.?!]*\?/g) ?? [label]).join(' ');
 /** "Is your work authorization temporary / pending / tied to one employer?": not whether they may work. */
 const AUTHORIZATION_LIMITED = /\b(temporary|pending|time[- ]limited|conditional (up)?on|tied to|end date|end on|still applying|waiting (on|for)|anyone|household)\b/i;
+const MAY_WORK = /\b(authori[sz]ation|authori[sz]ed|(right|permission|permitted|eligible|eligibility) to work|work permit)\b/i;
+const NONE_NEEDED = /\b(without|no|not|never|don['’]?t|won['’]?t)\b[^?]*\b(sponsor\w*|visas?)\b/i;
+/**
+ * "Do you have unrestricted authorization to work in the US? We do not provide visa sponsorship." The sponsorship is only the
+ * employer's note: someone who needs none says Yes, and the No of "do you need sponsorship" would rule them out. Null for any other question.
+ */
+function mayWorkUnaided(f: FormField, c: AnswerContext): Answer | null {
+  const asked = asking(f.label);
+  if (!asked.includes('?') || !MAY_WORK.test(asked) || /\byou\b[^?]{0,60}\b(require|need)/i.test(asked)) return null;
+  if (/\b(sponsor\w*|visas?)\b/i.test(asked) && !NONE_NEEDED.test(asked)) return null;
+  const w = answersOf(c.config).work_authorization;
+  const plain = !AUTHORIZATION_LIMITED.test(asked) && !/\b(expir\w*|restrictions?|restricted|limits?|limited|limitations?|conditions?|lost|denied)\b/i.test(asked);
+  if (!plain || !w.authorized_to_work_in_us || w.requires_sponsorship_now_or_future !== false)
+    return { kind: 'unknown', reason: 'asks whether you may work here, not whether you need sponsorship', key: 'work_authorization' };
+  return yesNo(f, true, 'work_authorization');
+}
 /** "You do not need sponsorship": the need itself is denied. Not "you will not be considered if you need it", nor "if you don't need it, say No". */
 const NEED_DENIED = /(?<!\bif )\byou (?:(?:will|do|would|are|now|currently) )*(?:not|never|won't|don't|wouldn't)\b(?:(?!\bif\b)[^.?!]){0,40}\b(?:require|requiring|need|needing)\b/i;
 const ASKS_TO_CONFIRM = /\b(confirm|verify|certify|attest|affirm|acknowledge|agree)\b|\bis (this|that|it) (correct|true|accurate|right)\b/i;
