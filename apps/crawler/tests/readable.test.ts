@@ -6,6 +6,7 @@ describe('a posting reads as text', () => {
   it.each([
     ['marks for code', 'Full-time\n```Duties```\nOperate machines.', 'Full-time\nDuties\nOperate machines.'],
     ['a value the board left empty', 'Hiring Range Minimum and Maximum Per Period: null\nWe care for residents.\nTravel: N/A', 'We care for residents.\nTravel: N/A'],
+    ['a tracking code with its meaning', 'This is not a remote position.\nRelocation Assistance Provided: No\n#LI-Remote - This is a remote position', 'This is not a remote position.\nRelocation Assistance Provided: No'],
     ['tracking codes', 'We move freight. #LI-Remote #LI-VN1\nApply today.\n#LI-CL1 #LI-On-site', 'We move freight.\nApply today.'],
     ['a line for a form', 'Paid holidays.\n__________________\nAbout us: - OSHA 10: ______ - HVAC', 'Paid holidays.\n\nAbout us: - OSHA 10: - HVAC'],
     ['entities escaped twice', 'Dental &amp; vision at the property&#39;s gate, 2,500&#43; people', "Dental & vision at the property's gate, 2,500+ people"],

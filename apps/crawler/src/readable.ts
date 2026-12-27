@@ -148,7 +148,8 @@ export function readable(text: string): string {
   if (s.includes('[[')) s = s.replace(/\[\[\s*([^[\]\n]{1,80}?)\s*\]\]/g, '$1');
   // "Schedule: [Insert hours]" was never filled in.
   if (/\[(?:insert|enter|add)\b/i.test(s)) s = s.replace(/^[^\n[\]]{0,40}\[(?:insert|enter|add)\b[^\]\n]{0,80}\]\W*$/gim, '');
-  if (/#LI/i.test(s)) s = s.replace(/#LI[-_ ]?[A-Z0-9]+(?:[-_][A-Z0-9]+)*\b/gi, '');
+  // GE Vernova explains its code, and its text says the opposite further up: "#LI-Remote - This is a remote position".
+  if (/#LI/i.test(s)) s = s.replace(/#LI-\w+ - This is an? [\w-]+ position\b\.?[ \t]*$/gim, '').replace(/#LI[-_ ]?[A-Z0-9]+(?:[-_][A-Z0-9]+)*\b/gi, '');
   if (s.includes('```')) s = s.replace(/`{3,}/g, '');
   if (s.includes('___')) s = s.replace(/_{3,}/g, ' ');
   if (s.includes('**')) s = s.replace(/\*{2,}/g, '');
