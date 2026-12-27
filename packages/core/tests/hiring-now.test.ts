@@ -18,6 +18,12 @@ describe('jobs that say they want someone right away', () => {
     'Take messages or locate personnel if urgently needed.',
     'Sick leave hours available immediately after hire',
     'This is not an immediate opening.',
+    "You will work with a team, meeting the women's immediate needs and offering a warm meal.",
+    'Order parts based on immediate need or preventative maintenance.',
+    'Failure to submit proof shall result in immediate employment termination.',
+    'Screening of credentials will begin immediately.',
+    '401k benefits. Available immediately upon hire.',
   ])('not: %s', (text) => expect(hiringNow('Team Member', text)).toBe(false));
+  it('an immediate need for people counts', () => expect(['We have an immediate need for a Parts Person.', 'R+L has an urgent need to hire drivers.', 'IMMEDIATE NEED for Licensed Practical Nurses', 'Location: Reno, NV\nDuration: 6 months (Immediate Need)', 'We are in immediate need for a manager.', 'BAYADA has an immediate need for Home Health Aides to care for our clients.'].map((t) => hiringNow('Team Member', t))).toEqual([true, true, true, true, true, true]));
   it('reads the title', () => expect(hiringNow('Caregiver - Urgently Hiring', '')).toBe(true));
 });

@@ -133,3 +133,8 @@ describe('an amount with commission, bonuses or tips in it', () => {
     expect(countsCommission(text, { min: 380_000, max: 450_000 }, 'Electrical Engineer')).toBe(false);
   });
 });
+
+it('staff jobs that only mention contractors, and jobs that take both, are no contractor jobs', () => {
+  expect(isOwnContractor('Actuary', 'These benefits are for full-time employees only. 1099/Contract Providers are ineligible for these benefits.')).toBe(false);
+  expect(isOwnContractor('Therapist', 'Paid per session:\n- 1099 contractor: starting at 15 hours per week\n- W2 employee: starting at 25 hours per week')).toBe(false);
+});

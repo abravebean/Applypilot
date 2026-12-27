@@ -14,13 +14,16 @@ const HEALTH = new RegExp(
 );
 const RETIREMENT = /\b40[13]\s?-?\s?\(?[kb]\)?(?!\w)|\b(?:retirement|pension) (?:savings )?(?:plans?|benefits?|program|savings|match\w*|contributions?)\b|\bpension\b/gi;
 /** The people are considered, not their history: "criminal history will be considered" is a warning. */
-const PEOPLE = String.raw`(?:applicants?|candidates?|individuals?|people|persons?|those|anyone|everyone|job ?seekers?)`;
+const PEOPLE = String.raw`(?:applicants?|candidates?|individuals?|people|persons?|those|anyone|everyone|job ?seekers?|applications(?= with\b))`;
 const HISTORY = String.raw`(?:arrests?|convictions?|convicted|criminal|felon(?:y|ies)|felons?)`;
 const RECORD = new RegExp(
   [
     String.raw`\b${PEOPLE}\b[^.;\n]{0,40}\b${HISTORY}\b[^.;\n]{0,80}\b(?:will|shall|are|is) (?:also )?(?:be )?(?:given )?(?:consider|encouraged|welcome)`,
     String.raw`\b(?:consider|considers|considering|welcome|welcomes|encourage|encourages|hire|hires)\b[^.;\n]{0,60}\b${PEOPLE}\b[^.;\n]{0,60}\b${HISTORY}\b`,
-    String.raw`\b(?:fair|second)[- ]chance (?:employers?|employment|hiring|hirer|jobs?|workplace|company|act|ordinance|initiative|opportunit)`,
+    // "considers applicants without regard to race, … including those with a criminal history"
+    String.raw`\bincluding (?:those|applicants|individuals|people) with (?:an? )?(?:criminal|arrest|conviction)\b[^.;\n]{0,40}\b(?:histor(?:y|ies)|records?)\b`,
+    String.raw`\bconsiders? (?:for employment )?(?:all )?(?:qualified )?${PEOPLE}\b[^.;\n]{0,60}\bfair chance\b`,
+    String.raw`\b(?:fair|second)[- ]chance (?:employers?|employment|hiring|hirer|jobs?|workplace|company|opportunit)`,
     String.raw`\b(?:felon|background)[- ]friendly\b|\bjustice[- ]involved ${PEOPLE}[^.;\n]{0,40}\b(?:encouraged|welcome|considered)`,
   ].join('|'),
   'gi',
@@ -70,5 +73,28 @@ const offers = (text: string, re: RegExp, partTime: boolean): boolean =>
 /** `partTime`: the job is part-time only, so what the posting keeps for full-time staff is not offered. */
 export const offersHealth = (text: string, partTime = false): boolean => offers(text, HEALTH, partTime);
 export const offersRetirement = (text: string, partTime = false): boolean => offers(text, RETIREMENT, partTime);
-export const considersRecord = (text: string): boolean =>
-  [...text.matchAll(RECORD)].some((m) => !KEEPS_OUT.test(beforeOf(text, m.index)) && !/\b(?:not|never|disqualif\w*)\b/i.test(m[0].replace(/\bnot (?:automatically|necessarily) (?:disqualif\w*|bar)\b/gi, '')));
+
+/** Places whose law makes employers say it, and the state each is in. */
+const FAIR_CHANCE_AT: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\b(?:los angeles|san francisco|san diego|california|LA county|SF)\b/i, 'CA'],
+  [/\bnew york\b/i, 'NY'],
+  [/\bphiladelphia\b/i, 'PA'],
+  [/\bwashington(?: state)?\b(?!,? d\.?c)/i, 'WA'],
+  [/\b(?:illinois|chicago)\b/i, 'IL'],
+];
+const FOR_THOSE_THERE = /\b(?:applicants?|candidates?|residents?|employees|jobs|roles|positions|locations?|county|city|california|only)\b[^:.\n]{0,60}(?::|\bonly\b)\W*$|^\W*(?:for|if you|applicants?|candidates?|in)\b[^.\n]{0,90}[,:]\W*$/i;
+/** "Los Angeles County candidates only: applicants with arrest records will be considered" says nothing about a job in Texas. */
+function onlyElsewhere(text: string, start: number, said: string, states: readonly string[]): boolean {
+  if (!states.length) return false;
+  // "Candidates" may be the first word found: "… County Candidates Only: Qualified applicants with".
+  const at = start + said.lastIndexOf(':') + 1;
+  const before = text.slice(Math.max(0, at - 200), at);
+  // The words before it on its line, or a heading above ("San Francisco Residents Only").
+  const [above, line] = [/([^\n]{1,120})\n+[^\n]*$/.exec(before)?.[1] ?? '', /[^.!?;•\n]*$/.exec(before)![0]];
+  const lead = [line, above].find((l) => FOR_THOSE_THERE.test(l));
+  const named = lead ? FAIR_CHANCE_AT.filter(([re]) => re.test(lead)).map(([, state]) => state) : [];
+  return named.length > 0 && !named.some((s) => states.includes(s));
+}
+/** `states`: where the job is, to leave out a promise made only to applicants somewhere else. */
+export const considersRecord = (text: string, states: readonly string[] = []): boolean =>
+  [...text.matchAll(RECORD)].some((m) => !onlyElsewhere(text, m.index, m[0], states) && !KEEPS_OUT.test(beforeOf(text, m.index)) && !/\b(?:not|never|disqualif\w*)\b/i.test(m[0].replace(/\bnot (?:automatically|necessarily) (?:disqualif\w*|bar)\b/gi, '')));
