@@ -59,7 +59,7 @@ export function youngestAge(text: string): ({ age: number } & Said) | null {
 const GRAD = /\b(?:(?:new|recent|university|upcoming|fresh)[- ](?:college |university |nurs\w+ |RN )?grad(?:uate)?s?|recent college grads?|college grad(?:uate)?s|early[- ]career)\b/i;
 const GRAD_TITLE = /\b(?:(?:new|recent|university|college)[- ](?:college )?grad(?:uate)?s?|early[- ]career|early talent|graduate (?:program|trainee))\b|\bclass of 20\d\d\b/i;
 const WANTED = /\b(?:welcom\w*|encourag\w*|ideal|perfect|great (?:for|fit|opportunity|role|position)|excellent (?:opportunity|fit)|good fit|strong fit|apply|open to|eligible|hiring|considered|looking (?:for|to)|seeking|whether you|are you|opportunity for|designed for|built for|this is an? early|training (?:&|and) mentorship)\b/i;
-const NOT_WANTED = /\b(?:not|unable|cannot|can['’]t|won['’]t|unfortunately)\b[^.]{0,60}\bgrad|\bgrad\w*[^.]{0,40}\b(?:not (?:eligible|accepted|considered|be)|cannot)\b/i;
+const NOT_WANTED = /\bno (?:new|recent) grad|\b(?:not|unable|cannot|can['’]t|won['’]t|unfortunately)\b[^.]{0,60}\bgrad|\bgrad\w*[^.]{0,40}\b(?:not (?:eligible|accepted|considered|be)|cannot)\b/i;
 /** Work with new graduates, not work for them. */
 const ABOUT_THEM = /\brecruit(?:er|ing|ment)s?\b|\bsourc(?:er|ing)\b|\btalent (?:acquisition|pools?|pipelines?)\b|\bpools?\b|\b(?:mentor|coach|train|supervis|support|guide|teach|onboard|precept)(?:s|ing|e)? (?:\w+ ){0,3}(?:new|recent|early)\b/i;
 
@@ -70,6 +70,18 @@ export function wantsGraduates(title: string, text: string): Said | null {
   if (!GRAD.test(text)) return null;
   for (const s of sentences(text)) if (GRAD.test(s) && WANTED.test(s) && !NOT_WANTED.test(s) && !ABOUT_THEM.test(s) && !/\?:|\bN\/A\b/.test(s)) return { said: quote(s) };
   return null;
+}
+
+/** Doctors, dentists and vets: their first job comes after years of training, and nobody looks for it under entry level. */
+const DOCTOR = /\b(?:physicians?(?! (?:assistants?|associates?|liaison|relations|recruit\w*|coordinator|office|practice))|surgeons?|dentists?|\w*dontists?|veterinarians?|dvm|optometrists?|podiatrists?|psychiatrists?|radiologists?|cardiologists?|\w*(?:neur|dermat|ophthalm|ur|gastroenter|endocrin|on?c|gynec|nephr|pulmon|rheumat|hemat|anesthesi)ologists?|an(?:a)?esthetists?|crna|hospitalists?|chiropractors?|fellowship)\b/i;
+/** An employer's own words on every job it has: "an undergraduate student exploring possibilities, or a recent graduate". */
+const FOR_ANYBODY = /\bexploring possibilities\b/i;
+/** New graduates themselves, not everyone "early in their career": that can mean five years. */
+const NEW_GRAD = /\b(?:new|recent|upcoming|fresh)[- ](?:college |university |nurs\w+ |RN )?grad(?:uate)?s?\b/i;
+/** True when the posting's text says someone just out of school may apply: "New grads and experienced DVMs are both welcome". */
+export function takesNewGraduates(title: string, text: string): boolean {
+  const grad = NEW_GRAD.test(text) && (!DOCTOR.test(title) || /\bnurse practitioner|\b(?:np|pa|app)\b/i.test(title)) ? wantsGraduates(title, text) : null;
+  return Boolean(grad && NEW_GRAD.test(grad.said) && !FOR_ANYBODY.test(grad.said));
 }
 
 // ------------------------------------------------------------------ career changers
