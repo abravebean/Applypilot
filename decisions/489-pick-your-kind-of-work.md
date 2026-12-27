@@ -1,4 +1,4 @@
-# 487. The home page asks what kind of work you want
+# 489. The home page asks what kind of work you want
 
 Paid testers said the site looked "built with AI" and unfinished. Kevin chose design 8 of 10, "Pick your kind of work".
 
