@@ -81,16 +81,36 @@ async function greenhouse(seed: Seed, { http, knownCompany }: ReadContext): Prom
   return { company, postings: parseGreenhouse(data, employer(seed)).map((r) => ({ ...fromRaw(r), postedAt: published.get(r.sourceJobId) ?? null })) };
 }
 
-async function lever(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
-  const data = await http.json<LeverResponse>(`https://api.lever.co/v0/postings/${encodeURIComponent(seed.slug)}?mode=json`);
-  return { postings: parseLever(data, employer(seed)).map((r, i) => fromRaw(r, data[i]?.workplaceType === 'remote' ? true : undefined)) };
+/**
+ * The employer's name as the title of its job page has it ("Rothy's Jobs"), for systems whose job list names nobody:
+ * without it a new employer is called by its address ("Rothys", "Ppgny"). Asked once, when a board has no name yet.
+ */
+async function nameInTitle(page: string, { http, knownCompany, allowed }: ReadContext): Promise<string | undefined> {
+  if (knownCompany) return undefined;
+  try {
+    if (!(await allowed?.(page))) return undefined;
+    const html = await (await http.request(page, { headers: { Accept: 'text/html' } })).text();
+    const title = decodeEntities(/<title>([^<]{1,200})<\/title>/i.exec(html)?.[1] ?? '');
+    return title.replace(/\s+Jobs$/, '').trim() || undefined;
+  } catch {
+    return undefined; // The name is a nicety; the jobs are what matter.
+  }
 }
 
-async function ashby(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
+async function lever(seed: Seed, context: ReadContext): Promise<BoardRead> {
+  const { http } = context;
+  const data = await http.json<LeverResponse>(`https://api.lever.co/v0/postings/${encodeURIComponent(seed.slug)}?mode=json`);
+  const company = data.length ? await nameInTitle(`https://jobs.lever.co/${encodeURIComponent(seed.slug)}`, context) : undefined;
+  return { company, postings: parseLever(data, employer(seed)).map((r, i) => fromRaw(r, data[i]?.workplaceType === 'remote' ? true : undefined)) };
+}
+
+async function ashby(seed: Seed, context: ReadContext): Promise<BoardRead> {
+  const { http } = context;
   const data = await http.json<AshbyResponse & { jobBoard?: { name?: string } }>(
     `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(seed.slug)}?includeCompensation=true`,
   );
-  return { postings: parseAshby(data, employer(seed)).map((r) => fromRaw(r)) };
+  const company = data.jobs.length ? await nameInTitle(`https://jobs.ashbyhq.com/${encodeURIComponent(seed.slug)}`, context) : undefined;
+  return { company, postings: parseAshby(data, employer(seed)).map((r) => fromRaw(r)) };
 }
 
 interface SrList {

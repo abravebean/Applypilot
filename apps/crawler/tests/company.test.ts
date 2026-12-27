@@ -55,6 +55,13 @@ describe('employer names', () => {
     expect(tidyCompany('Withclutch', 'withclutch')).toBe('Clutch');
   });
 
+  it('an address stands for one employer on one system, and may be another somewhere else', () => {
+    expect(tidyCompany('Rothys', 'rothys', 'ashby:rothys')).toBe("Rothy's");
+    expect(tidyCompany('Ppmi', 'ppmi', 'lever:ppmi')).toBe('Planned Parenthood of Michigan');
+    expect(tidyCompany('PPMI', 'ppmi', 'bamboohr:ppmi')).toBe('PPMI');
+    expect(nameCompanies([{ company: 'Dsi', board: 'lever:dsi', description: '' }])[0]!.company).toBe('Design Solutions & Integration');
+  });
+
   it('one glued word is written the way the postings write it', () => {
     expect(nameInText('Mainspringenergy', ['At Mainspring Energy we build. See www.mainspringenergy.com', 'Mainspring Energy is hiring. MAINSPRING ENERGY'])).toBe('Mainspring Energy');
     expect(nameInText('Lifestance', ['LifeStance Health is growing'])).toBe('LifeStance');
