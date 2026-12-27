@@ -142,6 +142,9 @@ export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'descr
   if (/[-–—|,(]\s*(?:UK|UAE|EU)\s*\)?\s*$/.test(raw.title)) return !US_WORK.test(raw.description);
   // "AUS - Customer Success Manager", "UK | Account Manager".
   if (/^\s*[([]?(?:UK|AUS|UAE|EU)[)\]]?\s*[-–—|:]\s/.test(raw.title)) return !US_WORK.test(raw.description);
+  // "Mexico: Spanish Interpreter".
+  const first = /^\s*(\p{Lu}[\p{L} ]{2,30}):\s/u.exec(raw.title)?.[1];
+  if (first && isCountry(first)) return !US_WORK.test(raw.description);
   const said = TITLE_ENDS.exec(raw.title)?.[1]?.trim();
   if (!said) return false;
   const only = ONLY_THERE.test(said);
@@ -150,7 +153,10 @@ export function titleAbroad(raw: Pick<IndexedJob, 'title' | 'locations' | 'descr
   return isCountry(where) && (only || !US_WORK.test(raw.description));
 }
 /** "Licensed Clinical Social Worker in Okinawa, Japan", listed in the recruiter's own Seattle. */
+/** "International Remote Executive Assistant" for $5 an hour, "Senior PostgreSQL DBA (Outside US)", "Laravel Developer - Remote, Latin America". */
+const FOR_OTHERS = /\binternational remote\b|\(outside (?:of )?(?:the )?U\.?S\.?A?\.?\)|\bremote,? latin america\s*\)?$/i;
 export const workAbroad = (title: string): boolean => {
+  if (FOR_OTHERS.test(title)) return true;
   if (namesUs(title)) return false;
   if (IN_COUNTRY.test(title)) return true;
   if (STATE.test(title) || /\b(?:US|U\.S\.|Alaska|Hawaii|Guam|Puerto Rico)\b/.test(title)) return false;

@@ -159,6 +159,8 @@ export function readable(text: string): string {
   s = s.replace(HEADING_STUCK, '\n').replace(STUCK, '$1 ').replace(LABEL_STUCK, unstuck);
   // "page turns.- Assist with"
   if (s.includes('.- ')) s = s.replace(/(?<=[a-z]{3}\.)- (?=[A-Z][a-z])/g, '\n- ');
+  // Oracle's own words for its fields: "Workplace: ORA_ON_SITE", "Recruiting Type: ORA_HOURLY".
+  if (s.includes('ORA_')) s = s.replace(/: ?ORA_ON_SITE[ \t]*$/gm, ': On-site').replace(/^[^\n]{0,60}: ?ORA_[A-Z_]+[ \t]*(?:\n|$)/gm, '');
   if (/: ?(?:null|undefined|NaN)[ \t]*$/m.test(s)) s = s.replace(/^[^\n]{0,80}: ?(?:null|undefined|NaN)[ \t]*$/gm, '');
   if (/^\W{0,4}(?:undefined|null|NaN)\W{0,2}$/m.test(s)) s = s.replace(/^[^\w\n]{0,4}(?:undefined|null|NaN)[^\w\n]{0,2}(?:\n|$)/gm, ''); // a list item its system failed to fill in
   if (s.includes('undefined')) s = s.replace(/\bundefined(?=\p{Lu})/gu, '');
