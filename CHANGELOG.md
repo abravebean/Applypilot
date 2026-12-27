@@ -35,6 +35,8 @@ What changed for people using ApplyPilot, newest first.
 - **"Entry level" read in the job's own words**: about 730 jobs that say "is an entry-level position", "entry-level candidates welcome" or "Seniority level: Entry-Level" were listed as mid level.
 - **Degree notes that weren't true**: Comcast's 106 jobs take coursework and experience instead of the degree; a line about deans or degree plans asks for none.
 - **"Driver's license required, CDL preferred"**: 122 jobs now say they ask for a driver's license; the wish for a CDL had hidden it.
+- **"FT" and "PT" at the end of a title**: about 680 jobs like "Product Demonstrator PT" (Acosta, Michaels, FedEx) now show as full-time or part-time.
+- **A diploma or a degree**: about 270 jobs, many of them nursing, take a diploma, college credits or years of work on one line "or" a degree on the next. They no longer say a degree is required.
 - **Long-term substitutes are temporary jobs**: about 1,000 school jobs like "Long Term Substitute, Grade 4" now show under temporary work, not only full-time.
 - **Full-time pay on part-time jobs**: where a posting says its yearly pay is for full-time work (Citi, Capital One and schools, about 150 jobs), the job page says so beside the amount.
 - **Years asked, corrected**: "a degree, or 8+ years" beside "4+ years as a manager" asks 4 years, not 8 (SpaceX), and a posting for "Director: 10+ / Senior Director: 15+" asks 10.

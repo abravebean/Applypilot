@@ -21,6 +21,19 @@ describe('requiredDegree', () => {
     expect(level('Led by Dana Smith, MD, PhD, the lab studies sleep.\nRequirements:\n- Two years of lab work.')).toBeNull();
     expect(level("Requirements:\n- Master's degree in social work.\nThe University offers bachelor's degrees in more than 200 areas.")).toBe(3);
   });
+  it('takes a degree for one way in where the line before or after names another', () => {
+    for (const ways of [
+      '- Technical Diploma/Certificate Practical Nursing Required or\n- Associates Degree Nursing Required',
+      '- An AA, AS, AAS (or higher) degree, or\n- Two years of post-secondary coursework (60 semester credits)',
+      '- 10 years of experience, or\n- Associate degree + 8 years, or\n- Bachelor’s degree + 6 years',
+    ]) {
+      expect(level(`Requirements:\n${ways}`), ways).toBeNull();
+      expect(findBlockers(classifyLines(`Requirements:\n${ways}`), { requiresSponsorship: false }), ways).toEqual([]);
+    }
+    expect(level('Requirements:\n- Bachelor’s Degree in Occupational Therapy, or\n- Master’s Degree in Occupational Therapy')).toBe(2);
+    expect(level('Requirements:\n- PhD in Chemistry with 5+ years of industry experience, or\n- Master’s Degree in Chemistry with 8+ years of experience')).toBe(3);
+    expect(level('Requirements:\n- Bachelor’s Degree in Nursing from an accredited college or\n- IV certification and experience in central line care')).toBe(2);
+  });
   it('knows a list of wishes by its heading', () => {
     for (const heading of ["What we'd also like you to have", 'An ideal candidate also has', 'Additional Preferences', 'Additional Skills/Preferences'])
       expect(level(`Requirements:\n- 2 years of SQL\n${heading}:\n- Bachelor's degree in business`), heading).toBeNull();

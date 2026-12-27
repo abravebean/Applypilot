@@ -307,6 +307,7 @@ export function inYears(text: string): string {
     .replace(/\[(\d{1,2})\](?=\s*\+?\s*years?\b)/gi, '$1') // "At least [5] years"
     .replace(/\b(\d{1,2})-(?=years['’])/gi, '$1 ') // "8-years' experience"
     .replace(/(\d)\s?--\s?(?=\d{1,2}\+?\s*(?:years?|yrs?)\b)/gi, '$1-') // "1--5 years"
+    .replace(/\b(degrees?,? (?:with|and|plus) (?:a minimum of |at least )?\d{1,2}\+? years)(?=[,;)])/gi, '$1 of experience') // "Bachelor's degree with 5 years, Master's degree with 3 years, or…"
     .replace(TAGGED, '') // "No experience. Required", "1 year of acute care experience. Preferred"
     .replace(YEAR_HYPHEN, '$1 years ') // "three-year food serving experience"
     .replace(MONTHS_ASKED, (all, n: string, plus: string) => (Number(n) >= 12 && Number(n) <= 60 ? `${Math.floor(Number(n) / 12)}${plus} years` : all))
@@ -357,7 +358,7 @@ const OWNER_BRINGS = /\b(?!(?:Ideal|Right|Best|Successful|Strong) )\p{Lu}\p{Ll}+
 const INSTEAD_OF_DEGREE = /^[^.;\n]{0,80}?\b(?:(?:in lieu|in place|instead) of|substitut\w+ for|(?:may|can|will) replace)\b[^.;\n]{0,40}\b(?:degree|education|bachelor|diploma|college)|^[^.;,\n]{0,30}\bin lieu\W*(?:$|\n)/i;
 /** Where the words about another amount begin: "10 years of testing (or 18 years in place of a degree)" asks for 10. */
 const NEXT_AMOUNT = /\d|\byears?\b|\bor in (?:lieu|place)\b/i;
-const FOR_NO_DEGREE = /\b(?:in lieu|in place|instead) of (?:an? |the )?[^.;\n]{0,30}\b(?:degree|education|bachelor['’]?s|diploma)\b(?!\W+with\b)[^.;\n]{0,30}$/i;
+const FOR_NO_DEGREE = /\b(?:in lieu|in place|instead) of (?:an? |the )?[^.;\n]{0,30}\b(?:degree|education|bachelor['’]?s|diploma)\b(?!\W+with\b)[^.;\n]{0,30}$|\bor,? in (?:lieu|place) of (?:an? |the )?degree,? with (?:a minimum of |at least )?$/i;
 /** "Completed at least 2 years of relevant coursework", "two years of accredited college education": school, not work. */
 const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|leadership|in|with)\b)[\w-]+ ){0,4}?(?:course ?work|classes|schooling|(?:college|university|higher|(?:under)?graduate|post-?secondary)(?:[- ]level)? (?:education|course ?work|stud(?:y|ies)|credits?))\b(?!(?: (?!(?:or|and)\b)[\w-]+){1,5} experience\b)/i;
 /** "Valid driver's license with at least 5 years of driving experience": how long they have driven, unless driving trucks is the work. */

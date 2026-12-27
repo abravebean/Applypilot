@@ -33,14 +33,18 @@ export const typeFromField = (value: string | null | undefined): WorkType | null
 const PROGRAM = /\b(?:full|part)[-_ ]?time (?:mba|program|students?(?!\s+[-–—])|faculty (?:recruit|develop))/gi;
 const SHIFT = '(?:[Dd]ays?|DAYS?|[Nn]ights?|NIGHTS?|[Ee]venings?|EVENINGS?|[Ww]eekends?|WEEKENDS?)';
 /** "Security Officer - Evenings - FT", "RN NICU PT Days", "Cashier (FT/PT)". Not "FT Worth". */
-const FT = new RegExp(String.raw`^\W*FT\b(?! (?:W|Worth)\b)|\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,()/|]|${SHIFT}\b))|\bFT ${SHIFT}\b`);
-const PT = new RegExp(String.raw`\bFT\s*/\s*PT\b|\bPT\s*/\s*FT\b|\bPT ${SHIFT}\b`);
+const FT = new RegExp(String.raw`^\W*FT\b(?! (?:W|Worth)\b)|\bFT\s*(?:[/\\&]|or|and)\s*PT\b|\bPT\s*(?:[/\\&]|or|and)\s*FT\b|[-–—,(/|]\s*FT\b(?!\.)(?=\s*(?:$|[-–—,()/|]|${SHIFT}\b))|\bFT ${SHIFT}\b|(?<!\d\s?)\bFT\W*$`);
+const PT = new RegExp(String.raw`\bFT\s*(?:[/\\&]|or|and)\s*PT\b|\bPT\s*(?:[/\\&]|or|and)\s*FT\b|\bPT ${SHIFT}\b`);
+/** "Product Demonstrator PT", "CNA - PT": part time at the end of a title that names other work than a physical therapist's. */
+const PT_AT_END = /\bPT\W*$/;
+const NOT_A_THERAPIST =
+  /\b(?:associate|demonstrator|cleaner|cashier|driver|assistant|custodian|nurse|rn|lpn|lvn|cna|hygienist|instructor|server|cook|clerk|officer|guard|attendant|tech(?:nician)?|worker|coordinator|aide|stocker|teller|barista|merchandiser|operator|framing|framer|switcher|handler|porter|janitor\w*|housekeep\w+|dietitian|pharmacist|advisor|receptionist|secretary|host(?:ess)?|crew|team member|ambassador|teacher|caregiver|courier|representative|bartender|busser|dishwasher|sales|store|warehouse|operations|monitor|bookkeeper|concierge|specialist|phlebotomist|paramedic|emt|budtender|crewmember|key ?holder|shopper|agent|educator|dealer|monitors|organizer)\b/i;
 /** Full or part time as the title says it: "Ophthalmic Technician, Part-Time", "RN - PRN Nights". */
 export function typeFromTitle(title: string): WorkType | null {
   const t = title.replace(PROGRAM, ' ');
   const full = FULL.test(t) || FT.test(t);
   // "PT" is also a physical therapist.
-  const part = PART.test(t) || (PT.test(t) && !/therap|rehab|\bPTA\b/i.test(t));
+  const part = PART.test(t) || ((PT.test(t) || (PT_AT_END.test(t) && NOT_A_THERAPIST.test(t) && !/\b(?:clinic|home health|outpatient|inpatient|ortho\w*|OT|SLP)\b/i.test(t))) && !/therap|rehab|\bPTA\b/i.test(t));
   return full || part ? { full, part, contract: false } : null;
 }
 

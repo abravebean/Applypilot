@@ -108,6 +108,10 @@ describe('titles that say the job ends, or its hours', () => {
     expect(typeFromTitle('Cashier (FT/PT)')).toEqual({ full: true, part: true, contract: false });
     expect(typeFromTitle('PT/FT Candy Store Associate')).toEqual({ full: true, part: true, contract: false });
     expect(typeFromTitle('Physical Therapist, PT - Home Visits')).toBeNull();
+    for (const t of ['EMT Basic (Nights) FT', 'Forklift Operator FT', 'CNA 2-10p FT']) expect(typeFromTitle(t), t).toEqual({ full: true, part: false, contract: false });
+    for (const t of ['Product Demonstrator PT', 'CNA - PT', 'Custom Framing PT', 'Janitorial Cleaner (PT)']) expect(typeFromTitle(t), t).toEqual({ full: false, part: true, contract: false });
+    for (const t of ['Nurse Practitioner (PT or FT)', 'Care Partner (PT & FT)']) expect(typeFromTitle(t), t).toEqual({ full: true, part: true, contract: false });
+    for (const t of ['Home Health PT', 'Outpatient Specialist, PT', 'Lead PT', 'Physical Therapist (PT)', 'Glazier, up to 20 FT']) expect(typeFromTitle(t), t).toBeNull();
     expect(typeFromTitle('PT Days Physical Therapy Aide')).toBeNull();
     expect(typeFromTitle('Driver - FT Worth')).toBeNull();
     expect(typeFromTitle('Admissions Advisor, Full-Time MBA Program')).toBeNull();
