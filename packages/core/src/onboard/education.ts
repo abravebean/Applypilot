@@ -203,3 +203,18 @@ export function collegeOption(options: readonly string[], degree: string): strin
   const fits = options.filter((o) => !NOT_DONE.test(o) && level[1].test(o) && levels.every((l) => l === level || !l[1].test(o)) && !/\b(?:high school|ged)\b/i.test(o));
   return fits.length === 1 ? fits[0]! : null;
 }
+
+/**
+ * How to find a degree in a type-to-search list: what to type, and which of the choices shown is it. Typed whole, "Bachelor's"
+ * leaves nothing of a list that says "Bachelors" or "Bachelor’s".
+ */
+export function degreeSearch(degree: string): { type: string; choose: (options: string[]) => string | undefined } {
+  const exact = degree.toLowerCase();
+  return {
+    type: /^(?:associate|bachelor|master|doctor)/i.exec(degree)?.[0] ?? degree,
+    choose: (options) => {
+      const starts = options.filter((o) => o.toLowerCase().startsWith(exact));
+      return options.find((o) => o.toLowerCase() === exact) ?? (starts.length === 1 ? starts[0] : undefined) ?? collegeOption(options, degree) ?? undefined;
+    },
+  };
+}
