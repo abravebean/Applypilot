@@ -57,7 +57,7 @@ describe('Kinds of work', () => {
       expect(await page.locator('h1').textContent()).toBe('What kind of work do you want?');
       expect(await page.locator('.kinds a').count()).toBe(8);
       expect(await overflowsX(page)).toBe(false);
-      const tile = page.locator('.kinds [data-kind=healthcare]');
+      const tile = page.locator('.kinds [data-work=healthcare]');
       const link = (await tile.getAttribute('href'))!;
       const says = Number((await tile.locator('span').textContent())!.replace(/\D/g, ''));
       expect(says).toBeGreaterThan(0);

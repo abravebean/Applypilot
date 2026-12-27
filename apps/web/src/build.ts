@@ -588,7 +588,7 @@ ${group('hide', 'Hide jobs', `<label class="opt"><input type="checkbox" id="hide
 <div class="fshade" id="fshade"></div>
 </aside>
 <div class="start">
-<nav class="kinds" aria-label="Kinds of work">${KINDS.map((k) => `<a class="k-${k.field}" href="${BASE}?field=${k.field}&amp;sort=rel" data-kind="${k.field}">${k.art}<b>${k.name}</b> <span>${jobsN(counts.fields.get(k.field) ?? 0)}</span></a>`).join('')}</nav>
+<nav class="kinds" aria-label="Kinds of work">${KINDS.map((k) => `<a class="k-${k.field}" href="${BASE}?field=${k.field}&amp;sort=rel" data-work="${k.field}">${k.art}<b>${k.name}</b> <span>${jobsN(counts.fields.get(k.field) ?? 0)}</span></a>`).join('')}</nav>
 <div class="taps" role="group" aria-label="Other ways to start"><a href="${BASE}browse/">All kinds of work</a><a href="${BASE}?workplace=remote&amp;sort=rel" data-tap="remote">Remote</a><a href="${BASE}?level=entry&amp;sort=rel" data-tap="entry">Entry level</a><button type="button" data-tap="near">Near me</button><button type="button" id="quick-start" disabled>Help me choose</button><a href="${BASE}resume/">Add my resume</a><button type="button" class="tour-line" id="tour-open">Quick tour</button></div>
 </div>
 <dialog id="guide" aria-labelledby="guide-h"></dialog><dialog id="tour" aria-labelledby="tour-h"></dialog><dialog id="picks" aria-labelledby="picks-h"></dialog>

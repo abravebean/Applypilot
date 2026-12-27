@@ -1802,13 +1802,13 @@ quickStart.addEventListener('click', guideMe);
 
 // One tap on the home page starts a list: a kind of work, remote, entry level, or near a place asked for once.
 document.querySelector('.start')!.addEventListener('click', (e) => {
-  const { tap, kind } = (e.target as HTMLElement).closest<HTMLElement>('[data-tap], [data-kind]')?.dataset ?? {};
+  const { tap, work } = (e.target as HTMLElement).closest<HTMLElement>('[data-tap], [data-work]')?.dataset ?? {};
   const own = e as MouseEvent;
-  if (!(tap || kind) || own.metaKey || own.ctrlKey || own.shiftKey) return; // a new tab opens the link itself
+  if (!(tap || work) || own.metaKey || own.ctrlKey || own.shiftKey) return; // a new tab opens the link itself
   e.preventDefault();
   showTools();
   if (tap === 'near') return askState(true);
-  f = { ...readControls(), ...(kind ? { fields: [kind as Field] } : tap === 'remote' ? { workplaces: ['remote'] } : { levels: ['entry'] }) };
+  f = { ...readControls(), ...(work ? { fields: [work as Field] } : tap === 'remote' ? { workplaces: ['remote'] } : { levels: ['entry'] }) };
   apply(true);
   countEl.scrollIntoView({ block: 'nearest' });
   countEl.focus({ preventScroll: true });
