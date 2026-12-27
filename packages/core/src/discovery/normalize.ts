@@ -365,6 +365,13 @@ const YEARS_OF_SCHOOL = /^[^.;\n]{0,20}?years?,? (?:of )?(?:(?!(?:experience|lea
 const LICENSE_HELD = /\blicen[sc]e\b(?:[^.;\n]{0,20}\b(?:with|and|for) |, (?:and )?)(?:at least |a minimum of |over )?$/i;
 /** "3 years of licensed driving experience": an insurer's rule for anyone who drives a company car, and no ask where driving is the work. */
 const LICENSED_DRIVING = /^\W*(?:\w+ )?\(?\w*\)?\s*\+?\s*(?:years?|yrs?\.?)['’]? (?:of )?(?:licensed |legal |clean |verifiable |personal )?driving (?:experience|history|record)\b/i;
+/**
+ * How long somebody has had a license, also where driving is the work: "3 years driving experience (personal or
+ * work-related)", "2 consecutive years of licensed driving", "one (1) year with an active driver's license".
+ */
+const YEARS_LICENSED = /^\W*(?:\w+ )?\(?\w*\)?\s*\+?\s*(?:consecutive )?(?:years?|yrs?\.?)['’]? (?:(?:of )?(?:[\w-]+ )?driving (?:experience|history)\W{0,3}\((?:personal|private)\b|of (?:consecutive )?licensed driving\b(?! experience)|(?:with|of holding|holding|having) (?:an? )?(?:[\w-]+,? ){0,2}driver['’]?s?['’]? licen[sc]e\b)/i;
+/** "Valid driver's license with 3 years of experience", "NYS driver's license for a minimum of 1 year": the same, with the license named first. */
+const LICENSE_FIRST = /(?<!commercial )\bdriver['’]?s?['’]? licen[sc]e (with|for) (?:at least |a |an? minimum of |minimum of |over )?$/i;
 const DRIVES_FOR_WORK = /\b(?:cdl|commercial driv\w+|trucks?|tractor|trailer|delivery|deliver|chauffeur|courier|bus|shuttle|forklift|route|haul\w*|tow|equipment operator)\b/i;
 /** "4 Year BA/BS or prior sales experience": the length of a degree. */
 const DEGREE_LENGTH = /^\W*(?:2|4|two|four)[- ]years? (?:BA|BS|B\.[AS]|(?:bachelor|associate)['’]?s?|college|university|undergraduate)\b(?!\W+(?:\w+ )?experience\b)/i;
@@ -460,6 +467,11 @@ export function extractYearsRequired(text: string): number | null {
         if (INSTEAD_OF_DEGREE.test(part.slice(m.index + m[0].length, m.index + m[0].length + 130).split(NEXT_AMOUNT)[0]!) || FOR_NO_DEGREE.test(lead) || YEARS_OF_SCHOOL.test(part.slice(m.index, m.index + 110))) continue;
         if (LICENSE_HELD.test(lead) && /\bdriving\b/i.test(m[0] + after) && !/\b(?:cdl|commercial|truck|tractor|trailer|class [abc])\b/i.test(lead + m[0])) continue;
         if (!drives && LICENSED_DRIVING.test(part.slice(m.index, m.index + 90))) continue;
+        if (YEARS_LICENSED.test(part.slice(m.index, m.index + 110))) continue;
+        const license = LICENSE_FIRST.exec(lead)?.[1];
+        if (license && (license.toLowerCase() === 'for' || /^\W*[\w() +]{1,16}(?:years?|yrs?)['’]? (?:of )?experience\W*(?:$|not including\b)/i.test(m[0] + after))) continue;
+        // "6 months minimum, 1 year preferred driving experience"
+        if (/^(?:(?!years?|yrs?)[\w()+ ]){1,12}(?:years?|yrs?) (?:is )?(?:strongly |highly )?preferred\b/i.test(m[0])) continue;
         if (NOT_AN_ASK.test(part.slice(m.index, m.index + 80)) || DEGREE_LENGTH.test(part.slice(m.index, m.index + 40)) || AN_AGE.test(part.slice(m.index, m.index + 40)) || LONG_SERVICE.test(rest) || FOUNDER_BRINGS.test(lead) || PAID_MORE.test(before) || /^\W{0,4}higher (?:starting )?(?:pay|rate|wage)/i.test(rest)) continue;
         if (COMPANY_AGE.test(m.index <= 60 ? `\n${lead}` : lead) && /^[^.\n,]{0,58},(?! (?:you|the (?:ideal|right|successful|candidate))\b)/i.test(rest)) continue;
         // "many having 10+ years of experience with us": the people who work there.

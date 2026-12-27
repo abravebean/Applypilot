@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countsPast, pastOf, wantsChangers, wantsGraduates, youngestAge } from '../src/discovery/starters.ts';
+import { countsPast, pastOf, takesNewGraduates, wantsChangers, wantsGraduates, youngestAge } from '../src/discovery/starters.ts';
 
 describe('the youngest age a posting hires', () => {
   it.each([
@@ -37,6 +37,29 @@ describe('new graduates', () => {
     ['Nurse Educator', 'You will mentor new graduates and are encouraged to share ideas.'],
     ['Police Officer', 'For RN positions are you willing to accept New RN graduates?: N/A'],
   ])('not %s: %s', (title, text) => expect(wantsGraduates(title, text)).toBeNull());
+});
+
+describe('a job someone just out of school may take', () => {
+  it.each([
+    ['Physical Therapist', '- New graduates and experienced therapists are both welcome'],
+    ['Progressive Care Nurse', '• Progressive care experience is preferred but new graduates are welcome'],
+    ['Physician Assistant - Primary Care', 'New graduates are also welcome to apply.'],
+    ['Hospitalist Nurse Practitioner', 'New graduates welcome to apply.'],
+    ['Speech-Language Pathologist', 'New Grads welcome to apply!'],
+    ['Occupational Therapist', 'Whether you are a seasoned clinician or a new graduate, you will find your niche with us.'],
+  ])('%s: %s', (title, text) => expect(takesNewGraduates(title, text)).toBe(true));
+  it.each([
+    ['Occupational Therapist', '- New graduate mentoring & onboarding'],
+    ['Assistant Branch Manager', "- America's Best Employers for New Grads"],
+    // "Early in their career" can mean five years.
+    ['Data Analyst', 'This is an early-career role for a curious person.'],
+    ['Registered Nurse', 'New grads are not eligible for this position.'],
+    ['Neonatal Nurse Practitioner', 'Seeking candidates with 2+ years of NICU experience (no new grads at this time)'],
+    // Their first job comes after years of training.
+    ['Cardiologist - Interventional', 'Both experienced cardiologists and fresh graduates are welcome.'],
+    ['Associate Veterinarian', 'New grads and experienced DVMs are both welcome.'],
+    ['Extruder Operator', 'Whether you are an undergraduate student exploring possibilities, or a recent graduate, you will find your chance here.'],
+  ])('not %s: %s', (title, text) => expect(takesNewGraduates(title, text)).toBe(false));
 });
 
 it("the age of someone the job looks after is not the worker's", () => {
