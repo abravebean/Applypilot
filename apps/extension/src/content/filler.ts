@@ -1,3 +1,4 @@
+import { storyChoices } from '@applypilot/core/tailoring/story.ts';
 import { looksLikeApplication, scanForm } from '@applypilot/core/apply/form-scan.ts';
 import { answerField } from '@applypilot/core/apply/questions.ts';
 import type { FillPayload } from '../fill-context.ts';
@@ -470,7 +471,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean,
   const input: FillInput = {
     files,
     remembered: payload.remembered,
-    stories: payload.stories,
+    storiesFor: (label) => storyChoices(label, payload.stories ?? []),
     oneForm: !KNOWN,
     onlyEmpty: byItself,
     place: payload.place,
