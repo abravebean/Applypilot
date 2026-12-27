@@ -505,11 +505,17 @@ export function dateFor(inputType: string, placeholder: string | null, iso: stri
 }
 
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-/** Whether a box still says what was written. A page may format it ("5550100100" → "(555) 010-0100", "+1 555…"). */
+const amount = (s: string) => (/^[\s$£€]*\d[\d,]*(\.\d+)?\s*$/.test(s) ? Number(s.replace(/[^\d.]/g, '')) : null);
+const address = (s: string) => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+/** Whether a box still says what was written. A page may format it ("5550100100" → "(555) 010-0100", "+1 555…", "75000" → "$75,000.00", a link without its "https://www."). */
 export function sameText(type: string, now: string, written: string): boolean {
   const [a, b] = [letters(now), letters(written)];
   // "303-555-0188" read as "+30 35550188" (Recruitee): the same digits, another country's number.
   if (a === b && /^\d{10}$/.test(b) && now.trim().startsWith('+') && !written.trim().startsWith('+')) return false;
+  // As amounts when both are: "1.5" is not "15".
+  const [x, y] = [amount(now), amount(written)];
+  if (type !== 'tel' && x !== null && y !== null) return x === y;
+  if (/^(?:https?:\/\/|www\.)/i.test(written.trim()) && address(now) === address(written)) return true;
   return a === b || (type === 'tel' && a !== '' && (a.endsWith(b) || b.endsWith(a)));
 }
 
