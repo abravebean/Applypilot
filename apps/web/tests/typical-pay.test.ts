@@ -11,6 +11,11 @@ describe('what similar jobs pay', () => {
   it('is the middle half of what companies state for the title and level, in the job’s own state', () => {
     expect(typicalPay(five)(ask())).toEqual({ min: 36, max: 44, period: 'hour', companies: 5, where: 'Texas' });
   });
+  it("uses the job's own unit when it states pay", () => {
+    const yearly = ask({ pay: { min: 70_000, max: 90_000, period: 'year' } as Job['pay'] });
+    expect(typicalPay(five)(yearly)).toEqual({ min: 75_000, max: 92_000, period: 'year', companies: 5, where: 'Texas' });
+    expect(typicalPay(five)(ask({ pay: { min: 34, max: 36, period: 'hour' } as Job['pay'] }))).toMatchObject({ min: 36, max: 44, period: 'hour' });
+  });
   it('counts a company once, however many jobs it posts', () => {
     const flood = Array.from({ length: 50 }, () => job('A', 30, 34));
     expect(typicalPay([...five, ...flood])(ask())).toEqual(typicalPay(five)(ask()));

@@ -49,6 +49,12 @@ describe('more jobs like this one', () => {
     // A title that is only a rank asks for the kind of work already.
     expect(labels(job('General Manager - Jacksboro #13', 'Jacksboro, TX', { field: 'operations' }), many('Dispatcher', 'Houston, TX', 2, { field: 'operations' }))).toEqual(['More Operations jobs in Texas']);
   });
+  it('answers for a job that is not on the list, alone in its town', () => {
+    const near = many('Registered Nurse', 'Plano, TX', 3);
+    const more = moreLikes(near, townSpot);
+    expect(moreLinks({ ...job('Registered Nurse', 'Dallas, TX'), more: more(job('Registered Nurse', 'Dallas, TX')) }).map((l) => l.label)).toEqual(['More Registered Nurse jobs near Dallas, TX']);
+    expect(() => more(job('Phlebotomist', 'Nowhereville, GA'))).not.toThrow();
+  });
   it('says nothing when there is nothing to offer, or the job is abroad', () => {
     expect(moreLikes([job('Phlebotomist', 'Valdosta, GA')], townSpot)(job('Phlebotomist', 'Valdosta, GA'))).toBeUndefined();
     const abroad = job('Phlebotomist', '', { country: 'intl', states: [] });
