@@ -275,6 +275,27 @@ describe('jobs list', () => {
     await clean();
   });
 
+  it('a slip beside a filter word is put right too, and the filter is used', async () => {
+    const { page, clean } = await open(browser, '/?q=softwear+enginer+remote');
+    expect(await listReady(page)).toBe(0);
+    const offer = page.locator('[data-respell]');
+    await expect.poll(() => offer.count()).toBe(1);
+    expect(await offer.textContent()).toContain('software engineer');
+    await offer.click();
+    await expect.poll(() => listReady(page)).toBeGreaterThan(5);
+    expect(await page.locator('#chips').textContent()).toContain('Remote');
+    await clean();
+  });
+
+  it('a search that finds nothing leads to feedback with the search filled in, not sent', async () => {
+    const { page, clean } = await open(browser, '/?q=zzzzqqq+%26+co');
+    expect(await listReady(page)).toBe(0);
+    await page.click('.empty a[href*="feedback"]');
+    await page.waitForSelector('form.feedback');
+    expect(await page.inputValue('#fb-msg')).toBe('I searched for “zzzzqqq & co” and found no jobs.\nI was looking for: ');
+    await clean();
+  });
+
   it('State filter: pick Texas, the count and every row follow; the link restores it; remote US jobs only when asked', async () => {
     const { page, clean } = await open(browser, '/');
     await listReady(page);

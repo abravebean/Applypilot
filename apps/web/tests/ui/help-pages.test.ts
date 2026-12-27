@@ -89,6 +89,32 @@ describe('quick question after applying', () => {
       expect(await box.count()).toBe(0);
     });
 
+  it('asks once at the end of a job page after three jobs were opened, and makes way for the one after applying', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    const box = page.locator('.quick-fb');
+    const end = () => page.locator('#end-fb').scrollIntoViewIfNeeded().then(() => page.evaluate(() => scrollTo(0, document.body.scrollHeight)));
+    const asked = () => page.evaluate(() => localStorage.getItem('ap.asked-feedback.v1'));
+    await toJob(page);
+    await end();
+    await page.waitForTimeout(300);
+    expect([await box.count(), await asked()]).toEqual([0, null]); // the first job
+    await page.evaluate(() => localStorage.setItem('ap.seen.v1', '["a","b"]'));
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    await end();
+    await expect.poll(() => page.locator('#end-fb .quick-fb').count()).toBe(1);
+    expect(await asked()).toBe('1');
+    expect(await a11y(page)).toEqual([]);
+    await page.click('[data-track=applied]');
+    expect([await box.count(), await page.locator('#quick-fb .quick-fb').count()]).toEqual([1, 1]);
+    await page.reload();
+    await page.waitForSelector('.job-actions');
+    await end();
+    await page.waitForTimeout(300);
+    expect(await box.count()).toBe(0);
+    await clean();
+  });
+
   it('"No thanks" ends it, and three unanswered times is the most', async () => {
     const { page, clean } = await open(browser, '/?q=accountant');
     await toJob(page);

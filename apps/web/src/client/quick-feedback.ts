@@ -1,12 +1,26 @@
 /**
- * One quick question after someone marks a job as applied: "Is ApplyPilot helping you?" It goes by the same email
+ * One quick question, "Is ApplyPilot helping you?": after someone marks a job as applied, and once at the end of a job's
+ * page for someone who has opened a few jobs, since most people never mark one. It goes by the same email
  * service as the feedback form, only when Send is pressed. Asked at most three times, and never again once answered or put away.
  */
 import { esc } from '../shared.ts';
-import { askedFeedback, setAskedFeedback } from './local.ts';
+import { askedFeedback, getSeen, setAskedFeedback } from './local.ts';
 import { postForm } from './post-form.ts';
 
 const MOST = 3;
+/** Opened this many jobs: enough to say something about the site. */
+const ENOUGH_JOBS = 3;
+
+/** At the end of a job's page, for someone never asked before. It counts as asked only once it comes into view. */
+export function askAfterAFew(box: HTMLElement, base: string, action: string): void {
+  if (!action || askedFeedback() || getSeen().length < ENOUGH_JOBS) return;
+  const look = new IntersectionObserver((seen) => {
+    if (!seen.some((x) => x.isIntersecting)) return;
+    look.disconnect();
+    if (!askedFeedback()) askQuickFeedback(box, base, action);
+  }, { rootMargin: '0px 0px 200px' });
+  look.observe(box);
+}
 
 export function askQuickFeedback(box: HTMLElement, base: string, action: string): void {
   const asked = askedFeedback();

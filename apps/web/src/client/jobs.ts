@@ -407,7 +407,7 @@ function emptyHtml(): string {
   const ways = active.length > 1 ? waysOut() : [];
   const buttons = ways.map((w) => `<button type="button" class="btn ghost" data-without="${w.i}">Without ${esc(w.label)} <span class="muted">${fmt(w.n)}</span></button>`);
   if (active.length) buttons.push('<button type="button" class="btn ghost" data-start-over>See all jobs</button>');
-  return `<li class="empty"><p><strong>No jobs match${active.length > 1 ? ' all of these' : ''}.</strong></p><p class="muted">${ways.length ? 'Take one filter off:' : `Try fewer or simpler words${f.region === 'us' ? ', or choose “Everywhere”' : ''}.`}</p><p class="ways">${buttons.join('')}</p></li>`;
+  return `<li class="empty"><p><strong>No jobs match${active.length > 1 ? ' all of these' : ''}.</strong></p><p class="muted">${ways.length ? 'Take one filter off:' : `Try fewer or simpler words${f.region === 'us' ? ', or choose “Everywhere”' : ''}.`}</p><p class="ways">${buttons.join('')}</p>${f.q ? `<p class="small"><a href="${base}feedback/#search=${encodeURIComponent(f.q)}">Should we have this? Tell us</a></p>` : ''}</li>`;
 }
 const startOver = () => {
   f = { ...filtersFromQuery(''), sort: f.sort, region: f.region };
@@ -975,12 +975,19 @@ function readSearch(): Filters {
   const [was, now] = [fromWords?.q.toLowerCase() ?? '', g.q.trim().toLowerCase()];
   return !was || now.includes(was) || (now && was.startsWith(now)) ? g : withoutLastWords(g);
 }
-/** Nothing found: perhaps a slip. Offered only when the search put right does find something here. */
+/** So few found may be other people's slips: "nurse practioner" stands in two titles, "practitioner" in thousands. */
+const FEW = 5;
+/** Next to nothing found: perhaps a slip. Offered only when the search put right finds far more here. */
 async function offerRespell(q: string) {
   const fixed = respell(q, await (titleWords ??= readTitleWords()));
-  if (!fixed || f.q !== q || current.length) return; // searched for something else meanwhile
-  const n = countOf({ ...f, q: fixed });
-  if (n) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'job' : 'jobs'})</span>`;
+  if (!fixed || f.q !== q || current.length > FEW) return; // searched for something else meanwhile
+  // A small employer's own name, spelled right, is not a slip.
+  const typed = q.toLowerCase().split(/\s+/).filter((w) => !fixed.split(' ').includes(w));
+  if (current.some((j) => typed.some((w) => j.company.toLowerCase().includes(w)))) return;
+  // "data analist remote": put right, it may still hold a filter, which pressing the offer then uses.
+  const p = readPlain(fixed, knownPlaces);
+  const n = Math.max(countOf({ ...f, q: fixed }), p ? countOf({ ...f, ...p }) : 0);
+  if (n > current.length * 20) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'job' : 'jobs'})</span>`;
 }
 /** A search someone asked to keep as its words, after its filters were used. */
 let asWords = '';
@@ -998,11 +1005,9 @@ function renderPlain() {
   const p = plainNow();
   if (!p) {
     plainEl.replaceChildren();
-    if (readFrom?.list === filtersToQuery(f)) {
-      plainEl.innerHTML = `Reading “${esc(readFrom.typed)}” as filters. <button type="button" class="linkish" data-words>Search the words instead</button>`;
-      return;
-    }
-    if (f.q && !current.length && !newestIn && !elsewhereEl.firstChild) void offerRespell(f.q);
+    const read = readFrom?.list === filtersToQuery(f);
+    if (read) plainEl.innerHTML = `Reading “${esc(readFrom!.typed)}” as filters. <button type="button" class="linkish" data-words>Search the words instead</button>`;
+    if (f.q && current.length <= (read ? 0 : FEW) && !newestIn && !elsewhereEl.firstChild) void offerRespell(f.q);
     return;
   }
   if (p.within && !cities) void readCitiesOnce().then((ok) => ok && renderPlain());
@@ -1026,6 +1031,12 @@ function renderPlain() {
     ...(p.offers ?? []).map((x) => OFFER_LABELS[x]),
   ].filter(Boolean);
   const n = countOf(g);
+  if (!n && !current.length && !newestIn) {
+    // Its filters find nothing either: a slip is likelier than a sentence.
+    plainEl.replaceChildren();
+    if (!elsewhereEl.firstChild) void offerRespell(f.q);
+    return;
+  }
   plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-plain>${esc(parts.join(' · '))}</button> <span class="muted">(${fmt(n)} ${n === 1 ? 'job' : 'jobs'})</span>`;
 }
 function usePlain(typed = true) {
@@ -1105,6 +1116,7 @@ plainEl.addEventListener('click', (e) => {
   if (fixed) {
     f = { ...f, q: fixed };
     apply(true);
+    void plainIfBetter();
     return;
   }
   if (!(e.target as HTMLElement).closest('[data-plain]')) return;

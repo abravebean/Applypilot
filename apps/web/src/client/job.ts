@@ -10,7 +10,7 @@ import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
 import { appliedIn, restOf, stepOf } from '../apply-list.ts';
 import { copyFrom } from './copy.ts';
-import { askQuickFeedback } from './quick-feedback.ts';
+import { askAfterAFew, askQuickFeedback } from './quick-feedback.ts';
 import { reportHtml, setupReport } from './report.ts';
 import { lengthChips, mountStory } from './story.ts';
 import { minutesLabel } from '@applypilot/core/apply/form-time.ts';
@@ -635,6 +635,7 @@ ${atsBox(d)}
 ${keywordsBox(d)}
 ${extensionBox(d)}
 <p class="muted small">Listing read from ${onUsajobs(d.url) ? 'USAJOBS, the federal government’s job site' : `${esc(whose(d.company))} public job board`}. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
+<div id="end-fb"></div>
 </aside></div>`;
   showExtension();
   setupWords(root);
@@ -749,8 +750,14 @@ ${extensionBox(d)}
     }
     drawTrack(d.id, state);
     root.querySelector('#asked')!.innerHTML = '';
-    if (state === 'applied' && isApplied(d.id)) askQuickFeedback(root.querySelector<HTMLElement>('#quick-fb')!, base, report ?? '');
+    if (state !== 'applied' || !isApplied(d.id)) return;
+    // One at a time: the same question at the end of the page makes way, unless it is being answered there.
+    const end = root.querySelector<HTMLElement>('#end-fb')!;
+    if (end.querySelector('.q-more:not([hidden])')) return;
+    if (end.querySelector('.quick-fb')) end.innerHTML = '';
+    askQuickFeedback(root.querySelector<HTMLElement>('#quick-fb')!, base, report ?? '');
   });
+  askAfterAFew(root.querySelector<HTMLElement>('#end-fb')!, base, report ?? '');
   askApplied(d);
 }
 

@@ -54,6 +54,8 @@ describe('Continue with Google', () => {
     // Only Add my resume may load Google's sign-in, and only its sign-in paths.
     expect(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')).toContain('script-src \'self\' https://accounts.google.com/gsi/client');
     await page.waitForSelector('#g-start');
+    // The resume first: Google's button is an extra.
+    expect(await page.evaluate(() => Boolean(document.querySelector('#pdf')!.compareDocumentPosition(document.querySelector('#g-start')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     expect(google).toEqual([]);
     await page.click('#g-start');
     await page.click('#fake-g');
