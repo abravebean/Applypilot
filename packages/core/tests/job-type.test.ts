@@ -243,6 +243,32 @@ describe('hours counted, not named', () => {
   ])('says nothing: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toBeNull());
 });
 
+describe('a sentence about the week this job takes', () => {
+  it.each([
+    'Position requires 50 hours a week minimum',
+    'Local route: 2000 miles a week; hourly wage $28-32 averaging 60 + hours a week.',
+    '- Tuesday-Saturday 8am-4pm (40 hours)',
+    '- 45-50 hours workweek',
+    'Schedule: 40hrs/wk',
+    'Employees are required to work 40 hours per week in office.',
+    'Must be able to regularly work 40 hours per week plus overtime as required.',
+    'The regular work schedule for this position is approximately 40+ hours per week (Monday-Friday and many weekends).',
+    'Must work 40 hours a week spending approximately 20 hours teaching and 20 hours preparing.',
+    'Work a standard 50-hour workweek (with applicable overtime paid)',
+  ])('full-time: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toEqual({ full: true, part: false, contract: false }));
+  it.each([
+    'Able to work in excess of 40 hours a week',
+    '- Overtime pay starting at 40 hours worked per week',
+    'You may work up to 60 hours a week in the busy season.',
+    'This position is FLEX 0-40 hours per week.',
+    'Expected to work 32-40 hours on-site per week.',
+    'Summer: Monday – Friday, 8:45 AM – 5:45 PM (40 hrs/wk)',
+    'We respond to messages within 48 hours, Monday to Friday.',
+    'Pay is based on a 40-hour workweek.',
+    'Must be able to work 40 hours per week, or part-time with 20 hours per week.',
+  ])('says nothing: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toBeNull());
+});
+
 describe('on call: PRN and per diem jobs', () => {
   it.each([
     'As a per diem Emergency Credentialed Veterinary Technician, you’re part of a team that thrives.',
