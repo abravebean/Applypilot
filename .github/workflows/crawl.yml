@@ -107,7 +107,7 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
           command -v convert >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick >/dev/null)
-          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 25
+          node apps/web/scripts/fetch-logos.ts --state "$STATE" --minutes 40
 
       - name: Read job boards
         id: crawl

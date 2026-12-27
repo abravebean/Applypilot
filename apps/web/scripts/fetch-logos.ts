@@ -2,7 +2,7 @@
  * Saves each company's logo as its own job board shows it, so the site can show real logos served from here: a
  * visitor's browser never asks a third party for them.
  *
- *   node apps/web/scripts/fetch-logos.ts --state .crawl-state [--minutes 25]
+ *   node apps/web/scripts/fetch-logos.ts --state .crawl-state [--minutes 40]
  *
  * Results live in <state>/logos/ (logos.json + image files) and are reused: a company is looked up once, and a
  * board with no logo is tried again after 30 days. Stops at the time budget; the next run carries on. The companies
@@ -151,7 +151,10 @@ export function logoUrl(html: string, page: string, ats?: Seed['ats']): string |
   }
   const images = html.match(/<img\b[^>]*>/gi) ?? [];
   // Breezy: the company's picture is the first of the page, named after it. A page without one starts with none.
-  if (ats === 'breezy') return full(/\bsrc="(https:\/\/breezy-gallery[^"]+)"/i.exec(images[0] ?? '')?.[1] ?? '');
+  if (ats === 'breezy') {
+    const src = /\bsrc="(https:\/\/breezy-gallery[^"]+)"/i.exec(images[0] ?? '')?.[1];
+    return src ? full(src) : null;
+  }
   for (const tag of images) {
     const alt = /\balt="([^"]*)"/i.exec(tag)?.[1] ?? '';
     const src = /\bsrc="([^"]+)"/i.exec(tag)?.[1];
@@ -168,7 +171,6 @@ async function main() {
   const args = process.argv.slice(2);
   const flag = (n: string, d: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1]! : d);
   const stateDir = flag('state', '.crawl-state');
-  const deadline = Date.now() + Number(flag('minutes', '25')) * 60_000;
   const today = new Date().toISOString().slice(0, 10);
   const dir = join(stateDir, 'logos');
   mkdirSync(dir, { recursive: true });
@@ -188,6 +190,7 @@ async function main() {
   if (remade) writeFileSync(indexPath, JSON.stringify(known));
   console.log(`logos: ${remade} made smaller`);
 
+  const deadline = Date.now() + Number(flag('minutes', '40')) * 60_000;
   const store = new FileStore(stateDir);
   const boards = await boardOfCompany(store, today);
   const todo = [...boards].filter(([c]) => !known[c] || (!known[c]!.file && daysBetween(known[c]!.checked, today) >= RETRY_DAYS));
