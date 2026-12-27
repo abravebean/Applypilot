@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-27',
     things: [
+      { title: 'Graduated this year', text: 'Fill now answers school and degree questions for anyone who finished in 2026, when the resume gives the month.' },
       { title: 'A new look', text: 'Pick your kind of work from eight big tiles. Light blue, with far fewer words on every page.', link: '' },
       { title: 'Company logos', text: 'Logos now show on job pages and with your resume on. More companies get one each day.' },
       { title: 'What a posting leaves out', text: 'Each job now says plainly when its posting doesn’t give the pay, job type or level.' },

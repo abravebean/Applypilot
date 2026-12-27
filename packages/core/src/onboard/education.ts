@@ -103,12 +103,25 @@ function readLine(line: string): Entry {
 /** A diploma on the line above or below its high school. */
 const diplomaOver = (r: Entry & { line: string }) => (r.level < 0 && !r.school && /^\W*diploma\b/i.test(r.line) ? { ...r, level: HIGH_SCHOOL } : r);
 
+const MONTH_NAMES = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** A term by its last month: "Spring 2026" is over in June. A winter term can end on either side of New Year. */
+const TERM_ENDS: Record<string, number> = { spring: 5, summer: 8, fall: 12, autumn: 12 };
+const YEAR_WITH_MONTH = /\b(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,? ?(?:\d{1,2}(?:st|nd|rd|th)?,? ?)?|(spring|summer|fall|autumn),? ?|(\d{1,2})\/(?:\d{1,2}\/)?)((?:19|20)\d{2})\b|\b((?:19|20)\d{2})-(\d{2})\b|\b((?:19|20)\d{2})\b/gi;
+
+/** A date in the line may still be to come: a month not over yet, or this year with no month. "May 2026" is over in December 2026. */
+function stillToCome(line: string, now: Date): boolean {
+  return [...line.matchAll(YEAR_WITH_MONTH)].some((m) => {
+    const year = Number(m[4] ?? m[5] ?? m[7]);
+    if (year !== now.getFullYear()) return year > now.getFullYear();
+    const month = m[1] ? MONTH_NAMES.indexOf(m[1].toLowerCase()) + 1 : m[2] ? TERM_ENDS[m[2].toLowerCase()]! : Number(m[3] ?? m[6] ?? 0);
+    return month < 1 || month > now.getMonth();
+  });
+}
+
 export function educationFrom(education: MasterResume['education'], now = new Date()): EducationAnswers {
   const lines = education.map((e) => `${e.line}${e.detail ? ` | ${e.detail}` : ''}`);
   const all = lines.join('\n');
-  // A date this year or later may not have come yet.
-  const years = [...all.matchAll(/\b(?:19|20)\d{2}\b/g)].map((m) => Number(m[0]));
-  if (UNFINISHED.test(all) || years.some((y) => y >= now.getFullYear())) return {};
+  if (UNFINISHED.test(all) || stillToCome(all, now)) return {};
   const entries = lines.map(readLine);
   if (entries.some((e) => e.unclear)) return {};
   const degrees = entries.filter((e) => e.level >= 0);
@@ -156,10 +169,9 @@ export function schoolsFrom(education: MasterResume['education'], now = new Date
   const schools = rows.filter((r) => r.school || r.level >= 0);
   if (!schools.length || schools.some((r) => !r.school)) return null;
   return schools.map((r) => {
-    // A date this year or later may not have come yet.
-    const done = !UNFINISHED.test(r.line) && ![...r.line.matchAll(/\b(?:19|20)\d{2}\b/g)].some((m) => Number(m[0]) >= now.getFullYear());
+    const done = !UNFINISHED.test(r.line) && !stillToCome(r.line, now);
     const found = findDates(r.line);
-    const past = (d: string | undefined) => (d && /^\d{4}(-\d{2})?$/.test(d) && Number(d.slice(0, 4)) < now.getFullYear() ? d : undefined);
+    const past = (d: string | undefined) => (d && /^\d{4}(-\d{2})?$/.test(d) && !stillToCome(d, now) ? d : undefined);
     // One date alone is when it ended.
     const start = found && found.start !== found.end ? past(found.start) : undefined;
     const end = done ? past(found?.end) : undefined;
