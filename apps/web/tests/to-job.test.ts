@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
-import { decodeIndex, encodeIndex, FLAG, offersIn, levelSaid, locationLabel, plainPay, whose, yearlyPay } from '../src/shared.ts';
+import { decodeIndex, encodeIndex, FLAG, offersIn, levelSaid, locationLabel, plainPay, whose, yearlyPay, wpOf } from '../src/shared.ts';
 import { payOf, placesShown, toJob, toJobs, sanePay, yearsOf } from '../src/to-job.ts';
 
 const raw = (i: number): IndexedJob =>
@@ -28,6 +28,10 @@ describe('reading postings for the build', () => {
     // Greenhouse sends the job's own place first, so "Distributed" there says the job is remote, whatever office follows.
     expect(row(['Distributed', 'Atlanta, GA'], 'onsite')).toEqual(['remote', 'Remote +1']);
     expect(row(['Atlanta, GA', 'Distributed'], 'onsite')[0]).toBe('onsite');
+  });
+  it('a board that says on-site in a field of its own is believed; one that says nothing leaves it unstated', () => {
+    const shown = (told?: 'onsite') => wpOf(toJob({ ...raw(1), locations: ['Denver, CO'], workplace: 'onsite', description: 'Keep our books.', ...(told ? { told } : {}) } as IndexedJob, '2026-12-20'));
+    expect([shown('onsite'), shown()]).toEqual(['onsite', 'unstated']);
   });
   it('a title that says part-time or temporary is believed over the board’s default', () => {
     const flags = (title: string, description: string, workType: string | null = null) => toJob({ ...raw(1), title, description, workType } as IndexedJob, '2026-12-20').flags ?? 0;

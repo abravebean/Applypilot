@@ -55,6 +55,7 @@ export function parseAshby(data: AshbyResponse, employer: Employer): RawJob[] {
         ats: 'ashby',
         pay: salaryOf(j),
         workType: j.employmentType ?? null,
+        ...(j.workplaceType === 'Hybrid' ? { told: 'hybrid' as const } : j.workplaceType === 'OnSite' ? { told: 'onsite' as const } : {}),
         postedAt: j.publishedAt ?? null,
       } satisfies RawJob;
     });

@@ -93,3 +93,49 @@ describe('takesExperience: a degree is named, and work experience will do instea
     expect(takes("Bachelor's degree required.", "Master's degree or equivalent experience")).toBe(false);
   });
 });
+
+describe('a high school diploma, spelled in ways that hold the word "degree", is no degree', () => {
+  const note = (line: string) => findBlockers(classifyLines(['Requirements:', `- ${line}`].join('\n')), { requiresSponsorship: false }).some((b) => b.kind === 'degree');
+  it.each([
+    'High school diploma or general education degree (GED)',
+    'High school diploma or general education degree (GED) and 1 year experience in the drilling industry.',
+    'Must have a high school degree',
+    'No high school diploma, GED or college degree required',
+    'High school diploma, GED or college degree',
+    'Bachelor of Science degree or two additional years related professional experience',
+    'Agricultural or green industry experience required, preferably have a degree in Horticulture',
+    'Must have demonstrated 2+ years of experience working with people to help facilitate change or a Bachelor’s in the human services field.',
+    'Graduated from an accredited associate degree program or have at least 2 years of relevant experience.',
+    'Degree in Kinesiology, Exercise Fitness, or related field, or National Personal Training Certification',
+  ])('no note: %s', (line) => expect(note(line)).toBe(false));
+  it.each([
+    "High school diploma and a bachelor's degree in Education",
+    'A college degree in Horticulture is required',
+    'No exceptions: a college degree is required',
+    '5 years of experience with a bachelor’s or master’s degree',
+    'Applicants without a college degree will not be considered',
+    'Degree in Accounting or Finance with CPA certification',
+    'Experience in sales and a bachelor’s degree',
+  ])('a note: %s', (line) => expect(note(line)).toBe(true));
+});
+
+describe('a degree that is named but not asked for', () => {
+  const note = (line: string) => findBlockers(classifyLines(['Requirements:', `- ${line}`].join('\n')), { requiresSponsorship: false }).some((b) => b.kind === 'degree');
+  it.each([
+    'Learn from early education experts while having the opportunity to pursue a CDA or college degree at no cost.',
+    'Provide 360-degree personalized solutions for the unique needs of pets and pet parents.',
+    'This factor is important if it occurs to a considerable degree and requires the substantial use of back muscles.',
+    'Completion of certain milestones such as obtaining an advanced degree do not guarantee a promotion.',
+    'Programs range from high school completion to bachelor’s degrees, including English language learning.',
+    'We hire people, not resumes, and we don’t require a degree.',
+    'Roles at this level typically do not require a university / college degree.',
+    'Applicants who possess a master’s degree will be entitled to a salary incentive of an additional 5%.',
+    'Share a caseload with an experienced BA in the center who serves as a mentor and coach',
+    'While a degree in education is highly valued, applicants with relevant experience may be considered.',
+    'Obtain a BSN degree within five (5) years of job entry date.',
+  ])('%s', (line) => expect(note(line)).toBe(false));
+  it('is the classroom aide’s one way in of three', () => {
+    const aide = ['Requirements:', '- Associate degree or higher; or', '- 48 college credits; or', '- a passing score on the ParaPro assessment'].join('\n');
+    expect(findBlockers(classifyLines(aide), { requiresSponsorship: false }).some((b) => b.kind === 'degree')).toBe(false);
+  });
+});

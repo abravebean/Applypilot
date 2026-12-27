@@ -1132,11 +1132,23 @@ export function levelOf(full: string): Level {
 /** "This is not a remote role", "non-remote", "remote work is not available" say the opposite of the words they use. */
 const NOT_THAT = /\bif (?:this|the) (?:position |role |job )?is (?:an? )?(?:remote|hybrid)\b(?: (?:role|position|job))?|\b(?:not|isn['’]t|never|no|non)[ -](?:(?:currently|considered|eligible|available|open|suitable|for|to|as|a|an|fully|offered?|offering) ){0,4}(?:desk-based or |virtual(?: or |\/))?(?:remote|hybrid)\b(?:(?: or |\/)(?:remote|hybrid|work[- ]from[- ]home)\b)?(?: (?:job|troubleshooting role|role|position|schedule|work))?|\b(?:remote|hybrid) (?:role|position|schedule|work)s? (?:is|are) (?:not|un)\s?\w+/gi;
 
-export function workplaceFrom(locations: string[], text: string, boardSaysRemote: boolean | undefined): Workplace {
+/**
+ * The way of working a recruiter tags a posting with for LinkedIn: "#LI-Hybrid". Pages drop these codes, so this reads the
+ * text as the board sent it. Two different tags say nothing, and "#LI-Remote" isn't taken at its word: GE Vernova puts it on on-site jobs.
+ */
+export function taggedWorkplace(text: string): 'hybrid' | 'onsite' | undefined {
+  if (!text.includes('#')) return undefined;
+  const tags = new Set([...text.matchAll(/#\s?LI\s?[-_ ]\s?(hybrid|remote|on-?site)\b/gi)].map((m) => m[1]!.toLowerCase().replace('-', '') as Workplace));
+  const [tag] = tags;
+  return tags.size === 1 && tag !== 'remote' ? tag : undefined;
+}
+
+export function workplaceFrom(locations: string[], text: string, boardSaysRemote: boolean | undefined, told?: 'hybrid' | 'onsite'): Workplace {
   const loc = locations.join(' | ');
   const description = text.replace(NOT_THAT, ' ');
   if (/\bhybrid\b/i.test(loc)) return 'hybrid';
   if (boardSaysRemote || /\bremote\b/i.test(loc)) return 'remote';
+  if (told) return told;
   if (/\b(this is a|is a|role is|position is|in a)\s+hybrid\b|\bhybrid (role|position|schedule|work)\b|\b\d\s*days?\s*(a week\s*)?in[- ](the\s*)?office\b/i.test(description)) return 'hybrid';
   if (/\b(this is a|is a|role is|position is|fully|100%)\s+remote\b|\bremote (role|position|first|-first)\b/i.test(description)) return 'remote';
   return 'onsite';
@@ -1336,6 +1348,40 @@ const OFFICE_TOO =
 const homeJob = (text: string): boolean =>
   /\b(?:remote|from[- ]home)\b/i.test(text) && !OFFICE_TOO.test(text) && !SAYS_ONSITE.test(text) && !says(NO_REMOTE, text) && !onsiteHere(text) &&
   (text.split(/(?<=[.!?])\s+|\n+/).some((s) => HOME_JOB.test(s)) || lineSaysRemote(text));
+/**
+ * One sentence that calls this very job hybrid, on a job its board calls on-site or says nothing about: "This position will be
+ * hybrid in Plano, TX", "Superhuman offers a dynamic hybrid working model for this role", "Hybrid (3 days per week onsite)",
+ * "San Francisco, CA (Hybrid)", "a flexible hybrid model of 3 days onsite and 2 days remote".
+ */
+const DAYS_SPLIT = String.raw`(?:(?:at least |a minimum of |minimum of |minimum |requiring |approximately |roughly |about )?(?:[1-4]|one|two|three|four)(?:\+|x)?(?:\s*(?:-|–|to|or)\s*(?:[2-4]|two|three|four))?[ -]*(?:days?|x)?(?: (?:\w+ ){0,2}?)?(?:(?:a|per|each|every|\/) ?week)?,? ?(?:in[- ]|on[- ]?|at |working |work )?(?:the |our )?(?:office|site|person)\b|\(?(?:[1-4] ?(?:-|–|to|or) ?)?(?:[2-4]|two|three|four) days?(?: (?:a|per) |\s*\/\s*)week\b)`;
+const JOB_IS_HYBRID = new RegExp(
+  [
+    String.raw`\bthis (?:position|role|job|internship|opportunity) (?:will be|is(?: on)?|is considered|will be considered|(?:is|has been) (?:currently )?designated as|is designated as flexible \(aka|(?:will )?(?:follows?|operates?|works?)(?: (?:as|on|in|under))?|(?:offers|has|will have|will offer|provides)) (?:an? )?(?:(?:flexible|dynamic|currently|primarily) ?[,/]? ?)*hybrid\b(?!,? (?:of\b|between|operator|role (?:that|combining|spanning)|at the intersection))`,
+    String.raw`\b(?:expect|designated) this (?:role|position|job) (?:to be|as) (?:an? )?hybrid\b`,
+    String.raw`\boffers? an? (?:(?:flexible|dynamic),? )?hybrid (?:\w+ )?(?:model|schedule|arrangement) for this (?:role|position)\b`,
+    String.raw`\bthe (?:role|position) (?:offers|follows|has) an? (?:flexible )?hybrid(?:\/flexible)? (?:\w+ )?(?:model|schedule|arrangement)\b`,
+    String.raw`\b(?:is|will be) (?:primarily )?(?:based|located) (?:in|at|out of) [^.\n]{2,70}?\b(?:(?:with|on) (?:an? |some )?(?:\d+% )?hybrid (?:flexibility|basis|model|schedule|working style|telework schedule)|and follows a hybrid schedule)\b`,
+    String.raw`\bhybrid(?: (?:office|work(?:ing|place)?|schedule|model|basis|role|position|mode of work|arrangement|setup|in-office (?:presence|attendance)))*\)?(?: that translates to|,? (?:with|of|requiring)(?: in-office work required)?|[:,;(–—-])*\s*\(?` + DAYS_SPLIT,
+    String.raw`\bhybrid \(\d\+\d\) schedule\b`,
+    String.raw`\bhybrid approach,? (?:with teams in the office|including required in-office days)\b`,
+    String.raw`\b(?:based in our [^.\n]{2,40} office|(?:full|part)[- ]time(?:\/exempt)?|\d{1,2} ?[ap]\.?m\.?),? ?[-–—|(]? ?hybrid\)?\W*$`,
+    // The line that names the way of working: "Hybrid", "Workplace Designation: Hybrid", "Onsite/Hybrid: Hybrid".
+    String.raw`^\W*(?:(?:work(?:ing|place)?|job|position|office|remote|hybrid|on-?site|type|schedule|setting|setup|set-up|arrangement|format|model|mode|designation|status)[ \/]*)*(?::\s*|^\W*)hybrid\W*$`,
+    String.raw`^\W*hybrid(?: working)?\s*(?::|[-–—])\s*(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri)(?:day)?s?\W+(?:(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri)(?:day)?s? )?in[- ](?:the )?office|this role is required to be in|one to two days)\b`,
+    String.raw`\bhybrid of (?:at-home|remote) and (?:in-office|on-?site) work\b`,
+    String.raw`\bco-located (?:and )?hybrid\b|\bworking schedule is hybrid\b`,
+    String.raw`\bhybrid (?:\w+ )?model\b[^.\n]{0,40}\b(?:half|[3-7]\d ?%) of (?:your|the|their) time\b`,
+    String.raw`\bthis will be an? hybrid (?:on-?site )?(?:internship|position|role)\b(?! that)`,
+    String.raw`\bhybrid (?:schedule )?\(?(?:in[- ]?office|on-?site) ?(?:\/|and|&) ?(?:remote|(?:work )?from home)\)?`,
+    String.raw`\bremote\/hybrid\/on-?site\s*:\s*hybrid\b`,
+    String.raw`^\W*hybrid model\W+telemedicine and in-person flexibility\b`,
+    String.raw`, [A-Z]{2}(?: area)?,? ?[(|–—-]\s*hybrid\)?\W*$`,
+  ].join('|'),
+  'i',
+);
+/** Offered to some, later, as one of several ways, or refused. */
+const NOT_THIS_JOB = /\b(?:if|may|might|could|can|some(?! time)|many|most|certain|select|not|no|never|unable|options?|eligible|depending|depends|varies|after|once|future|eventually|remote,? (?:or |and )?hybrid|hybrid(?:,| or| and|\/) ?(?:\w+ )?remote|or remote|remote or|or (?:fully )?(?:on-?site|in[- ](?:office|person))|on-?site or|prefer\w*|candidates (?:near|local)|within \d+ miles|roles posted|courses?|classes|students?|teaching|cloud|vehicles?|events?|hybrid (?:compensation|pay|bonus)|teams with|managing)\b|\bexperience (?:with|in|managing|leading|working)\b/i;
+const jobIsHybrid = (text: string): boolean => /\bhybrid\b/i.test(text) && text.split(/(?<=[.!?])\s+|\n+/).some((s) => /\bhybrid\b/i.test(s) && JOB_IS_HYBRID.test(s) && !NOT_THIS_JOB.test(s.replace(/\bremote\/hybrid\/on-?site\s*:/i, ' ')));
 /** "This position is fully in-office", "This role is 100% in person", in a posting that never says hybrid though its board does. */
 const ALL_HERE = /\b(?:role|position|job) is (?:based in [^.\n]{3,40} and is )?(?:an? |designated as an? |based )?(?:fully|100%) (?:on-?site|in[- ](?:person|office))\b(?![^.\n]{0,60}\b(?:remote|or)\b)|\bthis is an? (?:fully|100%) (?:on-?site|in[- ](?:person|office)) (?:position|role|job)\b/i;
 /**
@@ -1372,7 +1418,7 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
   if (workplace === 'onsite') {
     if (titleRemote(title)) return 'remote';
     const days = OFFICE_DAYS.map((re) => re.exec(text)?.[0]).find((d) => d && !ALL_WEEK.test(d));
-    return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && !ON_THE_SPOT.test(title) && says(HYBRID_HERE, text)) || (!isHandsOn(title, text) && lineSaysHybrid(text)) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
+    return days || says(SAYS_HYBRID, text) || (!isHandsOn(title, text) && !ON_THE_SPOT.test(title) && says(HYBRID_HERE, text)) || (!isHandsOn(title, text) && (lineSaysHybrid(text) || (!ON_THE_SPOT.test(title) && jobIsHybrid(text)))) ? 'hybrid' : !isHandsOn(title, text) && !says(NO_REMOTE, text) && !SAYS_ONSITE.test(text) && !onsiteHere(text) && lineSaysRemote(text) ? 'remote' : 'onsite';
   }
   if (workplace === 'remote' && !/\bremote\b/i.test(title)) {
     if (AT_SEA.test(title) || AT_SEA.test(text)) return 'onsite';

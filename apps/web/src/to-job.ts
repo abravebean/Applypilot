@@ -364,7 +364,7 @@ export function toJob(crawled: IndexedJob, day: string): Job {
   const noExperience = j.level !== 'senior' && j.level !== 'lead' && (needsNoExperience(j.description, j.yearsMin) || (j.yearsMin === null && LEARNED_ON_THE_JOB.has(field) && !NEEDS_LICENSE.test(raw.title) && experienceIsAPlus(j.description)));
   const entry = noExperience || ((j.yearsMin ?? 0) <= 2 && saysEntryLevel(j.description));
   // No description (BambooHR, Breezy HR, Workday): say so, so the site never pretends it read the posting.
-  const flags = postingFlags(withoutSchoolYear(j)) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
+  const flags = postingFlags(withoutSchoolYear(j)) | (raw.told === 'onsite' ? FLAG.onsite : 0) | (tellsNothing(j.description) ? FLAG.noText : 0) | (noExperience ? FLAG.noExperience : 0) | (NO_ACCOUNT.has(j.ats) ? FLAG.quickApply : 0) | (j.form ? minutesFlag(applyMinutes(j.form)) : 0);
   const edge = j.pay && payEdge(`${raw.title}\n${raw.description}`, j.pay);
   const edgeFlag = edge === 'most' ? FLAG.payMost : edge === 'least' ? FLAG.payLeast : 0;
   // Nothing says it: the site says the type isn't stated.
