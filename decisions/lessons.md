@@ -59,6 +59,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "Work a few days a week remotely" never counted as hybrid because the quick check before the rule asked for the word "remote" alone. When a rule gets a new wording, look at the check in front of it too. (#539)
 - "40hrs/wk" was never read: `\b` before "hrs" does not match after a digit. Try a rule on "40hrs" and "40 hrs" both. (#540)
 - 590 on-site jobs also listed "Remote (United States)": the job's kind of work was corrected, its places were not. When a rule overrules one field of a board, check the others that say the same thing. (#541)
+- "Full-time and part-time positions available" was shown as full-time only, because the board's form takes one answer. When a board's field allows one choice, look in the text for a second. (#542)
 - iSolved went down for all 8,811 employers at once, and 26,000 jobs kept an Apply button that opened an error page: the check for offline systems left it out as "a server for each employer". When a crawl reads nothing from a system, open one of its pages the same day. (#522)
 - 11,000 jobs hid their 401(k): "loan assistance and 401(k)" was read as assisting somebody with it. When a rule leaves a line out for one word, list the lines it leaves out, by employer. (#521)
 - 1,977 Macy's jobs said "Pay not listed" though each gives its range on two lines. When a page says "not listed", search the whole text for the number, and count by employer. (#517)

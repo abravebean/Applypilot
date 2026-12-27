@@ -269,6 +269,39 @@ describe('a sentence about the week this job takes', () => {
   ])('says nothing: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toBeNull());
 });
 
+describe('a posting that offers both, though its board took one answer', () => {
+  it.each([
+    'We welcome full-time and part-time availability. Tell us how many hours you want.',
+    'Our unit is looking for a registered nurse for night shift, part time or full time.',
+    'You can enjoy flexible scheduling to fit your life, whether you need part-time or full-time hours.',
+    '- Full-time or part-time (some flexibility across mornings, afternoons, and evenings)',
+    '- Full and Part Time positions available NOW!',
+    '- PRN, Part-Time, or Full-Time',
+    'Full Time, Part Time, & PRN options available',
+    'Richmond, Virginia| Full-Time or Part-Time',
+    '$16.24 - $17.55 per hour, based on experience | Full-Time & Part-Time',
+    'This role reports to the Manager, can be full or part time depending on business needs.',
+    'This role may be filled as either a part-time or full-time position.',
+    'Full-time and part-time positions are available with infants, toddlers and preschoolers.',
+    'We’re hiring full-time, part-time, and PRN Physical Therapists — including new grads.',
+    '- Flexible scheduling with no minimums (full-time, part-time, per diem)',
+  ])('both: %s', (line) => {
+    for (const board of ['Full-time', 'Part-time', null]) expect(workTypeOf('Caregiver', board, `We care for people.\n${line}\nApply today.`)).toEqual({ full: true, part: true, contract: false });
+  });
+  it.each([
+    'Full/Part Time:',
+    'Full-time or Part-time: Full-time',
+    'Eligibility varies based on full or part-time status.',
+    '- Paid Time Off (full-time and part-time employees)',
+    'Vacation and holiday pay for both full-time and part-time stylists! Dental insurance for full-time and part-time staff.',
+    'Work in a wide variety of full-time and part-time roles to conduct a search.',
+    'Such study may have been performed on a full-time or part-time basis.',
+    'This may lead to part / full time employment opportunities.',
+    '6 months of volunteer, part time or full time experience',
+  ])('the board’s answer stands: %s', (line) => expect(workTypeOf('Caregiver', 'Full-time', `We care for people.\n${line}\nApply today.`)).toEqual({ full: true, part: false, contract: false }));
+  it('a title that names the hours decides', () => expect(workTypeOf('Caregiver (Part-time)', 'Full-time', 'Full-time and part-time positions available')).toEqual({ full: false, part: true, contract: false }));
+});
+
 describe('on call: PRN and per diem jobs', () => {
   it.each([
     'As a per diem Emergency Credentialed Veterinary Technician, you’re part of a team that thrives.',
