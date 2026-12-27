@@ -37,7 +37,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "No weekends" in the search box showed weekend jobs: the reader looked for the word, not for the "no" before it. Try each rule that reads words with "no" and "not" in front. (#435)
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
-- 5,166 remote jobs never say so in their own words; nearly all were right, about 75 were deckhands, drillers and doctors. Read the ones a posting is silent about, by kind of work. (#502)
+- 5,166 remote jobs never say so in their own words; nearly all were right, about 75 were deckhands, drillers and doctors. Read the ones a posting is silent about, by kind of work. (#503)
 - A build spent 15 of its 25 minutes asking long rules of postings that have none of their words. Ask a long rule of a whole posting through `says` (`core/discovery/quick.ts`), which reads the words a rule needs from the rule itself. (#500)
 - A hiring event of December 16 was still listed on the 27th: its title named no day, its text did. Print each title pattern that is no job on all live jobs, and let the text answer what the title leaves open. (#498)
 - 700 school bus monitors, crossing guards and cleaning aides stood under "Mid level", so the Entry level button missed them. For a list of names, count what is left outside it by its last two words, not only what is inside. (#495)
