@@ -573,13 +573,16 @@ function render(d: Detail) {
     ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical, fair)]] : []),
     ['Posted', postedLabel(d.posted, day)],
     ...(applyBy ? [['Apply by', byDay({ weekday: 'long', month: 'long', ...(last!.slice(0, 4) === day.slice(0, 4) ? {} : { year: 'numeric' }) }), 'The last day, as the posting gives it. Many close sooner when enough people apply.']] : []),
-    // A row that only says "not stated" tells nothing.
+    // A row that only says "not stated" tells nothing: those stand together in one, below.
   ].filter(([, v, note]) => v !== 'Not stated' || note);
+  // So a posting that says little doesn't look like a page that lost something. Without its text, the page says that instead.
+  const unsaid = d.description ? [...(jobType(d) || isOwnContractor(d.title, d.description) ? [] : ['job type']), ...(levelSaid(d) ? [] : ['level'])] : [];
+  if (unsaid.length) facts.push(['Not stated', `We didn’t find the ${inWords(unsaid)} in the posting`, 'Good to ask before an interview.']);
   // "Remote · Atlanta, GA": the board ties the work to a town or a state, for its customers, its trips or its payroll.
   const tiedTo = d.locations[0] && !/\bremote\b|\banywhere\b|^(?:the )?(?:united states|usa?|u\.s\.a?\.?)\b/i.test(d.locations[0]) ? ` · ${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : '';
   // The few things people check first, in one line under the title.
   const summary = [
-    pay ? ['💰', `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}`] : commission ? ['💰', 'Commission only'] : null,
+    pay ? ['💰', `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}`] : ['💰', commission ? 'Commission only' : 'Pay not listed'],
     ['📍', `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? (closedStates(d.states).length ? `Remote, not in ${inWords(closedStates(d.states))}` : `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}`) : `Remote${tiedTo}`) : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`],
     (d.flags ?? 0) & FLAG.noExperience ? ['🎓', 'No experience required'] : d.yearsMin ? ['🎓', `${d.yearsMin}+ years asked`] : levelSaid(d) ? ['🎓', levelSaid(d)] : null,
     ['🗓️', `Posted ${postedLabel(d.posted, day).toLowerCase()}`],
