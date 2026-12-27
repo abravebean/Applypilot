@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-27',
     things: [
+      { title: 'A new look', text: 'Pick your kind of work from eight big tiles on the first page. Each job page wears the same colour.', link: '' },
       { title: 'What a posting leaves out', text: 'Each job now says plainly when its posting doesn’t give the pay, job type or level.' },
       { title: 'Rank your search', text: 'Add your resume from the search results and come back to the same search, best matches first.' },
       { title: 'Search a kind of work', text: 'Type “finance” or “marketing” and see every job of that kind, not only titles with the word.', link: '?q=finance' },

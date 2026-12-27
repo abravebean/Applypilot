@@ -128,7 +128,7 @@ describe('someone new', () => {
     await clean();
   });
 
-  it('job page: two buttons lead, pictures are not read out, and no row says only "Not stated"', async () => {
+  it('job page: two buttons lead, the facts are plain words, and no row says only "Not stated"', async () => {
     const { page, clean } = await open(browser, '/?q=warehouse');
     await listReady(page);
     await page.locator('.row-link').first().click();

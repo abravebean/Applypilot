@@ -1,4 +1,4 @@
-/** The home page for someone new: what the site is, one-tap starts, "Start here" with its demo, and dark mode everywhere. */
+/** The home page for someone new: the kinds of work, one-tap starts, and dark mode everywhere. */
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { a11y, addResume, base, launch, listReady, open, overflowsX } from './browser.ts';
@@ -30,7 +30,7 @@ describe('one-tap starts', () => {
       expect(n).toBeLessThan(all);
       expect(page.url()).toContain(link.slice(1));
       expect(await shown(page, '.taps')).toBe(false);
-      expect(await shown(page, '.begin')).toBe(false);
+      expect(await shown(page, '.kinds')).toBe(false);
       expect(await page.locator('#count').evaluate((el) => el === document.activeElement)).toBe(true);
       await clean();
     });
@@ -49,65 +49,39 @@ describe('one-tap starts', () => {
   });
 });
 
-describe('Start here', () => {
-  it('says in the first line that it is a free job search, and gives three steps', async () => {
-    const { page, clean } = await open(browser, '/', 'phone', plain);
-    expect(await page.locator('h1').textContent()).toMatch(/^Free job search/);
-    expect(await page.locator('.path li').count()).toBe(3);
-    expect(await shown(page, '.begin h2')).toBe(true);
-    await clean();
-  });
+describe('Kinds of work', () => {
+  for (const size of ['desktop', 'phone'] as const)
+    it(`one tap on a kind lists its jobs, the same as its link, and the counts are true (${size})`, async () => {
+      const { page, clean, requests } = await open(browser, '/', size, plain);
+      await listReady(page);
+      expect(await page.locator('h1').textContent()).toBe('What kind of work do you want?');
+      expect(await page.locator('.kinds a').count()).toBe(8);
+      expect(await overflowsX(page)).toBe(false);
+      const tile = page.locator('.kinds [data-work=healthcare]');
+      const link = (await tile.getAttribute('href'))!;
+      const says = Number((await tile.locator('span').textContent())!.replace(/\D/g, ''));
+      expect(says).toBeGreaterThan(0);
+      expect(requests.filter((u) => !/icon/.test(u) && /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]); // the pictures are drawn in the page
+      await tile.click();
+      await expect.poll(() => count(page)).toBe(says);
+      expect(page.url()).toContain('field=healthcare');
+      expect(await shown(page, '.kinds')).toBe(false);
+      expect(await page.locator('#count').evaluate((el) => el === document.activeElement)).toBe(true);
+      await page.goto(new URL(link, `${base()}/`).href); // before any script, the link does the same
+      expect(await listReady(page)).toBe(says);
+      await clean();
+    });
 
-  it('the demo plays through once, can be paused and played again, and downloads nothing', async () => {
-    const { page, clean, requests } = await open(browser, '', 'desktop', plain);
-    await page.clock.install();
-    await page.goto(`${base()}/`);
-    await listReady(page);
-    const show = page.locator('#show');
-    const button = show.locator('button');
-    const scene = () => show.getAttribute('data-scene');
-    await show.scrollIntoViewIfNeeded();
-    await expect.poll(() => button.textContent()).toBe('Pause');
-    await button.click();
-    expect(await button.textContent()).toBe('Play');
-    await page.clock.runFor(20_000);
-    expect(await scene()).toBe('1');
-    await button.click();
-    await page.clock.runFor(4_300);
-    expect(await scene()).toBe('2');
-    expect(await page.locator('.path li.on').count()).toBe(2);
-    await page.clock.runFor(9_000);
-    expect(await scene()).toBe('3');
-    expect(await button.textContent()).toBe('Play again');
-    expect(requests.filter((u) => !/icon/.test(u) && /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]);
-    await clean();
-  });
-
-  it('stays still for someone who asked for less motion, until they press Play', async () => {
-    const { page, clean } = await open(browser, '', 'desktop', plain);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(`${base()}/`);
-    await listReady(page);
-    await page.locator('#show').scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
-    expect(await page.locator('#show button').textContent()).toBe('Play');
-    await page.click('#show button');
-    expect(await page.locator('#show button').textContent()).toBe('Pause');
-    await clean();
-  });
-
-  it('is only for someone new: not with a resume, and not on a later visit', async () => {
+  it('stay on a later visit, and make way for the list once there is a resume', async () => {
     const { page, clean } = await open(browser, '/', 'desktop', plain);
     await listReady(page);
     await page.evaluate(() => localStorage.setItem('ap.visit.v1', JSON.stringify({ prev: null, cur: Date.now() - 864e5, seen: Date.now() - 864e5 })));
     await page.reload();
-    expect(await shown(page, '.path')).toBe(false); // before the page's own script, so nothing jumps
     await listReady(page);
-    expect(await shown(page, '.show')).toBe(false);
-    expect(await shown(page, '.promo .btn')).toBe(true);
-    expect(await shown(page, '.taps')).toBe(true);
+    expect(await shown(page, '.kinds')).toBe(true);
+    expect(await shown(page, '#tour-open')).toBe(false);
     await addResume(page);
-    expect(await shown(page, '.path')).toBe(false);
+    expect(await shown(page, '.kinds')).toBe(false);
     expect(await page.locator('#mine').textContent()).toContain('Ranked for your resume');
     await clean();
   });

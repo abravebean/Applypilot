@@ -1,5 +1,5 @@
+import type { Field } from '@applypilot/crawler/src/types.ts';
 import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
-import { setupDemo } from './demo.ts';
 import { savesData, TOUCH_ONLY, type DeviceHints } from '../saves-data.ts';
 import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
@@ -1800,21 +1800,19 @@ const guideMe = () => {
 guideBtn.addEventListener('click', guideMe);
 quickStart.addEventListener('click', guideMe);
 
-// One tap under the search box starts a list: remote, entry level, or near a place asked for once.
-document.querySelector('.taps')!.addEventListener('click', (e) => {
-  const tap = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]')?.dataset.tap;
+// One tap on the home page starts a list: a kind of work, remote, entry level, or near a place asked for once.
+document.querySelector('.start')!.addEventListener('click', (e) => {
+  const { tap, work } = (e.target as HTMLElement).closest<HTMLElement>('[data-tap], [data-work]')?.dataset ?? {};
   const own = e as MouseEvent;
-  if (!tap || own.metaKey || own.ctrlKey || own.shiftKey) return; // a new tab opens the link itself
+  if (!(tap || work) || own.metaKey || own.ctrlKey || own.shiftKey) return; // a new tab opens the link itself
   e.preventDefault();
   showTools();
   if (tap === 'near') return askState(true);
-  f = { ...readControls(), ...(tap === 'remote' ? { workplaces: ['remote'] } : { levels: ['entry'] }) };
+  f = { ...readControls(), ...(work ? { fields: [work as Field] } : tap === 'remote' ? { workplaces: ['remote'] } : { levels: ['entry'] }) };
   apply(true);
   countEl.scrollIntoView({ block: 'nearest' });
   countEl.focus({ preventScroll: true });
 });
-const demoBox = $<HTMLElement>('#show');
-if (demoBox.offsetParent) setupDemo(demoBox, [...document.querySelectorAll<HTMLElement>('.path li')]);
 // "My 5 best jobs today" and "Swipe yes or no" (picks.ts). Both go by the search on the list, or by the resume and its place.
 const pickLine = $<HTMLElement>('#pick-line');
 const picksEl = $<HTMLDialogElement>('#picks');

@@ -148,7 +148,7 @@ describe('job page', () => {
       over = { ...over, states: [], locations, flags: 0 };
       await page.reload();
       await page.waitForSelector('.job-actions');
-      expect((await page.locator('.job-summary span:has-text("Remote")').first().textContent())!.replace('📍', '').trim()).toBe(says);
+      expect((await page.locator('.job-summary span:has-text("Remote")').first().textContent())!.trim()).toBe(says);
     }
     await clean();
   });

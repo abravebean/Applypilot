@@ -539,7 +539,7 @@ describe('jobs list', () => {
     await listReady(page);
     expect(await rows(page)).toHaveLength(1);
     await page.click('#rows a');
-    await expect.poll(() => page.locator('main').textContent()).toContain('🎓 No experience required');
+    await expect.poll(() => page.locator('main').textContent()).toContain('No experience required');
     await clean();
   });
 

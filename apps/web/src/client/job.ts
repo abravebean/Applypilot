@@ -62,9 +62,6 @@ function dropTailored() {
   tailorError = '';
 }
 
-/** A picture beside words that already say it: seen, never read out. */
-const icon = (mark: string) => `<i class="emo" aria-hidden="true">${mark}</i>`;
-
 /** How long the form takes, when its length is known, and that it needs no account. */
 function applyLabel(flags = 0): string {
   const minutes = minutesToApply({ flags });
@@ -72,7 +69,7 @@ function applyLabel(flags = 0): string {
   if (!minutes && !quick) return '';
   const label = minutes ? `${minutesLabel(minutes)}${quick ? ', no account' : ' to apply'}` : 'Quick apply';
   const why = [minutes ? `${TIME_NOTE}.` : '', quick ? 'The form opens from the posting. You don’t make an account first.' : ''].filter(Boolean).join(' ');
-  return `<span title="${esc(why)}">${icon('⚡')} ${esc(label)}</span>`;
+  return `<span title="${esc(why)}">${esc(label)}</span>`;
 }
 
 /**
@@ -582,23 +579,23 @@ function render(d: Detail) {
   const tiedTo = d.locations[0] && !/\bremote\b|\banywhere\b|^(?:the )?(?:united states|usa?|u\.s\.a?\.?)\b/i.test(d.locations[0]) ? ` · ${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : '';
   // The few things people check first, in one line under the title.
   const summary = [
-    pay ? ['💰', `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}`] : ['💰', commission ? 'Commission only' : 'Pay not listed'],
-    ['📍', `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? (closedStates(d.states).length ? `Remote, not in ${inWords(closedStates(d.states))}` : `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}`) : `Remote${tiedTo}`) : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`],
-    (d.flags ?? 0) & FLAG.noExperience ? ['🎓', 'No experience required'] : d.yearsMin ? ['🎓', `${d.yearsMin}+ years asked`] : levelSaid(d) ? ['🎓', levelSaid(d)] : null,
-    ['🗓️', `Posted ${postedLabel(d.posted, day).toLowerCase()}`],
-    applyBy && applyBy.getTime() - Date.parse(day) < 15 * 86_400_000 ? ['⏰', `Apply by ${byDay({})}`] : null,
-  ].filter(Boolean) as Array<[mark: string, text: string]>;
+    pay ? `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}` : commission ? 'Commission only' : 'Pay not listed',
+    `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? (closedStates(d.states).length ? `Remote, not in ${inWords(closedStates(d.states))}` : `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}`) : `Remote${tiedTo}`) : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
+    (d.flags ?? 0) & FLAG.noExperience ? 'No experience required' : d.yearsMin ? `${d.yearsMin}+ years asked` : levelSaid(d) ? levelSaid(d) : null,
+    `Posted ${postedLabel(d.posted, day).toLowerCase()}`,
+    applyBy && applyBy.getTime() - Date.parse(day) < 15 * 86_400_000 ? `Apply by ${byDay({})}` : null,
+  ].filter((x): x is string => !!x);
   // When the company's own board last listed it: the nightly read, not when this page was built.
   const checked = d.lastSeen ? (d.lastSeen >= day ? 'today' : new Date(`${d.lastSeen}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '';
   const fitLink = `<a class="btn ghost" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>`;
   markSeen(d.id);
   root.innerHTML = `
 <p class="crumbs"><a href="${base}" data-back>← Back to jobs</a></p>
-<header class="job-head">
+<header class="job-head f-${esc(d.field)}">
 <span class="logo big" style="--h:${hue(d.company)}" aria-hidden="true">${esc(initials(d.company))}</span>
 <div><h1>${esc(d.title)}</h1><p class="lede"><a href="${esc(companyUrl(base, d.company))}">${esc(d.company)}</a></p></div>
 </header>
-<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map(([mark, x], i) => `<span>${icon(mark)} ${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(whose(d.company))} own job board still listed this job">${icon('✓')} Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
+<p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x, i) => `<span>${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(whose(d.company))} own job board still listed this job">Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
 ${resumePicker('which-resume')}
 ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${d.down ? `<p class="before small" id="down" role="status"><strong>Apply may not open right now.</strong> The system ${esc(d.company)} takes applications on is offline. Save this job and try again in a few days.</p>\n` : ''}${checkHtml(d)}${asksHtml(d)}${beforeHtml(d)}
 <div class="job-actions">

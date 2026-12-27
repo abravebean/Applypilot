@@ -83,7 +83,7 @@ describe('simple home page', () => {
   it('with a resume, says the list is ranked for it instead of asking for one', async () => {
     const { page, clean } = await open(browser, '/', 'desktop', plain);
     await addResume(page);
-    expect(await shown(page, '.promo')).toBe(false);
+    expect(await shown(page, '.kinds')).toBe(false);
     await page.click('[data-group=you] > summary');
     expect(await page.locator('#mine').innerText()).toContain('Ranked for your resume');
     expect(await shown(page, '.filters')).toBe(true);

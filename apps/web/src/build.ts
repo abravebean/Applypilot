@@ -88,6 +88,7 @@ import { postingHtml } from './posting-text.ts';
 import { companyHtml } from './company-html.ts';
 import { helpPages, STORE_LINK, storeLink } from './help-pages.ts';
 import { breadcrumbs, companySlugs, ldScript, sitemapFiles, steadyPick } from './search-pages.ts';
+import { KINDS } from './kinds.ts';
 import { brandCopies, repostedElsewhere, sameRows } from './same-row.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -437,11 +438,12 @@ for (const [file, made] of Object.entries(scripts.metafile.outputs)) {
 
 lap('models and scripts');
 const fmt = (n: number) => n.toLocaleString('en-US');
+const jobsN = (n: number) => `${fmt(n)} ${n === 1 ? 'job' : 'jobs'}`;
 const mailto = CONTACT ? `<a href="mailto:${esc(CONTACT)}">${esc(CONTACT)}</a>` : REPO ? `<a href="${esc(REPO)}/issues">an issue on GitHub</a>` : 'the contact address on this page once it is set';
 
 /** Light or dark, set before the page is drawn so it never flashes: the visitor's own pick (client/theme.ts), else the device's. */
 const THEME_NOW = `(function(d,t){try{t=JSON.parse(localStorage.getItem('ap.theme.v1'))}catch(e){}if(t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches)d.dataset.theme='dark'})(document.documentElement)`;
-/** Someone with a resume, a saved search or an earlier visit here is not shown "Start here"; known before the page is drawn, so nothing jumps. */
+/** Someone with a resume, a saved search or an earlier visit here is not shown the quick tour; known before the page is drawn, so nothing jumps. */
 const BEEN_HERE = `(function(s,v){try{s=localStorage;v=JSON.parse(s.getItem('ap.visit.v1'));if(s.getItem('ap.profile.v1')||(s.getItem('ap.searches.v1')||'[]')!=='[]'||v&&(v.prev||Date.now()-v.seen>108e5))document.documentElement.className+=' been'}catch(e){}})()`;
 /** The home page asks for its list before any script arrives (read by `askedEarly`). A preload link made Safari download it twice. */
 const ASK_LIST = `(function(u){var a=fetch(u);a.catch(function(){});window.askedEarly={url:u,answer:a}})(${JSON.stringify(`${BASE}data/list.js?v=${DATA_V}`)})`;
@@ -485,7 +487,7 @@ function page(opts: { /** What a shared link says and shows, where the page's ow
 <meta name="referrer" content="strict-origin-when-cross-origin"><script>${THEME_NOW}</script><script>${oldNow(!opts.path.startsWith('/phone/'))}</script>
 <title>${esc(opts.title)}</title><meta name="description" content="${esc(opts.description)}">${canonical}${SITE_URL && ['/', '/es/'].includes(opts.path) ? `<link rel="alternate" hreflang="en" href="${SITE_URL}/"><link rel="alternate" hreflang="es" href="${SITE_URL}/es/">` : ''}
 ${opts.noindex ? '<meta name="robots" content="noindex">' : ''}
-${opts.path === '/' ? `<script>${HOME_NOW}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="icon" href="${BASE}favicon.svg?v=${ICON}" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico?v=${ICON}" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png?v=${ICON}"><meta name="apple-mobile-web-app-title" content="${NAME}"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.share?.title ?? opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.share?.description ?? opts.description)}">${opts.lang === 'es' ? '<meta property="og:locale" content="es_US">' : ''}${SITE_URL ? shareImage(opts.image ?? 'share') : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${['assets/theme.js', ...(opts.scripts ?? [])].flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
+${opts.path === '/' ? `<script>${HOME_NOW}</script>${SITE_URL ? ldScript({ '@context': 'https://schema.org', '@type': 'WebSite', name: NAME, url: `${SITE_URL}/` }) : ''}` : ''}<link rel="preload" href="${BASE}gabarito.woff2" as="font" type="font/woff2" crossorigin><link rel="icon" href="${BASE}favicon.svg?v=${ICON}" type="image/svg+xml"><link rel="icon" href="${BASE}favicon.ico?v=${ICON}" sizes="32x32"><link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png?v=${ICON}"><meta name="apple-mobile-web-app-title" content="${NAME}"><link rel="manifest" href="${BASE}manifest.webmanifest"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:title" content="${esc(opts.share?.title ?? opts.title)}">${SITE_URL && !opts.noindex ? `<meta property="og:url" content="${SITE_URL}${opts.path}">` : ''}<meta property="og:description" content="${esc(opts.share?.description ?? opts.description)}">${opts.lang === 'es' ? '<meta property="og:locale" content="es_US">' : ''}${SITE_URL ? shareImage(opts.image ?? 'share') : ''}<link rel="stylesheet" href="${BASE}style.css?v=${BUILD_ID}">${['assets/theme.js', ...(opts.scripts ?? [])].flatMap((x) => startsWith.get(basename(x)) ?? []).filter((x, i, all) => all.indexOf(x) === i).map((x) => `<link rel="modulepreload" href="${BASE}${x}">`).join('')}
 </head><body${opts.bodyClass ? ` class="${opts.bodyClass}"` : ''}${opts.start ? ` data-start="${opts.start}"` : ''}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"${opts.lang ? ' lang="en"' : ''}><div class="wrap top-in">
@@ -549,7 +551,7 @@ const facetFields = FIELDS.filter((x) => (counts.fields.get(x) ?? 0) > 0).sort((
 const popular = pages.filter((l) => l.theme && !l.place && isPlainSearch(l.theme));
 const jobsBody = `
 <div class="hero-band"><section class="hero wrap">
-<h1>Free job search, matched to you</h1>
+<h1>What kind of work do you want?</h1>
 <p class="lede">Search <strong>${fmt(usJobs)}</strong> open jobs at <strong>${fmt(usCompanies)}</strong> companies. No account needed.</p>
 <p class="trust-line"><strong>${fmt(newThisWeek)}</strong> new this week. <strong>Checked for scams.</strong> Never pay to apply. <a href="${BASE}about/#scams">How we check</a></p>
 </section></div>
@@ -586,18 +588,8 @@ ${group('hide', 'Hide jobs', `<label class="opt"><input type="checkbox" id="hide
 <div class="fshade" id="fshade"></div>
 </aside>
 <div class="start">
-<div class="taps" role="group" aria-label="Start with one tap"><a href="${BASE}?workplace=remote&amp;sort=rel" data-tap="remote">Remote</a><a href="${BASE}?level=entry&amp;sort=rel" data-tap="entry">Entry level</a><button type="button" data-tap="near">Near me</button><button type="button" id="quick-start" disabled>Help me choose</button></div>
-<section class="begin">
-<div class="begin-main"><h2>Start here</h2>
-<ol class="path"><li class="on"><b>Add your resume</b> <span>It stays in your browser.</span></li><li><b>See your matches</b> <span>The jobs that fit you come first.</span></li><li><b>Apply</b> <span>With a resume and letter made for the job.</span></li></ol>
-<div class="promo"><a class="btn solid" href="${BASE}resume/">Add my resume</a><p>See the jobs that fit you first. It stays in your browser.</p></div>
-<p class="tour-line">New here? <button type="button" class="linkish" id="tour-open">Take the quick tour</button></p></div>
-<div class="show" id="show" data-scene="1"><div class="show-art" aria-hidden="true">
-<div class="sc"><div class="doc"><b>Your resume</b><i></i><i></i><i></i><i></i></div><p class="found"><span>Scheduling</span><span>Excel</span><span>Customer service</span></p></div>
-<div class="sc">${[['Office Assistant', 'Dallas, TX', 94], ['Front Desk Coordinator', 'Plano, TX', 88], ['Scheduler', 'Remote', 81]].map(([t, w, n]) => `<div class="t-row"><span><b>${t}</b><small>${w}</small></span><em>${n}%</em></div>`).join('')}</div>
-<div class="sc"><b class="kit-for">Office Assistant</b><ul><li>Resume for this job</li><li>Cover letter</li><li>Your answers</li></ul><span class="go">Apply on company site</span></div>
-</div><button type="button" class="linkish" hidden>Play</button></div>
-</section>
+<nav class="kinds" aria-label="Kinds of work">${KINDS.map((k) => `<a class="k-${k.field}" href="${BASE}?field=${k.field}&amp;sort=rel" data-work="${k.field}">${k.art}<b>${k.name}</b> <span>${jobsN(counts.fields.get(k.field) ?? 0)}</span></a>`).join('')}</nav>
+<div class="taps" role="group" aria-label="Other ways to start"><a href="${BASE}browse/">All kinds of work</a><a href="${BASE}?workplace=remote&amp;sort=rel" data-tap="remote">Remote</a><a href="${BASE}?level=entry&amp;sort=rel" data-tap="entry">Entry level</a><button type="button" data-tap="near">Near me</button><button type="button" id="quick-start" disabled>Help me choose</button><a href="${BASE}resume/">Add my resume</a><button type="button" class="tour-line" id="tour-open">Quick tour</button></div>
 </div>
 <dialog id="guide" aria-labelledby="guide-h"></dialog><dialog id="tour" aria-labelledby="tour-h"></dialog><dialog id="picks" aria-labelledby="picks-h"></dialog>
 <form class="state-pick" id="state-pick" aria-labelledby="state-pick-h" hidden>
