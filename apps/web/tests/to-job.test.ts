@@ -292,6 +292,13 @@ describe('first jobs', () => {
     expect(at('Registered Nurse', '- Previous experience is a plus but not required.')).toBe('mid');
     expect(at('Account Coordinator', 'This entry-level position supports the benefits team.')).toBe('entry');
   });
+  it('are entry level when the employer picked that on its board, unless the title or the text asks for more', () => {
+    const said = (title: string, yearsMin: number | null) => toJob({ ...raw(1), title, description: yearsMin ? `Requirements:\n- ${yearsMin} years of experience` : 'Join our team.', yearsMin, starter: true } as IndexedJob, '2026-12-20').level;
+    expect(said('Lawn Care Technician', null)).toBe('entry');
+    expect(said('Budget Coordinator', 1)).toBe('entry');
+    expect(said('Payroll Administrator', 3)).toBe('mid');
+    expect(said('Senior Accountant', null)).toBe('senior');
+  });
   it('a level nobody stated is not claimed', () => {
     expect(levelSaid({ title: 'Pharmacist', level: 'mid', yearsMin: null })).toBe('');
     expect(levelSaid({ title: 'Pharmacist', level: 'mid', yearsMin: 2 })).toBe('Mid level');

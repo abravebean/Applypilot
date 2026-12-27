@@ -35,6 +35,8 @@ export interface ReadContext {
   siteId?: string;
   /** True when this job's own page was read on an earlier night, so it isn't asked for again. */
   known?: (sourceJobId: string, title: string) => boolean;
+  /** True when a known job's page has something more to say than was kept when it was read. */
+  again?: (sourceJobId: string) => boolean;
   /** The jobs an earlier read saved. */
   savedJobs?: readonly IndexedJob[];
   /** The job as an earlier read saved it, on systems whose list says nothing but addresses. */
@@ -62,6 +64,7 @@ const fromRaw = (r: RawJob, remote?: boolean): Posting => ({
   pay: r.pay,
   workType: r.workType,
   ...(r.told ? { told: r.told } : {}),
+  ...(r.starter ? { starter: true } : {}),
   opening: r.opening,
   ...(remote === undefined ? {} : { remote }),
 });
@@ -221,6 +224,8 @@ interface RecruiteeOffers {
     created_at?: string;
     /** "fulltime_permanent", "parttime_fixed_term", "contract", "freelance"… */
     employment_type_code?: string | null;
+    /** "entry_level", "mid_level", "experienced", "student_college"… */
+    experience_code?: string | null;
     locations?: Array<{ city?: string; state?: string; country?: string }>;
   }>;
 }
@@ -244,6 +249,7 @@ export function parseRecruitee(data: RecruiteeOffers, slug: string): BoardRead {
         url: `https://${slug}.recruitee.com/o/${encodeURIComponent(o.slug)}`,
         postedAt: o.published_at ?? o.created_at ?? null,
         workType: o.employment_type_code,
+        ...(o.experience_code === 'entry_level' ? { starter: true } : {}),
         ...(told ? { told } : {}),
         form: recruiteeForm(o),
         ...(o.remote ? { remote: true } : {}),
@@ -296,11 +302,11 @@ export function parseBambooHr(data: BambooList, slug: string): BoardRead {
 }
 
 interface BambooDetail {
-  result?: { jobOpening?: { description?: string | null; compensation?: string | null; datePosted?: string | null; employmentStatusLabel?: string | null }; formFields?: BambooForm | null };
+  result?: { jobOpening?: { description?: string | null; compensation?: string | null; datePosted?: string | null; employmentStatusLabel?: string | null; minimumExperience?: string | null }; formFields?: BambooForm | null };
 }
 
 /** What a BambooHR job's own page adds: its text, with the pay and job type the company filled in, and the day it was posted. */
-export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'description' | 'postedAt' | 'form'> | null {
+export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'description' | 'postedAt' | 'form' | 'starter'> | null {
   const o = data.result?.jobOpening;
   if (!o) return null;
   const facts = [
@@ -310,11 +316,19 @@ export function parseBambooDetail(data: BambooDetail): Pick<Posting, 'descriptio
   const text = htmlToText(o.description ?? '').trim();
   const day = /^\d{4}-\d{2}-\d{2}/.exec(o.datePosted ?? '')?.[0] ?? null;
   // Dates before 2015 count as broken elsewhere; here they are real, and very old.
-  return { description: text ? [...facts, text].join('\n') : '', postedAt: day && day < '2015-01-01' ? '2015-01-01' : day, form: bambooForm(data.result?.formFields) };
+  return {
+    description: text ? [...facts, text].join('\n') : '',
+    postedAt: day && day < '2015-01-01' ? '2015-01-01' : day,
+    form: bambooForm(data.result?.formFields),
+    ...(o.minimumExperience === 'Entry-level' ? { starter: true } : {}),
+  };
 }
 
 /** Job pages read on one visit to a board, newest first; the rest wait for the next visit. BambooHR has several times the boards of the others in the same one-second lane. */
 export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 10, oracle: 12, isolved: 20 } as const;
+
+/** The systems whose job pages say when a job is entry level. */
+const TELLS_LEVEL: ReadonlySet<string> = new Set(['bamboohr', 'jazzhr']);
 
 /**
  * Fills in what a board's list leaves out from each job's own public page: once per job, a few per visit. `queue`
@@ -323,17 +337,23 @@ export const PAGES_A_VISIT = { bamboohr: 8, breezy: 60, jazzhr: 60, paylocity: 1
 async function readPages(
   seed: Seed,
   queue: Posting[],
-  { known, allowed, later }: ReadContext,
+  { known, again, allowed, later }: ReadContext,
   page: (p: Posting) => string,
   get: (url: string) => Promise<Partial<Posting> | null>,
 ): Promise<void> {
-  const unread = queue.filter((p) => !known?.(p.sourceJobId, p.title) && countryOf(p.locations) !== 'intl' && trustedUrl(seed, p));
+  const here = queue.filter((p) => countryOf(p.locations) !== 'intl' && trustedUrl(seed, p));
+  const unread = here.filter((p) => !known?.(p.sourceJobId, p.title));
+  const reread = new Set(here.filter((p) => TELLS_LEVEL.has(seed.ats) && known?.(p.sourceJobId, p.title) && again?.(p.sourceJobId)));
+  const rushed = unread.length > 0;
+  unread.push(...reread);
   if (!unread.length || (await allowed?.(page(unread[0]!))) === false) return;
   const some = async (): Promise<number> => {
     let got = 0;
     for (const p of unread.splice(0, PAGES_A_VISIT[seed.ats as keyof typeof PAGES_A_VISIT])) {
       try {
         const read = await get(page(p));
+        // What an earlier night read is worth more than a page that says nothing now.
+        if (reread.has(p) && !read?.description) continue;
         // The list's own date wins: on Breezy it is when the job was published, and the page gives when it was first drafted.
         Object.assign(p, read, { postedAt: p.postedAt ?? read?.postedAt ?? null, listOnly: false });
         got++;
@@ -347,7 +367,9 @@ async function readPages(
     }
     return got;
   };
-  if ((await some()) && unread.length) later?.(some);
+  // Pages to read once more wait until every board has had its turn.
+  if (!rushed) later?.(some);
+  else if ((await some()) && unread.length) later?.(some);
 }
 
 async function bamboohr(seed: Seed, context: ReadContext): Promise<BoardRead> {
@@ -412,7 +434,7 @@ export function parseJobPage(html: string, visible = '', data = jobPostingIn(htm
   const pay = data?.baseSalary?.currency === 'USD' && usd(min) ? `${range}${unit ? ` per ${unit.toLowerCase()}` : ''}` : '';
   const facts = [...(pay ? [`Compensation: ${pay}`] : []), ...(type ? [`Job type: ${type}`] : [])];
   const day = /^\d{4}-\d{2}-\d{2}/.exec(data?.datePosted ?? '')?.[0];
-  return { description: text ? [...facts, text].join('\n') : '', ...(day ? { postedAt: day } : {}) };
+  return { description: text ? [...facts, text].join('\n') : '', ...(day ? { postedAt: day } : {}), ...(data?.experienceRequirements === 'Entry Level' ? { starter: true } : {}) };
 }
 
 /** Reads the job pages of a JazzHR, Breezy HR or iSolved board. */
@@ -435,6 +457,8 @@ interface BreezyJob {
     name?: string;
     city?: string | null;
     is_remote?: boolean | null;
+    /** Set beside `is_remote`: "remote", "remote-location" (from home, near the place) or "hybrid" (some days in person). */
+    remote_details?: { value?: string | null } | null;
     country?: { name?: string | null; id?: string | null } | null;
     state?: { name?: string | null; id?: string | null } | null;
   } | null;
@@ -449,7 +473,8 @@ export function parseBreezy(data: BreezyJob[], slug: string): BoardRead {
     const id = j.friendly_id || j.id;
     if (!id || !j.name) continue;
     const l = j.location ?? {};
-    const remote = l.is_remote === true || /\bremote\b/i.test(l.name ?? '');
+    const hybrid = l.is_remote === true && l.remote_details?.value === 'hybrid';
+    const remote = !hybrid && (l.is_remote === true || /\bremote\b/i.test(l.name ?? ''));
     const place = [l.city, l.state?.name || l.state?.id].filter(Boolean);
     // A remote job that names only a country is "Remote (country)", not also a place in that country.
     const where = remote && !place.length ? '' : [...place, l.country?.name || l.country?.id].filter(Boolean).join(', ') || l.name || '';
@@ -465,6 +490,7 @@ export function parseBreezy(data: BreezyJob[], slug: string): BoardRead {
       workType: j.type?.name,
       postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
       ...(remote ? { remote: true } : {}),
+      ...(hybrid ? { told: 'hybrid' as const } : {}),
     });
   }
   return { company: jobs.find((j) => j.company?.name)?.company?.name || undefined, postings };
@@ -517,6 +543,7 @@ export function parsePersonio(xml: string, host: string): BoardRead {
       description: sections.join('\n\n'),
       url: `https://${host}/job/${encodeURIComponent(id)}`,
       workType: xmlText(xmlTag(pos, 'schedule')) || null,
+      ...(xmlText(xmlTag(pos, 'seniority')) === 'entry-level' ? { starter: true } : {}),
       postedAt: date && !Number.isNaN(date.getTime()) ? date.toISOString() : null,
     });
   }

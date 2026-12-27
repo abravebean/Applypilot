@@ -151,6 +151,23 @@ describe('bamboohr', () => {
       expect(slow.asked).toHaveLength(PAGES + 3);
       expect(slow.state.jobs.filter((j) => j.description)).toHaveLength(PAGES + 2);
     });
+    it('reads a page once more for the level it says, which was not kept before December 27, 2026', async () => {
+      const list = ['Payroll Administrator', 'Office Coordinator', 'Senior Buyer'].map((jobOpeningName, i) => ({ ...listed(i + 1), jobOpeningName }));
+      const first = await night(list, null, '2026-12-20', (id) => (id === '1' ? Response.json(detail({ minimumExperience: 'Mid-level' })) : null));
+      expect(first.state.jobs.some((j) => j.starter)).toBe(false);
+      expect((await night(list, first.state, '2026-12-26')).asked).toEqual([]);
+      const said = (id: string) => Response.json(id === '2' ? detail({ minimumExperience: 'Entry-level' }) : { result: {} });
+      const again = await night([...list, listed(4)], first.state, '2026-12-27', said);
+      // The new job first; the senior one says its level itself.
+      expect(again.asked).toEqual(['4', '2', '1']);
+      const saved = Object.fromEntries(again.state.jobs.map((j) => [j.title, [j.starter, j.pageRead]]));
+      expect(saved).toEqual({ 'Payroll Administrator': [undefined, '2026-12-20'], 'Office Coordinator': [true, '2026-12-27'], 'Senior Buyer': [undefined, '2026-12-20'], 'Helper 4': [undefined, '2026-12-27'] });
+      // A page that says nothing now takes nothing away.
+      expect(again.state.jobs.find((j) => j.title === 'Payroll Administrator')!.description).toContain('JOB DESCRIPTION');
+      const next = await night(list, again.state, '2026-12-28');
+      expect(next.asked).toEqual(['1']);
+      expect(next.state.jobs.find((j) => j.title === 'Office Coordinator')!.starter).toBe(true);
+    });
     it('asks again when a job number gets a new title, and not at all for jobs abroad', async () => {
       const first = await night([listed(1), listed(2, 'Ontario, Canada')], null, '2026-12-20');
       expect(first.asked).toEqual(['1']);

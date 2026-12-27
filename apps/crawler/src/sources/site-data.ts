@@ -13,6 +13,8 @@ export interface JobPostingData {
   description?: string;
   datePosted?: string;
   employmentType?: string | string[];
+  /** JazzHR writes a level here ("Entry Level", "Experienced"); others a sentence, or an object of their own. */
+  experienceRequirements?: unknown;
   hiringOrganization?: { name?: string };
   baseSalary?: {
     currency?: string;

@@ -3,7 +3,7 @@ import { parseAshby } from '@applypilot/core/discovery/sources/ashby.ts';
 import { parseGreenhouse } from '@applypilot/core/discovery/sources/greenhouse.ts';
 import { parseLever } from '@applypilot/core/discovery/sources/lever.ts';
 import { taggedWorkplace, workplaceFrom } from '../src/classify.ts';
-import { parseRecruitee } from '../src/sources/index.ts';
+import { parseBreezy, parseRecruitee } from '../src/sources/index.ts';
 
 const acme = { name: 'Acme', ats: 'ashby' as never, board: 'acme' };
 
@@ -24,6 +24,14 @@ describe('where the work is done, as the board itself says it', () => {
   it('is read from Recruitee, unless an offer is open in several ways', () => {
     const job = (o: object) => parseRecruitee({ offers: [{ id: 1, title: 'Analyst', slug: 'analyst', city: 'Denver', ...o }] } as never, 'acme').postings[0]!.told;
     expect([{ hybrid: true }, { on_site: true }, { hybrid: true, on_site: true }, { remote: true, hybrid: true }, {}].map(job)).toEqual(['hybrid', 'onsite', undefined, undefined, undefined]);
+  });
+  it('is read from Breezy, which calls hybrid jobs remote too', () => {
+    const job = (value: string | null) => {
+      const p = parseBreezy([{ id: '1', name: 'Analyst', location: { city: 'Denver', state: { name: 'Colorado' }, is_remote: true, remote_details: value ? { value } : null } }], 'acme').postings[0]!;
+      return [p.locations, p.remote, p.told];
+    };
+    expect(job('hybrid')).toEqual([['Denver, Colorado'], undefined, 'hybrid']);
+    for (const value of ['remote', 'remote-location', null]) expect(job(value)).toEqual([['Denver, Colorado', 'Remote (unspecified)'], true, undefined]);
   });
   it('goes before a guess from the text, but not before a remote or hybrid place', () => {
     expect(workplaceFrom(['Denver, CO'], '', undefined, 'hybrid')).toBe('hybrid');
