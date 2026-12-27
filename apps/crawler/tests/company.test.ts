@@ -20,6 +20,13 @@ describe('employer names', () => {
       ['Costa Farms - Come Grow With Us!', 'Costa Farms'],
       ['NemoursCareerSite', 'Nemours'],
       ['Biotage 1708019070', 'Biotage'],
+      ['Wilson Elser - Attorneys', 'Wilson Elser'],
+      ['Constangy Brooks Smith & Prophete, LLP ATTY', 'Constangy Brooks Smith & Prophete, LLP'],
+      ['Senior Helpers - Nations Parent Account', 'Senior Helpers'],
+      ['Grande Aire - Company Set', 'Grande Aire'],
+      ['Cherry County Hospital and Clinic- Main CCHpage', 'Cherry County Hospital and Clinic'],
+      ['Aqua Tots Swim School - Aqua Tots Novi, LLC', 'Aqua Tots Swim School'],
+      ['N9149 - The Maryland School for the Blind', 'The Maryland School for the Blind'],
     ])
       expect(tidyCompany(board!)).toBe(employer);
   });

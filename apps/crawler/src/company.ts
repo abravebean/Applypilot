@@ -18,9 +18,9 @@ const HEAD = /^(?:working at (?=[A-Z])|welcome to (?:the )?(?=.*\b(?:careers?|jo
 /** Words a board adds with no mark before them. Written this way only, so "Unite Us" and "Corporate Travel" stay whole. */
 const PLAIN_TAIL = / (?:NEW|Default|Corporate|Internal Career Center!?)$/;
 /** An invitation, or the number a job system added: "Costa Farms - Come Grow With Us!", "Biotage 1708019070". */
-const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|(?:\s*[-–|]\s*|\s+)(?:(?:current|open|staff|management|job|available) (?:openings|positions)|employment portal)$|\s*\((?:all(?: (?:postings|locations))?|temps?|secondary|salary|salaried|hourly|parent|select|amer|sales(?: support)?|[\w ]*\broles|\W*[A-Z]{2})\)$|\s*\[\d{4,}\]$|\s+minimal template$|\s+join us!?$|\s+professional opportunities$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+open application$|(?<=\w\.?)\s*[-;,]$/i;
+const NOISE = /\s+[-–|]\s+(?:come|join|grow|work)\b[^-–|]*!$|\s\d{9,}$|(?:\s*[-–|]\s*|\s+)(?:(?:current|open|staff|management|job|available) (?:openings|positions)|employment portal)$|\s*\((?:all(?: (?:postings|locations))?|temps?|secondary|salary|salaried|hourly|parent|select|amer|sales(?: support)?|[\w ]*\broles|\W*[A-Z]{2})\)$|\s*\[\d{4,}\]$|\s+minimal template$|\s+join us!?$|\s+professional opportunities$|\s+[-–|]\s+(?:[\w.'’&]+ ){1,3}website$|(?: (?:company|external|internal|corporate))?\s\(?website\)?$|\s+[-–]\s+(?:open application|attorneys|caregivers?|providers|all available roles|company set|(?:[\w-]+ )?parent(?: account)?)$|\s+atty$|-\s+main \w*page$|(?<=\w\.?)\s*[-;,]$/i;
 /** Which of a chain's stores: "The UPS Store #3814", "IHOP 3024 Bryan", "Precision Tune Auto Care - 2430 Tune Inc", "Cactus Jack's Auto - 2440 W Camelback RD". */
-const STORE_NUMBER = /\s+#\d{2,5}(?:, ?#\d{2,5})*$|(?<=^(?:IHOP|Dairy Queen))\s\d{3,5}\b|(?<=^Precision Tune Auto Care) - .*$|\s+-\s+\d{2,5} (?:[NSEW]\.? )?[\w. ]+ (?:rd|st|ave|blvd|fwy|hwy|dr|ln|pkwy|road|street|avenue)\.?$/i;
+const STORE_NUMBER = /\s+#\d{2,5}(?:, ?#\d{2,5})*$|(?<=^(?:IHOP|Dairy Queen))\s\d{3,5}\b|(?<=^(?:Precision Tune Auto Care|Aqua Tots Swim School)) - .*$|\s+-\s+\d{2,5} (?:[NSEW]\.? )?[\w. ]+ (?:rd|st|ave|blvd|fwy|hwy|dr|ln|pkwy|road|street|avenue)\.?$/i;
 /** "Big Horn Tire Inc - All Locations", "Opal Corporate Office", "The CJ Group (Formerly Cornwell Jackson)". */
 const WHOLE_CHAIN = /(?:\s*[-–|(]\s*|\s+)all locations\)?$|(?<!\bstreet)\s+corporate offices?$|(?:\s+[-–]\s+|(?<=^the .*) )home office$|(?<=\w{3}.*) headquarters$|\s*\(formerly [^()]+\)$/i;
 /** "Bronco Lube LLC dba jiffy lube southeast": the name on the door, which is the one people know. */
@@ -73,6 +73,7 @@ export function tidyCompany(raw: string, slug = '', board = ''): string {
     .replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize('NFKC')) // "Play\ufb02y": two letters printed as one, which no search finds
     .replace(/\s*\\+\/\s*/g, ' / ') // "VersiTech \/ Tonic": the slash as computer code writes it
     .replace(/^\d{5,6}(?:\s*-)?\s+(?=[A-Z])/, '') // Paylocity's own number: "149824 Golden Pond", "168636 - Stone Environmental"
+    .replace(/^[A-Z]\d{4} - (?=[A-Z])/, '') // "N9149 - The Maryland School for the Blind"
     .replace(/\b(Rent - a - Car|Harley - Davidson|Winston - Salem|Mercedes - Benz)\b/g, (n) => n.replace(/ - /g, '-'))
     .replace(STORE_NUMBER, '')
     .replace(/^join (?:the )?(?!the team|our team)(\S.*?) team!?$/i, '$1') // "Join the AVANT Team"
