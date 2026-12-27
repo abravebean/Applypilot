@@ -99,7 +99,7 @@ describe('easier to use', () => {
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-summary');
-    expect((await page.locator('.job-summary span').allTextContents()).join(' | ')).toMatch(/📍.*\|.*🗓️ Posted/);
+    expect((await page.locator('.job-summary span').allTextContents()).join(' | ')).toMatch(/[A-Z]{2}.*\| Posted/);
     expect(await page.locator('.job-actions a.btn.solid').textContent()).toMatch(/^Apply on /);
     expect(await page.locator('#to-lab').textContent()).toBe('Job fit report for this job');
     // No Chrome Web Store link in this build: no pitch for an extension nobody can install yet.

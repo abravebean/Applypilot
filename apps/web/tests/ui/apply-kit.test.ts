@@ -120,7 +120,7 @@ describe('time to apply', () => {
       expect(await page.locator('#sort').inputValue()).toBe('fast');
       await first.locator('.row-link').click();
       await page.locator('.job-summary').waitFor();
-      expect(await page.locator('.job-summary').textContent()).toContain('⚡ About 2 min, no account');
+      expect(await page.locator('.job-summary').textContent()).toContain('About 2 min, no account');
       expect(await overflowsX(page)).toBe(false);
       await clean();
     });
@@ -129,7 +129,7 @@ describe('time to apply', () => {
     await listReady(page);
     expect(await page.locator('#rows .row').first().textContent()).not.toContain('to apply');
     await page.locator('#rows .row-link').first().click();
-    expect(await page.locator('.job-summary').textContent()).toContain('⚡ Quick apply');
+    expect(await page.locator('.job-summary').textContent()).toContain('Quick apply');
     await clean();
   });
 });

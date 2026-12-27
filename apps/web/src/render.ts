@@ -57,7 +57,7 @@ export function rowHtml(j: Job, today: string, base: string, match?: { score: nu
   const acts = buttons
     ? `<span class="row-acts">${!state || state === 'saved' ? `<button type="button" class="row-act" data-save="${esc(j.id)}" aria-pressed="${state === 'saved'}" aria-label="Save ${esc(name)}" title="Save"${off}>${state === 'saved' ? '★' : '☆'}</button>` : ''}<button type="button" class="row-act" data-hide="${esc(j.id)}" aria-label="Not for me: hide ${esc(name)}" title="Not for me"${off}>✕</button></span>`
     : '';
-  return `<li class="row${buttons ? ' has-acts' : ''}"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
+  return `<li class="row f-${j.field}${buttons ? ' has-acts' : ''}"><a class="row-link" href="${base}job/?id=${esc(j.id)}">
 <span class="c-role">${logoBadge(j, base, !match)}<span class="role-text"><span class="title">${esc(j.title)}</span><span class="sub">${esc(FIELD_LABELS[j.field])}${mark}${why}${note}${minutes ? `<span class="time" title="${TIME_NOTE}">${minutesLabel(minutes)} to apply</span>` : ''}</span>${fit}${said}</span></span>
 <span class="c-company">${esc(j.company)}</span>
 <span class="c-loc">${esc(locationLabel(j, near?.place))}${near && near.miles >= 1 ? ` <span class="away">${Math.round(near.miles)} mi away</span>` : ''}${j.workplace !== 'onsite' && !/remote|hybrid/i.test(j.location) ? ` <span class="wp">${j.workplace === 'remote' ? 'Remote' : 'Hybrid'}</span>` : ''}</span>

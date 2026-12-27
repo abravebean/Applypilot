@@ -1,0 +1,18 @@
+/** The home page's tiles: eight kinds of work to start from, each with its own drawing and color (`--k-…` in style.css). */
+import type { Field } from '@applypilot/crawler/src/types.ts';
+
+/** Ink, paper and accents of the drawings. They stand on their own tile, which looks the same in the light and the dark. */
+const INK = '#1b1b1b';
+const drawing = (inner: string) => `<svg viewBox="0 0 200 150" aria-hidden="true" focusable="false">${inner}</svg>`;
+const keys = [0, 1, 2].map((r) => [0, 1, 2].map((c) => `<rect x="${68 + c * 23}" y="${58 + r * 26}" width="18" height="18" rx="3" fill="${c === 2 ? '#ef5b45' : '#fff'}"/>`).join('')).join('');
+
+export const KINDS: ReadonlyArray<{ field: Field; name: string; art: string }> = [
+  { field: 'healthcare', name: 'Healthcare', art: drawing(`<path d="M52 18v34c0 26 16 40 34 40s34-14 34-40V18" fill="none" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M86 92v12c0 22 14 34 32 34s34-14 34-36V88" fill="none" stroke="${INK}" stroke-width="10"/><circle cx="152" cy="72" r="20" fill="#fff" stroke="${INK}" stroke-width="8"/><path d="M42 16h20M110 16h20" stroke="#fff" stroke-width="14" stroke-linecap="round"/>`) },
+  { field: 'trades', name: 'Trades and warehouse', art: drawing(`<g transform="rotate(-38 100 75)"><rect x="52" y="62" width="112" height="26" rx="13" fill="${INK}"/><circle cx="46" cy="75" r="33" fill="${INK}"/><path d="M4 60h42v30H4z" fill="#f6b21b"/><circle cx="150" cy="75" r="7" fill="#f6b21b"/></g><path d="M126 98l20 12v23l-20 12-20-12v-23z" fill="#fff"/><circle cx="126" cy="121.500" r="10" fill="#f6b21b"/>`) },
+  { field: 'hospitality', name: 'Retail and food', art: drawing(`<path d="M40 60h92v44c0 20-14 34-34 34H74c-20 0-34-14-34-34z" fill="#fff"/><path d="M132 72h12a18 18 0 0 1 0 36h-12" fill="none" stroke="#fff" stroke-width="11"/><path d="M64 46c-10-12 8-18 0-32M88 46c-10-12 8-18 0-32M112 46c-10-12 8-18 0-32" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><rect x="26" y="136" width="124" height="9" rx="4" fill="${INK}"/>`) },
+  { field: 'sales', name: 'Sales', art: drawing(`<path d="M104 14h62a8 8 0 0 1 8 8v60l-66 62a10 10 0 0 1-14 0L42 92a10 10 0 0 1 0-14z" fill="${INK}"/><circle cx="148" cy="40" r="11" fill="#f7a8c4"/><path d="M126 76c-8-9-32-7-30 7 2 13 30 7 30 21 0 13-24 14-32 4M112 58v66" transform="rotate(4 110 90)" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`) },
+  { field: 'engineering', name: 'Engineering', art: drawing(`<path d="M30 104a70 66 0 0 1 140 0z" fill="#fff"/><path d="M84 32h32v52H84z" fill="#f6b21b"/><path d="M58 50v34M142 50v34" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><rect x="16" y="102" width="168" height="18" rx="9" fill="${INK}"/>`) },
+  { field: 'education', name: 'Education', art: drawing(`<path d="M100 48c-20-18-58-10-58 32 0 34 24 60 42 60 8 0 10-4 16-4s8 4 16 4c18 0 42-26 42-60 0-42-38-50-58-32z" fill="#e23d2d"/><path d="M100 48c0-14 4-24 14-34" fill="none" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M112 30c8-16 26-18 38-14-4 14-20 22-38 14z" fill="${INK}"/><path d="M60 78c0-12 6-18 14-20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>`) },
+  { field: 'finance', name: 'Finance', art: drawing(`<rect x="56" y="8" width="88" height="134" rx="10" fill="${INK}"/><rect x="68" y="20" width="64" height="26" fill="#c9d94a"/>${keys}`) },
+  { field: 'software', name: 'Software', art: drawing('<rect x="42" y="18" width="116" height="82" rx="8" fill="#5aa9e6"/><path d="M84 42 66 59l18 17M116 42l18 17-18 17" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 108h160l-12 22H32z" fill="#fff"/>') },
+];

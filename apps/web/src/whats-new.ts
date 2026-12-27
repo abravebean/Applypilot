@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-27',
     things: [
+      { title: 'A new look', text: 'Pick your kind of work from eight big tiles on the first page. Each job page wears the same colour.', link: '' },
       { title: 'Search a kind of work', text: 'Type “finance” or “marketing” and see every job of that kind, not only titles with the word.', link: '?q=finance' },
       { title: 'City and state in full', text: '“Finance jobs in Columbus, Ohio” now finds jobs in Columbus. Jobs only in your city come before ones listed everywhere.' },
       { title: 'School jobs', text: 'About 23,000 jobs at school districts: teachers, aides, nurses, bus drivers, cooks and office staff.', link: '?q=school' },
