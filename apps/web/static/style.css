@@ -1288,6 +1288,10 @@ p.browse-grid span { color: var(--ink-2); }
 .refer .lengths { margin-top: 10px; }
 
 /* One line of links under every page, and the small print below it. */
+/* Until a page's script has filled it, the footer waits below the screen instead of standing in the middle and jumping away. */
+:is(#job, #company):has(> .wait), #phone-root:has(> .phone-old) { min-height: 100vh; }
+/* These can stay short, so there it stands at the bottom of the screen from first to last. */
+#resume-root, #answers-root, #saved-root { min-height: calc(100vh - 290px); }
 .foot { margin-top: 56px; padding: 26px 0 22px; background: var(--surface); border-top: 1px solid var(--line); color: var(--ink-2); font-size: 14px; }
 .foot-in, .foot-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; }
 .foot-end { margin-top: 16px; font-size: 13px; }
@@ -1472,7 +1476,8 @@ body :is(.filters, .results-head, .state-pick) :is(*, .opt .n), .results-head { 
 .also b { color: var(--ink); }
 @media (min-width: 641px) { .fbtn[data-group=you] { margin-left: auto; } .simple .fbtn[data-group=you] { margin: 0; } }
 @media (pointer: coarse), (max-width: 640px) { :is(.pick-line, #quick, .searches, .also) .linkish { min-height: 44px; min-width: 40px; } .left-off a { padding: 12px 0; } }
-@media (max-width: 640px) { .also { order: 3; flex-basis: 100%; } .also:not(:has(> :not([hidden]))) { display: none; } }
+/* "so far, loading older ones…" wraps beside the order box instead of pushing it onto a line of its own. */
+@media (max-width: 640px) { .results-head #count { flex: 1 1 0; min-width: 0; } .also { order: 3; flex-basis: 100%; } .also:not(:has(> :not([hidden]))) { display: none; } /* "Clear all" is on its way: its line is kept free. */ body:not(.home, [data-ready]) .also { display: flex; min-height: 44px; } }
 /* A job in the list: its title, and everything else in one smaller size. */
 .row-link :is(.sub, .fit, .said, .c-company, .c-loc, .c-type, .c-posted, .c-pay), .row-link :is(.sub, .c-posted) * { font-size: 14px; }
 .left-links { list-style: none; padding: 0; } .left-links a { display: inline-block; padding: 10px 0; }
