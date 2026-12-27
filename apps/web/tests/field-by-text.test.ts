@@ -131,3 +131,19 @@ describe('jobs a school district files by kind', () => {
     ['Bus Driver', 'Transportation', fieldOf('Bus Driver')],
   ])('%s', (title, kind, field) => expect(at(title, kind)).toBe(field));
 });
+
+it('a technician of no named trade, and a registrar, belong to the hospital that hires them', () => {
+  type Kind = 'engineering' | 'education' | 'healthcare' | 'trades';
+  const job = (company: string, title: string, field: Kind) => ({ company, title, field });
+  const many = (company: string, field: Kind) => Array.from({ length: 19 }, () => job(company, 'Someone', field));
+  const lab = job('Acme Hospital', 'Pathology Technician', 'engineering');
+  const births = job('Acme Hospital', 'Vital Stats Registrar', 'education');
+  const stay = [
+    job('Acme Hospital', 'Biomedical Equipment Technician', 'engineering'),
+    job('Acme Hospital', 'Information Services Technician', 'engineering'),
+    job('Acme Hospital', 'Clinical Instructor', 'education'),
+    job('Acme College', 'Registrar', 'education'),
+    job('Acme Works', 'Process Technician', 'engineering'),
+  ];
+  expect([...fieldByEmployer([lab, births, ...stay, ...many('Acme Hospital', 'healthcare'), ...many('Acme College', 'education'), ...many('Acme Works', 'trades')], 4)]).toEqual([[lab, 'healthcare'], [births, 'admin']]);
+});

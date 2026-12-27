@@ -12,6 +12,7 @@ const READ: Array<[string, string[]]> = [
   ['Town and Country, MO', ['Town and Country, MO']],
   ['Offutt AFB, NE', ['Offutt AFB, NE']],
   ['Moon Twp, PA', ['Moon Township, PA']],
+  ['Palisades Pk, NJ', ['Palisades Park, NJ']],
   ['S. Plainfield, NJ', ['South Plainfield, NJ']],
   ['Mt Olive, NJ', ['Mount Olive, NJ']],
   ['South Austin, TX', ['Austin, TX']],

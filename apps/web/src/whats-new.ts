@@ -31,6 +31,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'USAJOBS resumes', text: 'A resume made on USAJOBS is now read right: title, employer, city and dates.', link: 'resume/' },
       { title: 'More resume styles read right', text: 'Marked headings, dates like “15 March 2021 – Till date” and jobs listed by client are now read right.', link: 'resume/' },
       { title: 'Fewer filled jobs', text: 'Jobs at the biggest chains, like Kroger and Macy’s, now leave the list the day after they are filled.' },
+      { title: 'School jobs near you', text: 'About 130 school jobs had half a town name, such as "Hill" for Chapel Hill. Now they show up near you.' },
       { title: 'School and town jobs', text: 'Superintendents, classroom aides, firefighters and 911 dispatchers are now under the right kind of work.' },
       { title: 'Similar jobs pay', text: 'What similar jobs pay is now by the hour for a job paid by the hour.' },
       { title: 'Links to closed jobs', text: 'An old link to a job now says which job closed, and shows open ones like it.' },

@@ -68,7 +68,7 @@ export const known = (city: string, state: string): boolean => {
 
 const SHORT: Array<[RegExp, string]> = [
   [/^N(?:o)?\.? (?=\p{Lu})/u, 'North '], [/^S(?:o)?\.? (?=\p{Lu})/u, 'South '], [/^E\.? (?=\p{Lu})/u, 'East '], [/^W\.? (?=\p{Lu})/u, 'West '], [/^Pt\.? (?=\p{Lu})/u, 'Port '],
-  [/ T(?:wp|WP)\.?$/, ' Township'], [/ Hts\.?$/, ' Heights'], [/ Bch\.?$/, ' Beach'], [/ Vlg\.?$/, ' Village'], [/^(St|Ft|Mt)\.(?=\p{Lu})/u, '$1. '],
+  [/ T(?:wp|WP)\.?$/, ' Township'], [/ Hts\.?$/, ' Heights'], [/ Bch\.?$/, ' Beach'], [/ Pk\.?$/, ' Park'], [/ Vlg\.?$/, ' Village'], [/^(St|Ft|Mt)\.(?=\p{Lu})/u, '$1. '],
 ];
 /** Many townships share a name, often far from the town of that name in the same state. */
 const TWO_OF_THEM = /^(?:washington|franklin|hanover|union|clinton|jackson|springfield|robinson|covington|fairfield|lawrence|liberty|hamilton|mansfield|monroe|greenwich|chester|chesterfield|oakland|waterford|oxford|harrison|perry|salem|lincoln|marion|center|green|berlin|middletown|wayne|warren|madison|jefferson|concord|plain|richland) township$/;

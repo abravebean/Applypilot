@@ -99,4 +99,7 @@ it.each([
   // Banks and colleges
   ['Member Care Advocate', 'support'], ['Credit Counselor', 'finance'], ['Student Teller', 'finance'], ['Lecturer of Finance', 'education'], ['Civil Engineer Instructor - Adjunct', 'education'],
   ['Instructional Specialist-CDL Program', 'education'], ['Senior Customer Success Manager, Axon 911', 'support'],
+  // Schools, food halls and factories
+  ['Noon Aide/Recess Monitor', 'education'], ['Playground Monitor', 'education'], ['Lead Line Cook - Warehouse Food Hall', 'hospitality'], ['Electrical Assembly & Wiring Associate', 'trades'], ['Electrical Foreperson', 'trades'],
+  ['Electrical Engineer', 'engineering'],
 ] as const)('%s is %s, as its employer means it', (title, field) => expect(fieldOf(title)).toBe(field));
