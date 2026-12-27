@@ -65,7 +65,7 @@ export interface LogoBoard {
 }
 
 /**
- * One board with a logo page for each company with a job on the site, those with the most jobs first. A board at a
+ * One board with a logo page for each company with a job on the site, those with the most jobs in the US or remote first. A board at a
  * time: keeping every job's text at once took over 4 GB and ended the step.
  */
 export async function boardOfCompany(store: FileStore, today: string): Promise<Map<string, LogoBoard>> {
@@ -74,8 +74,9 @@ export async function boardOfCompany(store: FileStore, today: string): Promise<M
     for (const j of b.jobs) {
       if (!isLive(j, today) || j.company === NO_NAME) continue;
       const known = boards.get(j.company);
-      if (known) known.jobs++;
-      else if (boardPage(b.seed, j.url)) boards.set(j.company, { board: b.key, seed: b.seed, job: j.url, jobs: 1 });
+      const here = j.country === 'intl' ? 0 : 1;
+      if (known) known.jobs += here;
+      else if (boardPage(b.seed, j.url)) boards.set(j.company, { board: b.key, seed: b.seed, job: j.url, jobs: here });
     }
   }
   return new Map([...boards].sort((a, b) => b[1].jobs - a[1].jobs).map(([c, { board, seed, job }]) => [c, { board, seed, job }]));

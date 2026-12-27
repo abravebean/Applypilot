@@ -8,7 +8,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
     day: '2026-12-27',
     things: [
       { title: 'A new look', text: 'Pick your kind of work from eight big tiles. Light blue, with far fewer words on every page.', link: '' },
-      { title: 'Company logos', text: 'Logos now show on job pages, and in the list when your resume is on.' },
+      { title: 'Company logos', text: 'Logos now show on job pages and in the list when your resume is on. More companies get one each day.' },
       { title: 'What a posting leaves out', text: 'Each job now says plainly when its posting doesn’t give the pay, job type or level.' },
       { title: 'Rank your search', text: 'Add your resume from the search results and come back to the same search, best matches first.' },
       { title: 'Search a kind of work', text: 'Type “finance” or “marketing” and see every job of that kind, not only titles with the word.', link: '?q=finance' },
