@@ -25,8 +25,8 @@ const POOL_MARK = /[-–—(|:]\s*(?:future (?:opportunit\w+|openings?|needs?|hi
 const LIST_TITLE = /\bposted to create (?:an? )?(?:\w+ )?pool\b|\b(?:position|eligibility|application) pool\b|\bpool\b[\s|(–-]*(?:for )?(?:the )?20\d\d|^\W*general (?:employment |job )?applications?\W*$|\b(?:recruiting|recruitment) purposes only\b|^\W*request for proposals\b/i;
 /** "Basic Application", "Subcontractor Application", "Police/Sheriff Department Application": a form with no job named. "Summer 2027 Intern Application" names one. */
 const FORM_TITLE = /^\W*(?:basic|international|subcontractor|internal|(?:[\w&().'/-]+ ){0,4}(?:crew|personnel|employee|department|training program|transition|teacher|farm|free)) applications?\W*$/i;
-/** "Volunteers for 2026-27 School Year", "Three (3) Baseball Volunteers": unpaid. Not "Director of Volunteers". */
-const VOLUNTEERS = /^\W*volunteers? for\b|^(?!.*\b(?:of|with|manager|coordinator|director)\b).*\bvolunteers\W*$/i;
+/** "Volunteers for 2026-27 School Year", "Three (3) Baseball Volunteers", "Board Member": unpaid. Not "Director of Volunteers". */
+const VOLUNTEERS = /^\W*(?:school )?board (?:of directors )?member(?: vacancy)?\W*$|^\W*board of directors(?: member)?\W*$|^\W*volunteers? for\b|^(?!.*\b(?:of|with|manager|coordinator|director)\b).*\bvolunteers\W*$/i;
 /** On a school district's board (AppliTrack) every pool is such a list: "Custodian (Pool)". A hospital's "Nurse (Pool)" is real work by the shift, and so is a school's swimming pool. */
 const SCHOOL_BOARD = /^\W*Kind of job: /;
 const SCHOOL_POOL = /^(?!.*\b(?:aquatics?|swim\w*|lifeguards?|per diem|pool (?:manager|supervisor|operator|attendant|aquatics|maintenance|technician|cashier|custodian)s?)\b).*\bpool\b/i;
