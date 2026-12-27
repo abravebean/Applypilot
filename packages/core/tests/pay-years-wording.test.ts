@@ -389,3 +389,14 @@ describe('years in unusual writing', () => {
     ['- 8-years’ experience developing test scripts', 8],
   ])('%s → %s', (text, want) => expect(extractYearsRequired(text)).toBe(want));
 });
+
+describe('pay a posting calls budgeted, or writes with a slash', () => {
+  it.each([
+    ['Compensation for the position is budgeted for $55,000 to $65,000', '55000-65000/year'],
+    ['Our budget for this role is $135,500 – $159,500 depending on experience.', '135500-159500/year'],
+    ['The budgeted pay for this position is $120,305-$165,000 per annum.', '120305-165000/year'],
+    ['Compensation of $71,000-$80,000/salary based on position', '71000-80000/year'],
+    ['You will manage a budget of $135,500 to $159,500.', ''],
+    ['Pay: $800-$1,000/shift', ''],
+  ])('%s → %s', (text, want) => expect(pay(text)).toBe(want));
+});

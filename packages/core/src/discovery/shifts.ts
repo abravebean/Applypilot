@@ -35,7 +35,19 @@ const MAYBE = /\b(?:(?:many|some|most) of our|abl(?:e|ility)|ability|willing\w*|
 const PAID_MORE = /\+ ?\$|\$ ?\d[\d.]*(?:\/hr|\/hour| per hour| an hour)? (?:extra|more|for|on|shift)/i;
 
 /** The line that names the job's hours: "Shift: Nights", "Work Schedule: Fri-Sun 7p-7a", "Hours - overnight". */
-const FIELD = /^\W*(?:(?:job|work|working|primary|scheduled|available|open|current|position|employee|assigned|typical|standard|weekly|the|our) )*(?:shifts?|schedule|hours|work days|days)(?: (?:type|available|availability|details|times?|schedule|hours|days|requirements?|needed|and schedule|\/ ?schedule))*(?: ?\([^)]{0,30}\))?\s*(?::|-|–|—|is\b|are\b)\s*(.{2,120})/i;
+const FIELD = /^\W*(?:(?:job|work|working|primary|scheduled|available|open|current|position|employee|assigned|typical|standard|weekly|the|our) )*(?:tour of duty|shifts?|schedule|hours|work days|days)(?: (?:type|available|availability|details|times?|schedule|hours|days|requirements?|needed|and schedule|\/ ?schedule))*(?: ?\([^)]{0,30}\))?\s*(?::|-|–|—|is\b|are\b)\s*(.{2,120})/i;
+/** What a line adds about weekends, days off or overtime, which must not hide its hours: "7pm-7:30am with rotating weekends", "(3 days on, 2 days off)". */
+const BY_THE_WAY = new RegExp(
+  [
+    String.raw`\((?=[^()\n]*(?:\$|overtime|\bOT\b|rotat|\bdays? (?:on|off)|weekend|weekly|bi-?weekly))(?![^()\n]*\d ?[ap]\.?m)[^()\n]*\)`,
+    String.raw`(?:[,;|–-] ?)?\b(?:(?:with|plus|and|working|including|to include|incl\.?|w\/) ?){0,2}(?:(?:off|some|rotating|alternating|occasional|every|other|third|3rd|2nd|4th|e\/o) ?){0,3}\b(?:weekends?|holidays?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b(?:,? ?(?:and|&|\/)? ?(?:some )?(?:weekends?|holidays?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b)*(?: (?:rotating|rotations?|required|off))*`,
+    String.raw`\b(?:consecutive )?days? off\b|\b\d days? on\b|\brotating (?=(?:over-?)?nights?\b|3rd|third)|\bvariable days\b|\bthree 12[- ]hour shifts\b`,
+    String.raw`\bmust be (?:available|able) to work(?= [^.;\n]{0,40}\d ?p\.?m)|\bbe willing to work(?= [^.;\n]{0,40}\d ?p\.?m)`,
+  ].join('|'),
+  'gi',
+);
+/** "6am-6pm or 6pm-6am", "2 PM to 10 PM": other hours beside the night ones. */
+const DAY_CLOCK = /\b\d{1,2}(?::\d\d)? ?[ap]?\.?m?\.? ?(?:-|–|—|to|until|till|thru|through) ?\d{1,2}(?::\d\d)? ?p\.?m?\b|\bdays?[- ]shift/i;
 /** The next field of a run-on line: "Shift: Day Weekend Requirement: As Needed". */
 const NEXT_FIELD = /\s+[A-Z][\w/]*(?: [A-Z][\w/]*){0,3}\s*:.*$/;
 
@@ -43,7 +55,7 @@ const NEXT_FIELD = /\s+[A-Z][\w/]*(?: [A-Z][\w/]*){0,3}\s*:.*$/;
 const AN_EVENING = /\b(?:[1-5](?:\.\d+)?|one|two|three|four|five) ?(?:hours?|hrs?) (?:per|a|each|every) night\b/gi;
 
 /** Late evening to morning: "11pm-7am", "7P-7:30A", "22:45-07:15", "10 PM to 6:30 AM". */
-const CLOCK = /(?:\b|(?<=\b(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day)?))(?:(?:6|7|8|9|10|11)(?::?[0-5]\d)? ?p\.?m?\.?|12(?::?[0-5]\d)? ?(?:a\.?m?\.?|midnight)|(?:18|19|20|21|22|23):?[0-5]\d) ?(?:-|–|—|to|until|till) ?(?:(?:0?[4-9]|10)(?::?[0-5]\d)? ?a\.?m?\b|0[5-9]:?[0-5]\d\b)/i;
+const CLOCK = /(?:\b|(?<=\b(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day)?))(?:(?:6|7|8|9|10|11)(?::?[0-5]\d)? ?p\.?m?\.?|12(?::?[0-5]\d)? ?(?:a\.?m?\.?|midnight)|(?:18|19|20|21|22|23):?[0-5]\d|5(?::?[0-5]\d)? ?p\.?m?\.?(?= ?(?:-|–|—|to|until|till|thru|through) ?5(?!\d))) ?(?:-|–|—|to|until|till|thru|through) ?(?:(?:0?[4-9]|10)(?::?[0-5]\d)? ?a\.?m?\b|0[5-9]:?[0-5]\d\b)/i;
 
 const NIGHT_SHIFT = /\b(?:over-?nights?|nights?|noc|graveyard|3rd|third)[- ](?:shifts?|position|schedule)\b|\b(?:days?|evenings?|swings?|2nd|second)(?: shifts?)? ?(?:,|&|and|or|\/)+ ?(?:and |or )?(?:over-?nights?|nights?|3rd|third) shifts?\b|\b(?:over-?nights?|nights?) ?(?:,|&|and|\/)+ ?(?:and |& )?weekends? shifts?\b/gi;
 const WEEKEND_SHIFT = new RegExp(String.raw`\bweekend(?:[- ](?:only|day|night|morning|evening|overnight|double|part[- ]time))*[- ](?:shifts?|position|package|program|warriors?|crew|schedule|option)\b|\b(?:only|just) (?:on )?weekends\b|\bweekends only\b|\bevery weekend\b|\bdouble weekends?\b`, 'gi');
@@ -81,7 +93,7 @@ export function shiftsOf(title: string, text: string): Shifts {
   const night = titled(title, NIGHT_TITLE, NOT_NIGHT_TITLE) || titled(title, CLOCK, NOT_NIGHT_TITLE);
   const weekend = titled(title, WEEKEND_TITLE, NOT_WEEKEND_TITLE) || (titled(title, ONE_WEEKEND_DAY, NOT_WEEKEND_TITLE) && !OTHER_DAY.test(title));
   const out = { night, weekend };
-  if ((night && weekend) || !/\b(?:nights?|over-?nights?|noc|grave|3rd|third|weekend|wknd|sat|sun|saturdays?|sundays?|[ap]\.?m?)\b|\d[ap]\b|\d:\d\d/i.test(text)) return out;
+  if ((night && weekend) || !/\b(?:nights?|over-?nights?|noc|grave|3rd|third|weekend|wknd|sat|sun|saturdays?|sundays?|[ap]\.?m?)\b|\d[ap]m?\b|\d:\d\d/i.test(text)) return out;
   // The title settles the hours it names; what the text lists beside them are the company's other shifts.
   const nightOpen = !night && !OTHER_SHIFT.test(title) && !(OTHER_HOURS.test(title) && /\bshift\b/i.test(title));
   const weekendOpen = !weekend && !WEEKDAYS.test(title) && !NOT_WEEKEND_TITLE.test(title) && !WEEKEND_TITLE.test(title);
@@ -92,18 +104,21 @@ export function shiftsOf(title: string, text: string): Shifts {
   }
   // Only weekend days are on the list.
   if (weekendOpen && days.size && [...days].every((d) => d === 'sat' || d === 'sun')) out.weekend = true;
+  const nightIn = (line: string): boolean => {
+    const field = FIELD.exec(line)?.[1]?.replace(NEXT_FIELD, '').replace(AN_EVENING, ' ');
+    const m = field ? NIGHT_FIELD.exec(field) : null;
+    if ((m && plainly(field!, m.index, m[0].length)) || saysShift(line, NIGHT_SHIFT)) return true;
+    const clock = CLOCK.exec(line);
+    return !!clock && plainly(line, clock.index, clock[0].length) && !/\b(?:open|store|quiet|noise|curfew|call|between)\b/i.test(line);
+  };
   for (const line of text.split('\n')) {
     if (out.night && out.weekend) break;
     const field = FIELD.exec(line)?.[1]?.replace(NEXT_FIELD, '').replace(AN_EVENING, ' ');
-    for (const [key, open, re, inField] of [['night', nightOpen, NIGHT_SHIFT, NIGHT_FIELD], ['weekend', weekendOpen, WEEKEND_SHIFT, WEEKEND_FIELD]] as const) {
-      if (!open || out[key]) continue;
-      const m = field ? inField.exec(field) : null;
-      if ((m && plainly(field!, m.index, m[0].length)) || saysShift(line, re) || (key === 'weekend' && WEEKEND_LINE.test(line) && plainly(line, 0, 1))) out[key] = true;
+    if (weekendOpen && !out.weekend) {
+      const m = field ? WEEKEND_FIELD.exec(field) : null;
+      if ((m && plainly(field!, m.index, m[0].length)) || saysShift(line, WEEKEND_SHIFT) || (WEEKEND_LINE.test(line) && plainly(line, 0, 1))) out.weekend = true;
     }
-    if (nightOpen && !out.night) {
-      const m = CLOCK.exec(line);
-      if (m && plainly(line, m.index, m[0].length) && !/\b(?:open|store|quiet|noise|curfew|call|between)\b/i.test(line)) out.night = true;
-    }
+    if (nightOpen && !out.night) out.night = nightIn(line) || (CLOCK.test(line) && !DAY_CLOCK.test(line) && nightIn(line.replace(BY_THE_WAY, ' ')));
   }
   return out;
 }

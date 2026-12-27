@@ -148,3 +148,23 @@ describe('a clearance or citizenship demand is told from a mention', () => {
     'US persons only (US citizens only)',
   ])('citizens only: %s', (text) => expect(residents(text)).toBe(false));
 });
+
+describe('a degree that stands in for experience, or experience that stands in for it', () => {
+  const asked = (text: string) => findBlockers(classifyLines(`Requirements\n${text}`), { requiresSponsorship: false }).some((b) => b.kind === 'degree');
+  it.each([
+    '- If substituting degree for experience, a minimum of 1 year of experience in the field',
+    "Bachelor's degree substitutes for required experience.",
+    "- Each higher-level related degree, ie, bachelor's or master's, may substitute for two years of related experience.",
+    "You can obtain a substitute teaching license with a bachelor's degree in any subject.",
+    "- Bachelor's degree (direct industry experience can be substituted)",
+    "- Bachelor's degree in a related field\n- Associate's degree with seven (7) years of clearly related experience may be considered",
+    "- Bachelor's degree in civil engineering\n- Candidates who do not meet the Education requirement may be considered if they have more relevant work experience",
+    "- Bachelor's degree in engineering\n- Relevant military, technical or operational experience may substitute for a formal engineering degree.",
+  ])('not asked: %s', (text) => expect(asked(text)).toBe(false));
+  it.each([
+    "- Bachelor's degree required\n- A master's degree may be substituted for one year of experience",
+    "- Bachelor's degree in accounting is required\nEducation, experience and tenure may be considered along with internal equity when job offers are extended",
+    '- BA/BS degree in architecture or related field (additional education may substitute for experience)',
+    "- Bachelor's degree in nursing required\n- Internship experience may be considered",
+  ])('still asked: %s', (text) => expect(asked(text)).toBe(true));
+});

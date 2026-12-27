@@ -45,6 +45,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'More jobs say their hours', text: 'About 2,800 more jobs now say full-time or part-time, read from lines like “24 hours per week” or “PRN”.', link: '?type=part' },
       { title: 'More entry-level jobs found', text: 'Jobs that call themselves entry level in their text are now listed that way: about 730 more.', link: '?level=entry' },
       { title: 'New grads under entry level', text: 'Jobs whose posting says new graduates may apply now show up when you pick entry level.', link: '?level=entry' },
+      { title: 'More night shifts found', text: 'About 190 more jobs now say they are night shifts, and 60 more show as partly from home.' },
       { title: 'Fewer jobs ask for years', text: 'About 2,800 jobs only prefer some experience. They no longer say they ask for it.' },
       { title: 'Full-time or part-time, you choose', text: 'About 3,300 jobs that offer both now show under both, so part-time seekers no longer miss them.', link: '?type=part' },
       { title: 'Part-time jobs easier to find', text: 'About 400 more jobs with “PT” in their title now show when you pick part-time.', link: '?type=part' },

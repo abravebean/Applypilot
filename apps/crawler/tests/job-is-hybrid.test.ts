@@ -47,3 +47,18 @@ it.each([
 it('a driver of hybrid cars does not work from home', () => {
   expect(settleWorkplace('Delivery Driver', 'This position will be hybrid in Plano, TX', 'onsite')).toBe('onsite');
 });
+
+it.each([
+  'Employees work onsite 4 days a week and 1 day remotely.',
+  'This role is based in our Brooklyn, NY office, requiring four days in the office and one day remote per week.',
+  'The schedule is Monday - Friday with 4 days onsite, 1 day remote.',
+  'We offer a working environment with three days in the office and up to two days at home.',
+  'Location: Onsite in Whippany, NJ, with the flexibility to work from home one day a week.',
+])('some days at home every week: %s', (line) => expect(settleWorkplace('Account Manager', `Acme is hiring.\n${line}\nRequirements`, 'onsite')).toBe('hybrid'));
+
+it.each([
+  'Will eventually move to 3 days onsite, 2 days remote.',
+  'Option to work remotely up to two days per week following a three-month probationary period.',
+  'Hybrid availability: 5 days/week in our office for the first 6 months; then 4 days in person and 1 day remote.',
+  'You may be eligible for the option to work remotely one day a week.',
+])('days at home only later or perhaps: %s', (line) => expect(settleWorkplace('Account Manager', `Acme is hiring.\n${line}\nRequirements`, 'onsite')).toBe('onsite'));
