@@ -44,11 +44,7 @@ export function payAnswer(job: Pick<Job, 'pay' | 'flags'>, typical: TypicalPay |
 }
 
 /** Beside the pay at the top of a job page. */
-export const PAY_CHECK_LABELS: Record<PayCheck, string> = { less: 'Pays less than most similar jobs', usual: 'Usual pay for similar jobs', more: 'Pays more than most similar jobs' };
+export const PAY_CHECK_LABELS: Record<PayCheck, string> = { less: 'Lower than similar jobs', usual: 'Usual pay', more: 'Higher than similar jobs' };
 
-/** Under "Similar jobs pay": where the figure is from, and how this job's pay compares. */
-export function payNote(typical: TypicalPay, check: PayCheck | null): string {
-  const from = `The middle half of the pay ${typical.companies} companies in ${typical.where} list for this title and level.`;
-  if (!check) return `${from} This job may pay more or less.`;
-  return `${from} ${{ less: 'This job pays less than most of them.', usual: 'This job is in that range.', more: 'This job pays more than most of them.' }[check]}`;
-}
+/** Under "Similar jobs pay": where the figure is from (the middle half of what they list). */
+export const payNote = (typical: TypicalPay): string => `From ${typical.companies} companies in ${typical.where}`;

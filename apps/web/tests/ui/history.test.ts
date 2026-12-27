@@ -26,7 +26,7 @@ describe('job page', () => {
     await store(page, { oldlisting1: { state: 'applied', day: '2026-12-05', job: { id: 'oldlisting1', title: 'Staff Accountant', company: 'Ledger & Company', location: 'Tucson, AZ' } } });
     await page.reload();
     await page.waitForSelector('.before + .job-actions');
-    expect(await page.textContent('.before')).toBe('You may have applied to this already. My jobs has the same title at Ledger & Co: Staff Accountant, Tucson, AZ (Dec 5). Check that it’s a different opening before you apply again.');
+    expect(await page.textContent('.before')).toBe('You may have applied to this already. Staff Accountant, Tucson, AZ (Dec 5)');
     expect(await page.locator('.before a').getAttribute('href')).toBe('/job/?id=oldlisting1');
     // It informs; applying stays one tap away.
     expect(await page.locator('.job-actions a.btn.solid').isVisible()).toBe(true);
@@ -41,7 +41,7 @@ describe('job page', () => {
     await store(page, { oldlisting1: { state: 'closed', day: '2026-12-09', applied: '2026-12-01', job: { id: 'oldlisting1', title: '<b>Teacher</b>', company: 'Ledger & Co', location: '' } } });
     await page.goto(`${base()}/job/?id=${id}`);
     await page.waitForSelector('.before');
-    expect(await page.textContent('.before')).toBe('You’ve applied at Ledger & Co before: <b>Teacher</b> (Dec 1).');
+    expect(await page.textContent('.before')).toBe('You applied here before: <b>Teacher</b> (Dec 1)');
     await page.click('#refer summary');
     await page.click('[data-reader="friend"]');
     const link = page.locator('#refer a:visible');
@@ -62,7 +62,7 @@ describe('My jobs', () => {
     await page.goto(`${base()}/saved/`);
     await page.waitForSelector('.gone');
     expect(await page.locator('.gone').count()).toBe(1);
-    expect(await page.textContent('[data-li="closed0001"] .gone')).toBe('No longer listed: closed, or posted over 60 days ago. Check the company’s page · Similar jobs');
+    expect(await page.textContent('[data-li="closed0001"] .gone')).toBe('No longer listed. Check · Similar jobs');
     // The host never learns which jobs are saved here.
     expect(requests.filter((u) => u.includes('/d/'))).toEqual([]);
     expect(await a11y(page)).toEqual([]);
@@ -103,6 +103,7 @@ describe('My jobs', () => {
     await page.reload();
     expect(await page.textContent('.results')).toContain('0 of 10 applications led to an interview (0%). Recent ones may still be waiting for a reply.');
     await page.click('[data-move="interview"][data-id="listing700"]');
+    await page.click('[data-li="listing700"] .notes summary');
     await page.click('[data-move="closed"][data-id="listing700"]');
     expect(await page.textContent('.results')).toContain('1 of 10 applications led to an interview (10%).');
     expect(await page.locator('.results-list li').allTextContents()).toEqual(['Baker: 1 of 5 (20%)', 'Line Cook: 0 of 5 (0%)']);

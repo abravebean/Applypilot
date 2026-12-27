@@ -37,8 +37,7 @@ describe('is this pay usual?', () => {
   });
 
   it('says where the figure is from', () => {
-    expect(payNote(typical(), 'less')).toBe('The middle half of the pay 12 companies in Texas list for this title and level. This job pays less than most of them.');
-    expect(payNote(typical(), null)).toContain('This job may pay more or less.');
+    expect(payNote(typical())).toBe('From 12 companies in Texas');
   });
 });
 

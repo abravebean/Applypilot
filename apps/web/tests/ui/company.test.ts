@@ -26,13 +26,13 @@ describe('company page', () => {
     await clean();
   });
 
-  it('counts old postings and says why that can be normal', async () => {
+  it('counts old postings and says which to start with', async () => {
     const { page, clean } = await open(browser, url('Ledger & Co'));
     const box = page.locator('section:has(#age-h)');
     await box.waitFor();
     const text = (await box.textContent())!;
-    expect(text).toContain('8 jobs on its own job page were posted over 60 days ago');
-    expect(text).toContain('this can be normal');
+    expect(text).toContain('8 jobs over 60 days old');
+    expect(text).toContain('Apply to the newest first.');
     expect(await page.locator('.facts').textContent()).toMatch(/Usual pay/);
     await clean();
   });

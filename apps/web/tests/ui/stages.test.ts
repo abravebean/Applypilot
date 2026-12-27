@@ -69,6 +69,7 @@ describe('My jobs, after applying', () => {
     const { page, clean } = await open(browser, '/saved/');
     await seed(page);
     await page.reload();
+    await page.click('[data-li="f6g7h8i9j0"] .notes summary');
     await page.click('[data-move="closed"][data-id="f6g7h8i9j0"]');
     // The way forward: open jobs with the same role, without the seniority or level.
     expect(await page.locator('.moved a').getAttribute('href')).toBe('/?role=Line%20Cook&sort=new');
@@ -99,6 +100,7 @@ describe('My jobs, after applying', () => {
     const { page, clean } = await open(browser, '/saved/');
     await seed(page);
     await page.reload();
+    await page.click('[data-li="f6g7h8i9j0"] .notes summary');
     await page.click('[data-move="closed"][data-id="f6g7h8i9j0"]');
     // Its row is folded away, so the keyboard goes to Undo.
     expect(await page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset.undo)).toBe('');
@@ -181,6 +183,7 @@ describe('My jobs, after applying', () => {
     await page.click('[data-move="interview"][data-id="a1b2c3d4e5"]');
     await page.click('[data-thanks="a1b2c3d4e5"]');
     await page.fill('.follow-box textarea', 'Thank you for showing me the kitchen.');
+    await page.click('[data-li="f6g7h8i9j0"] .notes summary');
     await page.click('[data-move="closed"][data-id="f6g7h8i9j0"]');
     await page.click('.past summary');
     // The note they were writing is still there after another job moved.

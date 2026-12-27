@@ -231,7 +231,7 @@ describe('jobs site in a browser', () => {
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
     const shown = await page.locator('.tailored').textContent();
     // Fit reasons and gaps, worked out in this browser.
-    expect(await page.locator('.ok-list').textContent()).toContain('Your resume names');
+    expect(await page.locator('.fit-lines').textContent()).toMatch(/\d+ of \d+ skills match/);
     // A posting with a clearance and no sponsorship: quoted, and compared with the resume.
     await page.goto(`${base}/?q=cleared`);
     await page.locator('.row-link').first().click();
@@ -241,7 +241,7 @@ describe('jobs site in a browser', () => {
     expect(checks).toContain('Active Secret clearance required');
     expect(checks).toContain('Your resume doesn’t mention one.');
     expect(checks).toContain('won’t sponsor a work visa');
-    expect(await page.locator('.gap-list').textContent()).toContain('python');
+    expect(await page.locator('.fit-lines').textContent()).toContain('python');
     expect(shown).toContain('Kept BLS and ACLS current and charted in Epic');
     expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
     expect(requests.every((u) => u.startsWith(base))).toBe(true);

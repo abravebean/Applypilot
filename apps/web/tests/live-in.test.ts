@@ -245,7 +245,7 @@ describe('on the site', () => {
     expect(shutOut(ohio, me)).toBe(true);
     expect(shutOut(ohio, { ...me, states: ['OH'] })).toBe(false);
     expect(shutOut(ohio, { ...me, states: [] })).toBe(false);
-    expect(fitReport(ohio, null, me).gaps).toContain('Remote, but only for people living in Michigan or Ohio');
+    expect(fitReport(ohio, null, me).gaps).toContain('Remote, but only in Michigan or Ohio');
   });
   it('a board’s own state stands, and other work is left as it was', () => {
     expect(toJob(raw('You must live in Ohio.', { locations: ['Remote, Texas'] }), today).states).toEqual(['TX']);

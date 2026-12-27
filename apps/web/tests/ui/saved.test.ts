@@ -39,6 +39,7 @@ describe('saved jobs', () => {
     await page.click('[data-move="interview"][data-id="a1b2c3d4e5"]');
     expect(await page.locator('h2').allTextContents()).toEqual(['Interview 1', 'Applied 1']);
     expect(await page.textContent('.stages')).toBe('Saved 0 → Applied 1 → Interview 1');
+    await page.click('[data-li="f6g7h8i9j0"] .notes summary');
     await page.click('[data-remove="f6g7h8i9j0"]');
     expect(await page.locator('.tracked li').count()).toBe(1);
     expect(await page.locator('.tracked li a').getAttribute('href')).toBe('/job/?id=a1b2c3d4e5');

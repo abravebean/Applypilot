@@ -105,15 +105,14 @@ describe('edge cases', () => {
     await clean();
   });
 
-  it('with a resume, the job page shows a recruiter scan for the exact role title', async () => {
+  it('with a resume, the job page says in the fit when the job’s title isn’t on it', async () => {
     const { page, clean } = await open(browser, '');
     await addResume(page);
-    await page.goto(`${base()}/`);
+    await page.goto(`${base()}/?q=warehouse`);
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
-    expect(await page.locator('.ats-box .ats li').count()).toBe(1); // the title; the company only when the resume names it
-    expect(await page.locator('.ats-box').textContent()).toMatch(/Role title|exact title/);
+    expect(await page.locator('.fit-lines .no').allTextContents()).toContainEqual(expect.stringMatching(/^Job title not on your resume: /));
     await clean();
   });
 
@@ -291,6 +290,7 @@ describe('edge cases', () => {
     await page.locator('.row-link').first().click();
     await page.click('[data-track=saved]');
     await page.goto(`${base()}/saved/`);
+    await page.click('.notes summary');
     await page.locator('[data-remove]').click();
     expect(await page.locator('#saved-root').textContent()).toContain('Nothing saved yet');
     await clean();

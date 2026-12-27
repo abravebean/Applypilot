@@ -157,18 +157,18 @@ describe('the fit report and licenses', () => {
 
   it('a missing license or certification leads, apart from other skills', () => {
     const r = fitReport(nurseJob, posting, profile({ titles: ['Caregiver'], skillItems: ['Wound care'], skills: ['wound care'] }));
-    const first = r.gaps.findIndex((g) => g.startsWith('Asks for a license or certification your resume doesn’t name: '));
-    expect(r.gaps[first]).toBe('Asks for a license or certification your resume doesn’t name: bls, driver\'s license, rn');
+    const first = r.gaps.findIndex((g) => g.startsWith('License or certification not on your resume: '));
+    expect(r.gaps[first]).toBe('License or certification not on your resume: bls, driver\'s license, rn');
     expect(first).toBe(0);
     // Seven asks: the title's home health, then RN, BLS, wound care, a driver's license, bilingual, Spanish.
-    expect(r.reasons).toContain('Your resume names 1 of 7 skills it asks for: wound care');
-    expect(r.gaps).toContain('Nice-to-haves your resume doesn’t name: bilingual, spanish');
+    expect(r.reasons).toContain('1 of 7 skills match');
+    expect(r.gaps).toContain('Nice to have: bilingual, spanish');
   });
 
-  it('a license that includes the one asked for counts, and says which the resume names', () => {
+  it('a license that includes the one asked for counts', () => {
     const trucking = job({ title: 'Team Member', field: 'operations' });
     const r = fitReport(trucking, 'Requirements:\n- CDL required', profile({ skillItems: ['Class A CDL'], skills: ['cdl class a'] }));
-    expect(r.reasons).toContain('Your resume names 1 of 1 skills it asks for: cdl (from cdl class a)');
+    expect(r.reasons).toContain('1 of 1 skills match');
     expect(r.gaps.some((g) => g.includes('license or certification'))).toBe(false);
   });
 

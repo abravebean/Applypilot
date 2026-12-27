@@ -3,18 +3,16 @@ import { explainWords } from '../job-words.ts';
 
 let n = 0;
 
-function mark(el: Element, used: Set<string>): number {
+function mark(el: Element, used: Set<string>): void {
   const texts: Text[] = [];
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) texts.push(walk.currentNode as Text);
-  let found = 0;
   for (const t of texts) {
     const pieces = explainWords(t.data, used);
     if (pieces.every((p) => typeof p === 'string')) continue;
     t.replaceWith(
       ...pieces.map((p) => {
         if (typeof p === 'string') return p;
-        found++;
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'word';
@@ -25,24 +23,16 @@ function mark(el: Element, used: Set<string>): number {
       }),
     );
   }
-  return found;
 }
 
-/** Marks the words on a job page that was just drawn, and says once that they can be tapped. */
+/** Marks the words on a job page that was just drawn. */
 export function setupWords(root: HTMLElement): void {
   const used = new Set<string>();
   const title = root.querySelector('h1');
   const desc = root.querySelector('.desc');
   if (title) mark(title, used);
   // Headings stay plain: a button in one reads as a link to somewhere.
-  let found = 0;
-  for (const el of desc?.querySelectorAll('p, li') ?? []) found += mark(el, used);
-  if (found) {
-    const hint = document.createElement('p');
-    hint.className = 'word-hint muted small';
-    hint.textContent = 'Tap a dotted word to see what it means.';
-    desc!.before(hint);
-  }
+  for (const el of desc?.querySelectorAll('p, li') ?? []) mark(el, used);
   for (const b of root.querySelectorAll<HTMLButtonElement>('.word')) b.addEventListener('click', () => toggle(b));
 }
 

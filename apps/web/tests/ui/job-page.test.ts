@@ -22,15 +22,15 @@ describe('job page', () => {
     const facts = Object.fromEntries(
       await page.locator('.facts > div').evaluateAll((els) => els.map((e) => [e.querySelector('dt')!.textContent, e.querySelector('dd')!.textContent])),
     );
-    expect(facts).toMatchObject({ Location: 'Phoenix, AZ', Pay: '$65k - $80kAbout $31 to $38 an hour at 40 hours a week.', Field: 'Finance & accounting' });
+    expect(facts).toMatchObject({ Location: 'Phoenix, AZ', Pay: '$65k - $80kAbout $31 to $38 an hour' });
     expect(await page.locator('.desc').textContent()).toContain('QuickBooks');
     expect(await page.locator('[data-more]').textContent()).toBe('More Staff Accountant jobs near Phoenix, AZ →');
     const apply = page.locator('.job-actions a.btn.solid');
     expect(await apply.getAttribute('href')).toBe('https://apply.workable.com/ledger/j/acct');
     expect(await apply.getAttribute('target')).toBe('_blank');
     expect(await apply.getAttribute('rel')).toContain('noopener');
-    // Next to Apply: it's the company's own posting, and what a real employer never asks.
-    expect(await page.locator('.job-actions + .trust-line').textContent()).toMatch(/apply directly with Ledger.*never asks you to pay/);
+    // Next to Apply: it's the company's own posting, and no job costs money.
+    expect(await page.locator('.job-actions + .trust-line').textContent()).toMatch(/apply directly with Ledger.*Never pay to get a job/);
     // The breadcrumb goes back to the list; the company link opens the company's page.
     await page.click('.lede a');
     await page.waitForSelector('text=See all 4 jobs');
@@ -133,17 +133,17 @@ describe('job page', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toContain('Remote, if you live in Michigan or Ohio');
-    expect(await page.locator('.facts').textContent()).toContain('The posting says you have to live in Michigan or Ohio.');
+    expect(await page.locator('.facts').textContent()).toContain('You must live in Michigan or Ohio');
     over = { ...over, states: ['CO', 'IN', 'MI', 'OH'], locations: ['Remote in 4 states only'] };
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toContain('Remote, if you live in one of 4 states');
-    expect(await page.locator('.facts').textContent()).toContain('you have to live in Colorado, Indiana, Michigan or Ohio.');
+    expect(await page.locator('.facts').textContent()).toContain('You must live in Colorado, Indiana, Michigan or Ohio');
     over = { ...over, states: Object.keys(STATE_NAMES).filter((s) => s !== 'CA' && s !== 'NY'), locations: ['Remote, not in California or New York'] };
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toContain('Remote, not in California or New York');
-    expect(await page.locator('.facts').textContent()).toContain('The posting says they don’t hire in California or New York.');
+    expect(await page.locator('.facts').textContent()).toContain('Not hiring in California or New York');
     for (const [locations, says] of [[['Atlanta, GA', 'Macon, GA'], 'Remote · Atlanta, GA +1'], [['Remote (United States)'], 'Remote'], [['United States'], 'Remote']] as const) {
       over = { ...over, states: [], locations, flags: 0 };
       await page.reload();
@@ -224,7 +224,7 @@ describe('job page', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toMatch(/\$90k - \$130k \(commission only\)/);
-    expect(await page.locator('.facts').textContent()).toContain('all commission');
+    expect(await page.locator('.facts').textContent()).toContain('All commission');
     over = { ...over, pay: null };
     await page.reload();
     await page.waitForSelector('.job-actions');
@@ -233,17 +233,17 @@ describe('job page', () => {
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.job-summary').textContent()).toMatch(/\$150k - \$600k \(not all base pay\)/);
-    expect(await page.locator('.facts').textContent()).toContain('Ask what the base pay is');
+    expect(await page.locator('.facts').textContent()).toContain('Ask for the base pay');
     over = { description: 'Base salary plus commission.', pay: null };
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.facts').textContent()).not.toMatch(/commission/i);
-    expect(await page.locator('main').textContent()).not.toMatch(/may not start|Independent contractor/);
+    expect(await page.locator('main').textContent()).not.toMatch(/may not start|Contractor \(1099\)/);
     over = { description: 'This position is contingent upon contract award.\nThis is a 1099 independent contractor role.', pay: null };
     await page.reload();
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.before').textContent()).toContain('This job may not start.');
-    expect(await page.locator('.facts').textContent()).toContain('Independent contractor (1099)');
+    expect(await page.locator('.facts').textContent()).toContain('Contractor (1099)');
     expect(await page.locator('.facts').textContent()).not.toContain('Also asked');
     over = { description: 'Fix trucks.\n- Must have own tools\n- Reliable personal vehicle required', pay: null };
     await page.reload();
@@ -275,7 +275,7 @@ describe('job page', () => {
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
     const facts = page.locator('.facts');
-    expect(await facts.textContent()).toMatch(/PayNot listedSimilar jobs pay\$52k - \$68kThe middle half of the pay 12 companies in Washington list/);
+    expect(await facts.textContent()).toMatch(/PayNot listedSimilar jobs pay\$52k - \$68kFrom 12 companies in Washington/);
     expect(await page.locator('.job-summary').textContent()).toContain('Pay not listed');
     // The box people stop at: a sentence from what similar jobs list, theirs to copy or change.
     await page.click('#kit-open');
@@ -294,8 +294,8 @@ describe('job page', () => {
     await changeJobs(page, () => ({ pay: { min: 40_000, max: 44_000, period: 'year' }, flags: 0, typical: { min: 52_000, max: 68_000, period: 'year', companies, where: 'Washington' } }));
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
-    expect(await page.locator('.pay-check').textContent()).toBe('Pays less than most similar jobs');
-    expect(await page.locator('#similar-pay').textContent()).toContain('This job pays less than most of them.');
+    expect(await page.locator('.pay-check').textContent()).toBe('Lower than similar jobs');
+    expect(await page.locator('#similar-pay').textContent()).toContain('From 12 companies in Washington');
     expect(await a11y(page)).toEqual([]);
     companies = 6;
     await page.reload();
@@ -312,7 +312,6 @@ describe('job page', () => {
     await page.waitForSelector('.job-actions');
     expect(await page.locator('.word').allTextContents()).toEqual(['PRN', 'HIPAA', 'non-exempt']);
     expect(await page.textContent('h1')).toBe('Teacher (PRN)');
-    expect(await page.locator('.word-hint').count()).toBe(1);
     const word = page.locator('.word', { hasText: 'HIPAA' });
     await word.focus();
     await page.keyboard.press('Enter');

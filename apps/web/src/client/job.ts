@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
-import { atsScan, canUnpack, closedStates, companyUrl, dataUrl, esc, extensionFills, fetchAgain, FIELD_LABELS, FLAG, formatPay, fromPack, inWords, OFFER, OFFER_LABELS, offersIn, onUsajobs, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
+import { atsScan, canUnpack, closedStates, companyUrl, dataUrl, esc, extensionFills, fetchAgain, FLAG, formatPay, fromPack, inWords, OFFER, OFFER_LABELS, offersIn, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -259,23 +259,22 @@ function extensionBox(d: Detail): string {
   // Phones can't add the extension; the Fill bookmark does the same there.
   if (matchMedia('(pointer: coarse) and (max-width: 640px)').matches)
     return `<section class="match-box" data-ext="phone" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
-<p class="small">On your phone, a bookmark fills most forms from your answers. You check and submit.</p><p><a class="btn ghost" href="${base}phone/">Set up Fill on my phone</a></p></section>`;
+<p class="small">A bookmark fills most forms. You check and submit.</p><p><a class="btn ghost" href="${base}phone/">Set up Fill on my phone</a></p></section>`;
   if (!from)
-    return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Scan this posting against your resume</h2>
-<p class="small">Our free Chrome extension scores your resume against any job page you open and lists the missing keywords. It can fill in the form too, for you to check and submit. <a href="${base}extension/">About the extension</a>${add}</p></section>`;
+    return `<section class="match-box" data-ext="off" aria-labelledby="scan-h"><h2 id="scan-h">Try the Chrome extension</h2>
+<p class="small">It checks your resume on any job page, free. <a href="${base}extension/">See how</a>${add}</p></section>`;
   return `<section class="match-box" aria-labelledby="ext-h"><h2 id="ext-h">Fill the application</h2>
-<div data-ext="on" hidden><p class="small">Opens ${esc(whose(d.company))} form, fills in your answers and attaches a resume made for this job. You check it and press Submit.</p>${from === 'popup' ? `
+<div data-ext="on" hidden><p class="small">Fills ${esc(whose(d.company))} form with your answers and a resume for this job. You press Submit.</p>${from === 'popup' ? `
 <p class="small">On the company’s page, press the Fill button if you see it. If not, click the ApplyPilot icon in Chrome’s toolbar and press <strong>Fill this form</strong>.</p>` : ''}
 <button class="btn solid" type="button" data-applypilot-fill="${esc(id)}"${rest.length ? ` data-applypilot-next="${esc(rest.join(','))}"` : ''}>Fill with extension</button>${rest.length ? `
 <p class="small muted">After you submit, press “I submitted it, next job” on the form. Your next saved job opens there.</p>` : ''}
 <p class="small muted" data-applypilot-status role="status" aria-live="polite"></p></div>
-<div data-ext="off"><p class="small">Our Chrome extension fills in this form and attaches a resume made for this job. You check it and submit. <a href="${base}extension/">About the extension</a>${add}</p></div></section>`;
+<div data-ext="off"><p class="small">Our free Chrome extension fills this form. You check and submit. <a href="${base}extension/">See how</a>${add}</p></div></section>`;
 }
 
 function showExtension() {
   const on = document.documentElement.dataset['applypilotExtension'] === '1';
   for (const el of root.querySelectorAll<HTMLElement>('[data-ext]')) el.hidden = (el.dataset['ext'] === 'on') !== on;
-  for (const el of root.querySelectorAll<HTMLElement>('[data-ext-hint]')) el.hidden = on;
 }
 document.addEventListener('applypilot-extension', showExtension);
 // The extension says this job was recorded as submitted on the company's form: My jobs and the list say so too.
@@ -301,7 +300,7 @@ function checksBox(d: Detail): string {
   if (!checks.length) return '';
   return `<section class="match-box checks" aria-labelledby="checks-h"><h2 id="checks-h">Check before you apply</h2><ul class="fit-list">${checks
     .map((c) => `<li><strong>${esc(c.title)}</strong><q class="quote">${esc(c.evidence)}</q>${c.you ? `<span class="muted">${esc(c.you)}</span>` : ''}</li>`)
-    .join('')}</ul><p class="muted small">Quoted from the posting. Read the full posting to be sure.</p></section>`;
+    .join('')}</ul></section>`;
 }
 
 /** The resume as one text, projects included: what the keyword scan reads. */
@@ -312,7 +311,7 @@ function resumeText(): string {
 }
 
 /** Keywords shown before "more": a long posting can name fifty. */
-const KW_FIRST = 12;
+const KW_FIRST = 6;
 const kwChip = (w: string) => `<li><button type="button" class="chip miss" data-kw="${esc(w)}">+ ${esc(w)}</button></li>`;
 const tone = (score: number) => (score >= 70 ? 'hi' : score >= 50 ? 'mid' : 'lo');
 
@@ -325,22 +324,21 @@ function keywordsBox(d: Detail): string {
   const text = resumeText();
   if (!text || !d.description) return '';
   const k = keywordScan(text, d.description, d.title, d.company);
-  return `<section class="match-box kw-box" aria-labelledby="kw-h"><h2 id="kw-h">Missing keywords <span class="muted small">${k.matched.length} of ${k.matched.length + k.missing.length} on your resume</span></h2>
-${k.missing.length ? `<p class="small">Tap one you really have to add it to your resume.</p><ul class="chips">${k.missing.slice(0, KW_FIRST).map(kwChip).join('')}</ul>${k.missing.length > KW_FIRST ? `<details class="kw-more"><summary>${k.missing.length - KW_FIRST} more</summary><ul class="chips">${k.missing.slice(KW_FIRST).map(kwChip).join('')}</ul></details>` : ''}` : '<p class="okline small">Every keyword the posting names is on your resume.</p>'}
+  return `<section class="match-box kw-box" aria-labelledby="kw-h"><h2 id="kw-h">Missing keywords</h2>
+${k.missing.length ? `<p class="small">Tap one only if you really have it.</p><ul class="chips">${k.missing.slice(0, KW_FIRST).map(kwChip).join('')}</ul>${k.missing.length > KW_FIRST ? `<details class="kw-more"><summary>${k.missing.length - KW_FIRST} more</summary><ul class="chips">${k.missing.slice(KW_FIRST).map(kwChip).join('')}</ul></details>` : ''}` : '<p class="okline small">None. Your resume has them all.</p>'}
 <form class="kw-add" id="kw-form" hidden><p class="small"><strong>Where did you use <span id="kw-name"></span>?</strong></p>
 <label class="sr" for="kw-where">Where</label><select id="kw-where"></select>
 <label class="sr" for="kw-line">Line for your resume</label><input id="kw-line" type="text" autocomplete="off"><div id="kw-ex" class="kw-ex"></div>
 <p><button class="btn solid small" type="submit">Add to my resume</button> <button class="btn ghost small" type="button" id="kw-cancel">Cancel</button></p></form>
-<p class="muted small" id="kw-note" role="status" aria-live="polite">${k.matched.length ? `On your resume: ${k.matched.map(esc).join(', ')}` : ''}</p></section>`;
+<p class="muted small" id="kw-note" role="status" aria-live="polite"></p></section>`;
 }
 
-/** Recruiter-style scan, in this browser only: does the resume name this exact role title? The company is named only when it is there: nobody lists the place they are applying to. */
-function atsBox(d: Detail): string {
+/** Recruiters often search by job title, so a resume without this one says so. In this browser only. */
+function titleGapOf(d: Detail): string[] {
   const f = resumeFacts();
-  if (!f) return '';
-  const { title, company } = atsScan(f.text, d.title, d.company);
-  const li = (ok: boolean | 'mid', what: string) => `<li class="${ok === true ? 'ok' : ok ? 'mid' : 'no'}">${ok === true ? '✓' : ok ? '≈' : '✗'} ${what}</li>`;
-  return `<section class="match-box ats-box" aria-labelledby="ats-h"><h2 id="ats-h">Recruiter scan</h2><ul class="ats">${li(title.found === 'exact' || (title.found === 'role' && 'mid'), title.found === 'exact' ? `Role title “${esc(title.text)}” is on your resume` : title.found === 'role' ? `Has “${esc(title.role)}”, not the exact title “${esc(title.text)}”` : `Role title “${esc(title.text)}” isn’t on your resume`)}${company.found ? li(true, `Company “${esc(company.text)}” is on your resume`) : ''}</ul>${title.found === 'exact' ? '' : '<p class="muted small">Recruiters often search by job title. Add it to your summary, only where true.</p>'}</section>`;
+  if (!f) return [];
+  const { title } = atsScan(f.text, d.title, d.company);
+  return title.found !== 'no' ? [] : [`Job title not on your resume: ${title.text}`];
 }
 
 /** Interview practice: open when the job is marked Interview, folded otherwise. Built here; nothing is stored. */
@@ -457,8 +455,8 @@ function beforeHtml(d: Detail): string {
   const { same, others } = appliedBefore(getTracked(), d);
   const link = (t: Tracked) => `<a href="${base}${t.job.own ? 'saved/' : `job/?id=${encodeURIComponent(t.job.id)}`}">${esc(t.job.title)}</a>${t.job.location ? `, ${esc(t.job.location)}` : ''} (${esc(monthDay(t.applied ?? t.day))})`;
   if (same.length)
-    return `<p class="before before-same"><strong>You may have applied to this already.</strong> My jobs has the same title at ${esc(d.company)}: ${link(same[0]!)}. Check that it’s a different opening before you apply again.</p>`;
-  if (others.length) return `<p class="before small">You’ve applied at ${esc(d.company)} before: ${others.slice(0, 3).map(link).join(' · ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}.</p>`;
+    return `<p class="before before-same"><strong>You may have applied to this already.</strong> ${link(same[0]!)}</p>`;
+  if (others.length) return `<p class="before small">You applied here before: ${link(others[0]!)}${others.length > 1 ? ` <a href="${base}saved/">and ${others.length - 1} more</a>` : ''}</p>`;
   return '';
 }
 
@@ -554,27 +552,25 @@ function render(d: Detail) {
   const applyBy = last && last >= day ? new Date(`${last}T12:00:00Z`) : null;
   const byDay = (o: Intl.DateTimeFormatOptions) => applyBy!.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...o });
   const facts = [
-    ...(employerUnnamed(d.title, d.description) ? [['Employer', 'Not named', `${d.company} posted this for another company. Ask who the employer is before you share personal details.`]] : []),
-    ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed', ...((d.flags ?? 0) & FLAG.livesThere ? [closedStates(d.states).length ? `The posting says they don’t hire in ${inWords(closedStates(d.states))}.` : `The posting says you have to live in ${inWords(d.states)}.`] : [])],
+    ...(employerUnnamed(d.title, d.description) ? [['Employer', 'Not named', 'Posted for another company. Ask who before you share details.']] : []),
+    ['Location', d.locations.length ? d.locations.map(shortPlace).join(' · ') : d.workplace === 'remote' ? 'Remote' : 'Not listed', ...((d.flags ?? 0) & FLAG.livesThere ? [closedStates(d.states).length ? `Not hiring in ${inWords(closedStates(d.states))}` : `You must live in ${inWords(d.states)}`] : [])],
     ['Workplace', WORKPLACE_LABELS[wpOf(d)]],
-    ['Type', jobType(d) || 'Not stated', ...(isOwnContractor(d.title, d.description) ? ['Independent contractor (1099): not an employee, so no taxes are taken out of your pay, and benefits are not usual.'] : [])],
+    ['Type', jobType(d) || 'Not stated', ...(isOwnContractor(d.title, d.description) ? ['Contractor (1099): you pay your own taxes, usually no benefits'] : [])],
     ...(shiftsIn(d).length ? [['Shift', shiftsIn(d).map((s) => SHIFT_LABELS[s]).join(' and ')]] : []),
     ['Level', levelSaid(d) || 'Not stated'],
-    ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'The posting says they train you']] : []),
-    ...(asks.length ? [['Also asked', asks.map(askLabel).join(' · '), 'From the posting’s own words. Read that part before you apply.']] : []),
+    ...((d.flags ?? 0) & FLAG.willTrain ? [['Training', 'They train you']] : []),
+    ...(asks.length ? [['Also asked', asks.map(askLabel).join(' · ')]] : []),
     ...(benefits ? [['Benefits', benefits]] : []),
-    ...((d.offers ?? 0) & OFFER.experience ? [['Degree', 'Experience will do instead', 'The posting names a degree, and says work experience can stand in for it. No degree? Say in your first lines how many years you have.']] : []),
-    ...((d.offers ?? 0) & OFFER.record ? [['With a record', 'The posting says they consider people with an arrest or conviction record']] : []),
-    ['Field', FIELD_LABELS[d.field]],
-    ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`The posting says pay is all commission: it depends on what you sell or finish, not on hours.${pay ? ' The figure is what they say you could earn.' : ''}`] : notAllBase ? ['The posting says this is what you could make in all, with commission, bonuses or tips. Ask what the base pay is.'] : otherWay ? [otherWay] : [])],
-    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical, fair)]] : []),
-    ['Posted', postedLabel(d.posted, day)],
-    ...(applyBy ? [['Apply by', byDay({ weekday: 'long', month: 'long', ...(last!.slice(0, 4) === day.slice(0, 4) ? {} : { year: 'numeric' }) }), 'The last day, as the posting gives it. Many close sooner when enough people apply.']] : []),
+    ...((d.offers ?? 0) & OFFER.experience ? [['Degree', 'Or work experience']] : []),
+    ...((d.offers ?? 0) & OFFER.record ? [['With a record', 'They consider people with a record']] : []),
+    ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`All commission, not paid by the hour${pay ? '. The figure is what you could earn' : ''}`] : notAllBase ? ['With commission, bonuses or tips. Ask for the base pay.'] : otherWay ? [otherWay.replace(' at 40 hours a week.', '')] : [])],
+    ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical)]] : []),
+    ...(applyBy ? [['Apply by', byDay({ weekday: 'long', month: 'long', ...(last!.slice(0, 4) === day.slice(0, 4) ? {} : { year: 'numeric' }) })]] : []),
     // A row that only says "not stated" tells nothing: those stand together in one, below.
   ].filter(([, v, note]) => v !== 'Not stated' || note);
   // So a posting that says little doesn't look like a page that lost something. Without its text, the page says that instead.
   const unsaid = d.description ? [...(jobType(d) || isOwnContractor(d.title, d.description) ? [] : ['job type']), ...(levelSaid(d) ? [] : ['level'])] : [];
-  if (unsaid.length) facts.push(['Not stated', `We didn’t find the ${inWords(unsaid)} in the posting`, 'Good to ask before an interview.']);
+  if (unsaid.length) facts.push(['Not stated', inWords(unsaid).replace(/^./, (c) => c.toUpperCase())]);
   // "Remote · Atlanta, GA": the board ties the work to a town or a state, for its customers, its trips or its payroll.
   const tiedTo = d.locations[0] && !/\bremote\b|\banywhere\b|^(?:the )?(?:united states|usa?|u\.s\.a?\.?)\b/i.test(d.locations[0]) ? ` · ${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : '';
   // The few things people check first, in one line under the title.
@@ -587,7 +583,7 @@ function render(d: Detail) {
   ].filter((x): x is string => !!x);
   // When the company's own board last listed it: the nightly read, not when this page was built.
   const checked = d.lastSeen ? (d.lastSeen >= day ? 'today' : new Date(`${d.lastSeen}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })) : '';
-  const fitLink = `<a class="btn ghost" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Job fit report for this job</a>`;
+  const fitLink = `<a class="btn ghost" id="to-lab" href="${base}lab/?job=${encodeURIComponent(d.id)}">Full fit report</a>`;
   markSeen(d.id);
   root.innerHTML = `
 <p class="crumbs"><a href="${base}" data-back>← Back to jobs</a></p>
@@ -604,39 +600,35 @@ ${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This jo
 <p class="asked" id="asked" role="status"></p>
 </div>
 
-<p class="trust-line small"><span aria-hidden="true">✓</span> You apply directly with <strong>${esc(d.company.replace(/\.$/, ''))}</strong>. A real employer never asks you to pay, buy gift cards, or chat on WhatsApp or Telegram.</p>
-${d.form ? `<p class="small muted" id="form-link">Don’t see the job on their page? <a href="${esc(safeUrl(d.form))}" target="_blank" rel="noopener">Open the form directly ↗</a></p>` : ''}
+<p class="trust-line small"><span aria-hidden="true">✓</span> You apply directly with <strong>${esc(d.company.replace(/\.$/, ''))}</strong>. Never pay to get a job.</p>
+${d.form ? `<p class="small muted" id="form-link">Not on their page? <a href="${esc(safeUrl(d.form))}" target="_blank" rel="noopener">Open the form ↗</a></p>` : ''}
 ${kitBox(d)}
 <div class="job-actions-2"><span id="track">${trackHtml(d.id)}</span>
 <button class="linkish" type="button" id="share">Share</button><span class="muted" id="share-status" role="status"></span>
-<button class="linkish" type="button" data-hide-company>Hide jobs from ${esc(d.company)}</button>
+<button class="linkish" type="button" data-hide-company>Hide company</button>
 ${reportHtml()}
-${ext ? `<span class="ext-hint" data-ext-hint><span aria-hidden="true">🧩</span> The free <a href="${base}extension/">ApplyPilot Chrome extension</a> can scan any job page against your resume${extensionFills(d.url) ? ' and fill this form for you' : ''}.</span>` : ''}</div>
+</div>
 <div id="quick-fb"></div>
 <div class="job-grid">
 <section class="job-body" aria-labelledby="about-h">
 <h2 id="about-h">About the role</h2>
-${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(whose(d.company))} page.</strong> Their job list gave us only the title, place and link, so we haven’t read the posting. Open it to see the duties, requirements and pay before you apply.</p>`}
-<p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read the full posting on ${esc(siteOf(d))} ↗</a></p>
+${d.description ? `<div class="desc">${postingHtml(d.description, d.company)}</div>` : `<p class="no-text"><strong>Full description on ${esc(whose(d.company))} page.</strong> We haven’t read the posting, only its title and place.</p><p><a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Read it on ${esc(siteOf(d))} ↗</a></p>`}
 ${moreLinks(d).map((m) => `<p><a href="${esc(base + m.query)}" data-more>${esc(m.label)} →</a></p>`).join('')}
 ${messageBox(d)}
 ${prepBox(d, tracked?.state === 'interview')}
 </section>
 <aside class="job-side">
-<dl class="facts">${facts.map(([k, v, note]) => `<div${k === 'Similar jobs pay' ? ' id="similar-pay"' : ''}><dt>${k}</dt><dd>${esc(v!)}${note ? `<small class="fact-note">${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
 ${
   m
     ? `<section class="match-box" aria-labelledby="fit-h"><h2 id="fit-h">Your fit: <span class="match ${tone(m.score)}">${m.score}%</span></h2>
-${fit && fit.reasons.length ? `<h3 class="fit-h">Why it fits</h3><ul class="fit-list ok-list">${fit.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
-${fit && fit.gaps.length ? `<h3 class="fit-h">Gaps</h3><ul class="fit-list gap-list">${fit.gaps.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : ''}
-<p class="muted small">${m.full ? '' : d.description ? 'Estimated from the title and listed skills; the company’s posting has the full requirements. ' : 'Estimated from the job title alone: we haven’t read the posting, so requirements, years and skills it asks for are not counted. '}Worked out in this browser from your resume. Only add a skill to your resume if you really have it.</p>${fitLink}</section>`
-    : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see a match score for every job. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a> ${fitLink}</section>`
+<ul class="fit-lines">${(fit?.reasons ?? []).map((r) => `<li class="ok">${esc(r)}</li>`).join('')}${[...(fit?.gaps ?? []), ...titleGapOf(d)].map((g) => `<li class="no">${esc(g)}</li>`).join('')}</ul>
+${m.full || !d.description ? '' : '<p class="muted small">A rough guess from the title and listed skills.</p>'}${fitLink}</section>`
+    : `<section class="match-box"><h2>How well do you fit?</h2><p class="small">Add your resume to see. It stays in your browser.</p><a class="btn ghost" href="${base}resume/">Add my resume</a> ${fitLink}</section>`
 }
+<dl class="facts">${facts.map(([k, v, note]) => `<div${k === 'Similar jobs pay' ? ' id="similar-pay"' : ''}><dt>${k}</dt><dd>${esc(v!)}${note ? `<small class="fact-note">${esc(note)}</small>` : ''}</dd></div>`).join('')}</dl>
 ${checksBox(d)}
-${atsBox(d)}
 ${keywordsBox(d)}
 ${extensionBox(d)}
-<p class="muted small">Listing read from ${onUsajobs(d.url) ? 'USAJOBS, the federal government’s job site' : `${esc(whose(d.company))} public job board`}. Something wrong? <button type="button" class="linkish" data-report>Report it</button>.</p>
 <div id="end-fb"></div>
 </aside></div>`;
   showExtension();
@@ -664,7 +656,7 @@ ${extensionBox(d)}
     const hidden = getHiddenCompanies();
     const on = hidden.includes(d.company);
     setHiddenCompanies(on ? hidden.filter((c) => c !== d.company) : [...hidden, d.company]);
-    b.textContent = on ? `Hide jobs from ${d.company}` : `Hidden from your list · Undo`;
+    b.textContent = on ? 'Hide company' : 'Hidden · Undo';
   });
   const kwForm = root.querySelector<HTMLFormElement>('#kw-form');
   const stored = getResume();

@@ -84,49 +84,49 @@ describe('posting checks (no resume needed)', () => {
 describe('fit reasons and gaps', () => {
   it('names skills held and missing, split into required and nice-to-have', () => {
     const r = fitReport(job({}), 'Requirements:\n- SQL and Python\n- Excel\nNice to have:\n- Jira', profile());
-    expect(r.reasons).toContain('Your resume names 2 of 4 skills it asks for: excel, sql');
-    expect(r.gaps).toContain('Asks for skills your resume doesn’t name: python');
-    expect(r.gaps).toContain('Nice-to-haves your resume doesn’t name: jira');
+    expect(r.reasons).toContain('2 of 4 skills match');
+    expect(r.gaps).toContain('Not on your resume: python');
+    expect(r.gaps).toContain('Nice to have: jira');
   });
 
   it('years asked versus held', () => {
-    expect(fitReport(job({ yearsMin: 2 }), '', profile()).reasons).toContain('Asks for 2+ years; your resume shows about 3');
-    expect(fitReport(job({ yearsMin: 6 }), '', profile()).gaps).toContain('Asks for 6+ years; your resume shows about 3');
+    expect(fitReport(job({ yearsMin: 2 }), '', profile()).reasons).toContain('2+ years asked, you have about 3');
+    expect(fitReport(job({ yearsMin: 6 }), '', profile()).gaps).toContain('6+ years asked, you have about 3');
   });
 
   it('title and field', () => {
-    expect(fitReport(job({ title: 'Senior Data Analyst, Payments' }), '', profile()).reasons).toContain('Close to a role you’ve held or want: Data Analyst');
+    expect(fitReport(job({ title: 'Senior Data Analyst, Payments' }), '', profile()).reasons).toContain('Close to Data Analyst');
     const off = fitReport(job({ title: 'Registered Nurse', field: 'healthcare' }), '', profile());
-    expect(off.gaps).toContain('A different line of work from the roles on your resume');
+    expect(off.gaps).toContain('Different from your past work');
     const pharmacist = job({ title: 'Clinical Pharmacist', field: 'healthcare' });
-    expect(fitReport(pharmacist, '', profile()).gaps).toContain('This work usually needs a license your resume doesn’t name');
-    expect(fitReport(pharmacist, '', { ...profile(), study: ['healthcare'] }).gaps).not.toContain('This work usually needs a license your resume doesn’t name');
+    expect(fitReport(pharmacist, '', profile()).gaps).toContain('This work usually needs a license');
+    expect(fitReport(pharmacist, '', { ...profile(), study: ['healthcare'] }).gaps).not.toContain('This work usually needs a license');
   });
 
   it('level against experience', () => {
-    expect(fitReport(job({ level: 'lead' }), '', profile({ years: 2 })).gaps).toContain('Lead-level role; your resume shows about 2 years');
-    expect(fitReport(job({ level: 'lead' }), '', profile({ years: 8 })).gaps.join()).not.toContain('Lead-level');
+    expect(fitReport(job({ level: 'lead' }), '', profile({ years: 2 })).gaps).toContain('Lead role, you have about 2 years');
+    expect(fitReport(job({ level: 'lead' }), '', profile({ years: 8 })).gaps.join()).not.toContain('Lead role');
   });
 
   it('location against the states the person picked', () => {
     expect(fitReport(job({ workplace: 'remote', states: [] }), '', profile()).reasons).toContain('Remote');
-    expect(fitReport(job({}), '', profile({ states: ['TX'] })).reasons).toContain('In a state you picked (TX)');
-    expect(fitReport(job({}), '', profile({ states: ['CA'] })).gaps).toContain('Not in a state you picked (TX)');
+    expect(fitReport(job({}), '', profile({ states: ['TX'] })).reasons).toContain('In TX');
+    expect(fitReport(job({}), '', profile({ states: ['CA'] })).gaps).toContain('In TX, not a state you picked');
     expect(fitReport(job({ country: 'intl', states: [] }), '', profile()).gaps).toContain('Outside the US');
   });
 
   it('without the full text it uses the skills the index lists', () => {
     const r = fitReport(job({ skills: ['sql', 'python'] }), null, profile());
-    expect(r.reasons).toContain('Your resume names 1 of 2 skills in the job title: sql');
-    expect(r.gaps).toContain('Asks for skills your resume doesn’t name: python');
+    expect(r.reasons).toContain('1 of 2 skills in the job title match');
+    expect(r.gaps).toContain('Not on your resume: python');
   });
 
   it('says when the posting names too few skills to judge', () => {
-    expect(fitReport(job({}), 'Join our team and do great work.', profile()).gaps).toContain('The posting doesn’t name specific skills, so skill fit can’t be judged');
+    expect(fitReport(job({}), 'Join our team and do great work.', profile()).gaps).toContain('The posting names no skills');
   });
 
   it('a skill only implied by the resume counts but is not called "on your resume"', () => {
     const r = fitReport(job({}), 'Requirements:\n- SQL', profile({ skills: ['postgresql'], skillItems: ['PostgreSQL'] }));
-    expect(r.reasons).toContain('Your resume names 1 of 1 skills it asks for: sql (from postgresql)');
+    expect(r.reasons).toContain('1 of 1 skills match');
   });
 });

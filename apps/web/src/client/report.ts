@@ -24,12 +24,6 @@ export function setupReport(root: HTMLElement, job: { id: string; title: string;
   const form = box.querySelector('form')!;
   const said = box.querySelector<HTMLElement>('.report-said')!;
   const send = form.querySelector('button')!;
-  // The line at the foot of the page opens the same box.
-  root.querySelector('[data-report]')?.addEventListener('click', () => {
-    box.open = true;
-    box.scrollIntoView({ block: 'center' });
-    box.querySelector('summary')!.focus({ preventScroll: true });
-  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (send.disabled) return;
