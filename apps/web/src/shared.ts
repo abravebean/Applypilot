@@ -1247,8 +1247,9 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   const titleHit = f.q ? 0.4 * Math.min(...readQuery(f.q).words.map((w) => inTitle(j, w)), 1) : 0;
   // A job found only by a skill it asks for sits below every job whose title, company or place matched.
   const bySkill = f.q && !f.exact && skillsFoundBy(j, f.q).length > 0 ? -1.2 : 0;
-  // Someone who picked a town wants jobs there: one posted in 42 cities at once comes after those, and so does one that names no employer.
-  const everywhere = (f.places.length || f.states.length) && j.otherPlaces.length >= MANY_PLACES ? -0.6 : 0;
+  // Someone who picked a town wants jobs there: one posted in 42 cities at once comes after
+  // those however new it is and whatever its title (they earn up to 1.55), and so does one that names no employer.
+  const everywhere = (f.places.length || f.states.length) && j.otherPlaces.length >= MANY_PLACES ? (match === undefined ? -1.6 : -0.6) : 0;
   const nobody = (j.flags ?? 0) & FLAG.unnamed ? -0.4 : 0;
   const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill + everywhere + nobody;
   return match === undefined ? base : match / 100 * 3 + base * 0.5;
