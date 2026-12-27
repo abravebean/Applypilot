@@ -1281,18 +1281,23 @@ function daysAsked(whole: string): Workplace | null {
 }
 
 /** "Location: Chicago, IL (Hybrid)", "Work arrangement: In-office Mon-Weds, remote Thurs-Fri": the line that says where. */
-const WHERE_LINE = /^[^\p{L}\n]{0,6}(?:(?:job|work|office|position|primary|role) )?(?:location|(?:work(?:place)?|job|position) (?:model|type|arrangement|mode|setting|environment|location)|workplace)s?(?:\(s\))?\s*:\s*([^\n]{3,140})$/gimu;
+const WHERE_LINE = /^[^\p{L}\n]{0,6}(?:(?:job|work|office|position|primary|role) )?(?:(?:work )?location(?: type)?|(?:work(?:place)?|job|position) (?:model|type|arrangement|mode|setting|environment|location)|workplace|(?:work )?schedule)s?(?:\(s\))?\s*:\s*([^\n]{3,200})$/gimu;
 /** Offered to some, later or as one of several ways. */
 const NOT_SETTLED = /\(or hybrid|\b(?:not|non|no|eventually|optional|possib\w*|potential\w*|available|availability|eligible|after|once|future|subject to|to be determined|tbd|prefer\w*|preference|candidates?|some (?:roles|projects)|choice|flexib\w*|consider\w*|open to|or remote|remote or|remote|fully|or on-?site|on-?site or|or in[- ](?:office|person))\b|hybrid\s*\/|\/\s*hybrid/i;
-const HALF_AND_HALF = /\b(?:mix(?:ture)? of (?:in[- ]office|on-?site|in[- ]person) and remote|(?:one|two|three|four|[1-4]) days? remote|remote (?:mon|tue|wed|thu|fri)\w*)\b/i;
+/** "3 days in-person, with the option to work 1 of those days remotely", "1 week remote 1 week onsite", "50% remote / 50% onsite". */
+const HALF_AND_HALF = /\b(?:mix(?:ture)? of (?:in[- ]office|on-?site|in[- ]person) and remote|(?:one|two|three|four|[1-4]) days? remote|remote (?:mon|tue|wed|thu|fri)\w*|(?:with|and) (?:the |an )?(?:option|ability|flexibility) to work (?:a few|(?:one|two|three|[1-4])(?: (?:to|or) (?:two|three)|[-–][2-4])?)(?: of those)? (?:days? )?(?:(?:a|per|each) week )?(?:remotely|from home)|(?:one|1) week (?:remote|from home)\W+(?:(?:and|then) )?(?:one|1) week (?:on-?site|in[- ](?:the )?office)|\d\d ?% remote\W+(?:and )?\d\d ?% (?:on-?site|in[- ](?:the )?(?:office|person)))\b|\bhybrid\b\W{1,3}(?:(?:with )?(?:the )?ability to work from home [1-4]|on-?site [1-4] days? (?:&|and|\/) remote [1-4] days?)\b/i;
 /** "Hybrid / Remote", "Remote or hybrid, depending on your area": at least not on-site. */
 const REMOTE_OR_HYBRID = /\b(?:hybrid\)?\s*(?:\/|or|\|)\s*\(?remote|remote\)?\s*(?:\/|or|\|)\s*\(?hybrid)\b/i;
 /** "Hybrid (in-office and remote)", "Hybrid 3 days onsite/2 remote" say what hybrid is, and "Irving, TX / Hybrid" offers no other way. */
 const WHAT_IT_IS = /\bhybrid\W{1,3}(?:some |[1-4] days? |days? )?(?:in[- ])?(?:the )?(?:office|on-?site|person)\s*(?:and|&|\+|\/)\s*(?:some |limited |[1-4] (?:days? )?)?(?:remote|(?:work )?from home)(?: work)?\b/gi;
-const TOWN_THEN_HYBRID = /(, [A-Z]{2})\s*\/\s*(?=[Hh]ybrid\s*$)/;
-const whereLines = (text: string): string[] => [...text.matchAll(WHERE_LINE)].map((m) => m[1]!.replace(WHAT_IT_IS, 'Hybrid').replace(TOWN_THEN_HYBRID, '$1, '));
+/** "Phoenix, AZ (onsite at client site)": on-site, whoever's site it is. */
+const AT_THE_CLIENT = /\bon-?site at (?:the |a )?(?:client|customer)(?:['’]s)? (?:site|location|office)s?\b/gi;
+const TOWN_THEN_HYBRID = /(, [A-Z]{2}|^\W*(?!On-?[Ss]ite|Remote|Field|In[- ]|Office|Flex)\p{Lu}[\p{L} .–-]{2,40}\p{L})\s*\/\s*(?=[Hh]ybrid\b(?!\s*\/))/u;
+const whereLines = (text: string): string[] => [...text.matchAll(WHERE_LINE)].map((m) => m[1]!.replace(AT_THE_CLIENT, 'onsite').replace(WHAT_IT_IS, 'Hybrid').replace(TOWN_THEN_HYBRID, '$1, '));
+/** An office and building sites, or a day and a night shift: hybrid, but nothing from home. */
+const OTHER_HYBRID = /\bhybrid environment of (?:the )?office and (?:in )?(?:the )?field\b|\bhybrid \d{1,2}:\d\d/i;
 const lineSaysHybrid = (text: string): boolean =>
-  /\b(?:hybrid|remote)\b/i.test(text) && whereLines(text).some((line) => (REMOTE_OR_HYBRID.test(line) && !NOT_SETTLED.test(line.replace(REMOTE_OR_HYBRID, ' '))) || (/\bhybrid\b/i.test(line) && !NOT_SETTLED.test(line)) || (HALF_AND_HALF.test(line) && !/\beventually\b/i.test(line)));
+  /\b(?:hybrid|remote(?:ly)?)\b/i.test(text) && whereLines(text).some((line) => !OTHER_HYBRID.test(line) && ((REMOTE_OR_HYBRID.test(line) && !NOT_SETTLED.test(line.replace(REMOTE_OR_HYBRID, ' '))) || (/\bhybrid\b/i.test(line) && !NOT_SETTLED.test(line)) || (HALF_AND_HALF.test(line) && !/\beventually\b/i.test(line))));
 
 /** "Chicago, IL (Hybrid)", "On-site, five days per week, in San Antonio, Texas" on a job its board calls remote. */
 const LINE_FROM_HOME = /\b(?:remote\w*|home|anywhere|nationwide|virtual|telework|distributed|interview\w*|initial\w*|training|clients?|customers?|if|travel\w*)\b/i;
@@ -1301,6 +1306,7 @@ const LINE_ONSITE = /^\W*(?:fully |100% |strictly |full[- ]time )?(?:on-?site|in
 const LINE_ALL_ONSITE = /\b(?:100 ?%|fully) (?:on-?site|in[- ](?:person|office))\b|\b(?:5|five) days?(?: (?:a|per) week|\/week)?,? (?:on-?site|in[- ](?:the )?(?:person|office))\b/i;
 /** "Salt Lake City, Utah (on-site)", as the posting's one location. */
 const TOWN_ONSITE = /^\W*\p{Lu}[^()\n]{2,60}\((?:fully |100% )?(?:on-?site|in[- ](?:person|office))[^()]{0,30}\)\W*$/iu;
+const TOWN_HYBRID = /^\W*\p{Lu}[^\n]{2,60}(?:\(|[|,–—-]) ?hybrid(?: \d days?[^()\n]{0,30})?\)?\W*$|^\W*hybrid\s*[-–—,|]\s*\p{Lu}[^\n,]{2,30}, [A-Z]{2}\b[^\n]{0,20}$/iu;
 const TOWN_SOME_DAYS = /^\W*\p{Lu}[^()\n]{2,60}\((?:on-?site|in[- ](?:the )?(?:office|person)),? (?:[1-4]|one|two|three|four) days?\b/iu;
 const SOME_DAYS = /\b(?:[1-4]|one|two|three|four)\+? ?(?:days?|x)\b/i;
 /** Whether the posting's own location line leaves nothing open. `every`: only a line that rules out days at home does. */
@@ -1320,10 +1326,22 @@ function lineSaysHere(text: string): Workplace | null {
 /** "Location: United States (Remote)", "Remote - US", "Phoenix, AZ (Remote)" on a job its board says nothing of: the whole line, with no other way beside it. */
 const COUNTRY = String.raw`(?:the )?(?:United States(?: of America)?|USA?|U\.S\.(?:A\.)?)`;
 const LINE_REMOTE = new RegExp(String.raw`^\W*(?:work from home|(?:fully |100% )?remote(?:\W+(?:(?:in|within|from|across|anywhere in) )?${COUNTRY})?|${COUNTRY}\W+(?:fully |100% )?remote|(?:based in )?\p{Lu}[^\n,()|/]{2,30}(?:, [A-Z]{2})? ?\((?:fully |100% )?remote\))\W*$`, 'iu');
+/** "Remote w/ extensive travel", "Remote - Must reside in the United States", "Primarily remote. Must be based in San Diego", "US-MI-REMOTE", "Austin, San Jose, New York (Remote)". */
+const HOME_AND_TRAVEL = new RegExp(
+  [
+    String.raw`^\W*(?:(?:primarily|mostly|fully|100%) )?remote(?:-based)?(?:\W+| w\/ ?| with | and )(?:(?:extensive|frequent|some|occasional|regular|limited|light|up to \d+ ?%|\d+ ?%) )?travel\w*\b`,
+    String.raw`^\W*(?:fully |100% )?remote\W+(?:candidates )?must (?:reside|live|be (?:based|located|a resident))\b`,
+    String.raw`^\W*(?:primarily|mostly) remote\b(?!\W+(?:area|site|location|field)s?\b)`,
+    String.raw`^\W*US[-_][A-Z]{2}[-_]REMOTE\W*$`,
+    String.raw`^\W*remote\s*\/\s*work from home\W*$`,
+    String.raw`^\W*\p{Lu}[^\n()|/]{2,70} ?\((?:fully |100% )?remote(?:[;,] (?:occasional |some )?travel[^()]*)?\)\W*$`,
+  ].join('|'),
+  'iu',
+);
 const lineSaysRemote = (text: string): boolean => {
   if (!/\bremote\b|\bwork from home\b/i.test(text)) return false;
   const lines = whereLines(text);
-  return lines.some((l) => LINE_REMOTE.test(l)) && !lines.some((l) => /\b(?:hybrid|on-?site|office|in[- ]person|not?)\b/i.test(l));
+  return lines.some((l) => LINE_REMOTE.test(l) || HOME_AND_TRAVEL.test(l)) && !lines.some((l) => /\b(?:hybrid|on-?site|office|in[- ]person|not?)\b/i.test(l));
 };
 /** "Location: Onsite, Sunnyvale, California (5 days a week in the office)", from an employer whose board calls the job hybrid and whose text never does. */
 const lineSaysOnsite = (text: string): boolean =>
@@ -1349,9 +1367,10 @@ const HOME_JOB =
 /** An office some days, or a wish for people near one: the posting's "remote" is only part of it. */
 const OFFICE_TOO =
   /\bhybrid\b|\bproject-by-project\b|\bin person,? office\b|\bregular fieldwork\b|\b(?:days?|times?) (?:a|per|each) (?:week|month)\b[^.\n]{0,40}\b(?:office|on-?site|in[- ]person)\b|\b(?:office|on-?site|in[- ]person)\b[^.\n]{0,40}\b(?:days?|times?) (?:a|per|each) (?:week|month)\b|\b(?:role|position|job) is (?:based|located) (?:in|at)\b|\bin[- ]office (?:days?|requirement|expectation)|\bability to work (?:on-?site|in[- ]person)\b/i;
+const saysHomeJob = (text: string): boolean => text.split(/(?<=[.!?])\s+|\n+/).some((s) => HOME_JOB.test(s));
 const homeJob = (text: string): boolean =>
   /\b(?:remote|from[- ]home)\b/i.test(text) && !OFFICE_TOO.test(text) && !SAYS_ONSITE.test(text) && !says(NO_REMOTE, text) && !onsiteHere(text) &&
-  (text.split(/(?<=[.!?])\s+|\n+/).some((s) => HOME_JOB.test(s)) || lineSaysRemote(text));
+  (saysHomeJob(text) || lineSaysRemote(text));
 /**
  * One sentence that calls this very job hybrid, on a job its board calls on-site or says nothing about: "This position will be
  * hybrid in Plano, TX", "Superhuman offers a dynamic hybrid working model for this role", "Hybrid (3 days per week onsite)",
@@ -1431,6 +1450,8 @@ export function settleWorkplace(title: string, text: string, workplace: Workplac
     // "San Francisco, CA (in office 3 days a week)", though the company calls itself remote-first further down.
     const lines = whereLines(said);
     if (!lines.some((l) => LINE_FROM_HOME.test(l)) && lines.some((l) => TOWN_SOME_DAYS.test(l) && !NOT_SETTLED.test(l))) return 'hybrid';
+    // "Location: Charlotte Metro Area (Fort Mill, SC) | Hybrid", though a line for all jobs speaks of remote work.
+    if (lines.length && lines.every((l) => TOWN_HYBRID.test(l) || !/\b(?:hybrid|remote|on-?site|home|virtual|anywhere|nationwide)\b/i.test(l)) && lines.some((l) => TOWN_HYBRID.test(l) && !NOT_SETTLED.test(l)) && !saysHomeJob(said)) return 'hybrid';
     if (says(NO_REMOTE, said) || onsiteHere(said) || ((SAYS_ONSITE.test(said) || PLACE_ONSITE.test(said) || /^\s*on-?site\b/i.test(title)) && !SAYS_REMOTE.test(said))) return 'onsite';
     return officeHere(said) ?? daysAsked(said) ?? (NOT_ALL_REMOTE.test(said) ? 'hybrid' : OPEN_TO_REMOTE.test(said) || SAYS_REMOTE.test(said) ? workplace : (lineSaysHere(said) ?? workplace));
   }
