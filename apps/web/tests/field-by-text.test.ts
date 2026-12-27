@@ -115,6 +115,11 @@ it('a residential technician works in a treatment home or on garage doors', () =
   expect(fieldByText({ title: 'Residential Technician', description: doors }, 'trades')).toBe('trades');
 });
 
+it('a service assistant clears tables at a restaurant and washes cars at a dealer', () => {
+  expect(fieldByText({ title: 'Service Assistant', description: DINER }, 'admin')).toBe('hospitality');
+  expect(fieldByText({ title: 'Service Assistant', description: long('Move, wash and charge vehicles at our service center, and greet their owners.') }, 'admin')).toBe('admin');
+});
+
 describe('jobs a school district files by kind', () => {
   const at = (title: string, kind: string) => fieldByText({ title, description: `Kind of job: ${kind}\n\nSee attachment.` }, fieldOf(title));
   it.each([
