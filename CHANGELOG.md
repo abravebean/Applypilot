@@ -14,7 +14,8 @@ What changed for people using ApplyPilot, newest first.
 - **300 more jobs in the right group**: accounting analysts stand with finance, Azure and phone system engineers with IT, hospital unit technicians with healthcare.
 - **Near me finds more**: jobs at 180 air bases, townships and misspelled towns ("Peterson AFB", "Quicy, MA") now show up in a search by distance. About 35 jobs shown in their employer's home town now show the town in their title.
 - **Fewer filled jobs**: 13 of the biggest employers (Dollar General, Macy's, Kroger, AutoZone) list more jobs than one night reads, so a filled job there could stay up to ten days. Each one that drops off the list is now asked about, and closed ones leave.
-- **Real company names**: about 200 companies went by their web address ("Rothys", "Dnb", "Ppgny"); they now go by their own name (Rothy's, Dun & Bradstreet, Planned Parenthood of Greater New York), and new ones do from their first day.
+- **No "undefined"**: about 100 job texts had a list item that said only "undefined"; it is gone. 34 more company names lost words that belong to their job board ("Grande Aire - Company Set").
+- **Names, not web addresses**: about 200 companies went by their web address ("Rothys", "Dnb", "Ppgny"); they now go by their own name (Rothy's, Dun & Bradstreet, Planned Parenthood of Greater New York), and new ones do from their first day.
 - **The right logos**: 24 companies showed a Facebook sign, an award badge, a banner or a photo as their logo (SoFi, Toast, Twilio); they show their real logo or their initials.
 - **Pages hold still**: a search, a job page and My jobs no longer jump while they load on a phone, so a tap lands where it was meant to.
 - **No job named**: about 35 posts that name no job ("Create your own role", copies of a template, "Call for CVs", unpaid board seats) are gone from the lists.
