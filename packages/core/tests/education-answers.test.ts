@@ -18,6 +18,14 @@ describe('school, degree and field of study from the resume', () => {
     expect(read('State University, MBA, 2018')).toEqual({ school: 'State University', degree: "Master's" });
   });
 
+  it('takes a degree of this year as earned once its month is over', () => {
+    const earned = { school: 'State University', degree: "Bachelor's", discipline: 'Biology' };
+    for (const when of ['May 2026', 'August 2022 - May 2026', '08/2022 – 05/2026', '2026-05', 'May 9, 2026', 'Spring 2026', 'Class of May 2026']) expect(read(`State University, B.S. Biology, ${when}`), when).toEqual(earned);
+    for (const when of ['2026', '2022 - 2026', 'December 2026', '12/2026', 'Fall 2026', 'Winter 2026', 'May 2027', 'Expected May 2026', 'May 2022 - 2026']) expect(read(`State University, B.S. Biology, ${when}`), when).toEqual({});
+    expect(schoolsFrom([{ line: 'State University, B.S. Biology, August 2022 - May 2026' }], now)).toEqual([{ ...earned, start: '2022-08', end: '2026-05' }]);
+    expect(schoolsFrom([{ line: 'State University, M.S. Biology, August 2026 - present' }], now)).toEqual([{ school: 'State University', discipline: 'Biology', start: '2026-08' }]);
+  });
+
   it('reads a school and its degree on two lines, and a separate date', () => {
     expect(read('Front Range University\tBoulder, CO', 'Bachelor of Arts, Economics\t2016 – 2020')).toEqual({ school: 'Front Range University', degree: "Bachelor's", discipline: 'Economics' });
     expect(read('State University', "Bachelor's degree, Computer Science · (2014 - 2018)")).toEqual({ school: 'State University', degree: "Bachelor's", discipline: 'Computer Science' });
