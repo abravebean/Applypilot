@@ -18,7 +18,7 @@ function draw(root: ParentNode): void {
     const body = pack!.get(name);
     delete el.dataset.logo;
     if (!body) continue;
-    if (!urls.has(name)) urls.set(name, URL.createObjectURL(new Blob([body], { type: 'image/webp' })));
+    if (!urls.has(name)) urls.set(name, URL.createObjectURL(new Blob([body], { type: `image/${name.split('.').pop()!.replace('jpg', 'jpeg')}` })));
     const img = new Image(28, 28);
     img.alt = '';
     // A picture the browser can't read leaves the initials.
