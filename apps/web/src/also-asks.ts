@@ -78,7 +78,7 @@ const LICENSE = new RegExp(
   'iu',
 );
 /** Not asked of everyone who applies, or not about the applicant's own license. */
-const LICENSE_MAYBE = /\b(?:if|when|whenever|where(?! (?:employed|you live))|unless(?! otherwise)|may|might|preferred|prefer|preferably|a plus|either|ideally|recommended|helpful|desired|desirable|encouraged|optional|bonus|some|certain|depending|only|obtain|able to get|training|trainees?|protection|numbers?|copy|photo|passport or|social security|identification|identity|proof of identity|screening|checks?|verif\w+|i-9|uk|clients?|customers?|patients?|residents?|visitors?|students?|issu(?:e|es|ing)|appl(?:y|ies|ications?) for|suspended licen|expedite|upload|bring|radiation|forklift operator|(?:systems?|plant|treatment|water|crane|equipment) operators?|dependent|track(?:s|ing)?|document|expir\w+|equipment|medical eligibility|conclusion|willing to|additional comp\w+|preferable|eligible to drive|quebec)\b|\bwithin [^.;]{1,25}\b(?:days|months)\b|\blicen[sc]es?,?(?: \([^)]*\),?)? (?:(?:and\/)?or (?!cdl|commercial)|forklift)|\b(?:no|not|without|non)\b[^.;,]{0,25}\b(?:licen[sc]e|cdl\b)|\b(?:licen[sc]e|cdl)\b[^.;,]{0,20}\b(?:not|isn['’]t)\b/i;
+const LICENSE_MAYBE = /\b(?:(?:acquire|qualify for|interest in)(?=[^.;]{0,70}\b(?:licen|cdl|obtain))|supports employees|prefered|persons holding|w\/i|if|when|whenever|where(?! (?:employed|you live))|unless(?! otherwise)|may|might|preferred|prefer|preferably|a plus|either|ideally|recommended|helpful|desired|desirable|encouraged|optional|bonus|some|certain|depending|only|obtain|able to get|training|trainees?|protection|numbers?|copy|photo|passport or|social security|identification|identity|proof of identity|screening|checks?|verif\w+|i-9|uk|clients?|customers?|patients?|residents?|visitors?|students?|issu(?:e|es|ing)|appl(?:y|ies|ications?) for|suspended licen|expedite|upload|bring|radiation|forklift operator|(?:systems?|plant|treatment|water|crane|equipment) operators?|dependent|track(?:s|ing)?|document|expir\w+|equipment|medical eligibility|conclusion|willing to|additional comp\w+|preferable|eligible to drive|quebec)\b|\bwithin [^.;]{1,25}\b(?:days|months)\b|\blicen[sc]es?,?(?: \([^)]*\),?)? (?:(?:and\/)?or (?!cdl|commercial)|forklift)|\b(?:no|not|without|non)\b[^.;,]{0,25}\b(?:licen[sc]e|cdl\b)|\b(?:licen[sc]e|cdl)\b[^.;,]{0,20}\b(?:not|isn['’]t)\b/i;
 const FOR_TRUCKS = /\b(?<!licen[sc]e or (?:a )?)(?:cdl|commercial (?:motor )?(?:vehicle )?(?:drivers?|driving(?= licen)|operator)|class (?:a|b)\b(?! (?:or|and|\/) (?:class )?c\b))/i;
 
 const YEARS_OLD = String.raw`(?:\s?\+)?\s?(?:\(\d\d\+?\)\s?)?(?:(?:years?|yrs?)['’]?(?: \+| or more)?\s(?:of age|old)|(?:(?:years?|yrs?)['’]?\s(?:of age |old )?)?(?:or|and) (?:older|over|above)|(?:years?|yrs?)?(?=\s*(?:$|[.,;]|and\b)))`;
@@ -101,7 +101,7 @@ const AGE_MAYBE = /\b(?:if|when|whenever|where|unless|may|might|preferred(?! (?:
 const HEAVY = 50;
 const LIFTS = /\b(?:lift(?:s|ing|ed)?|carry(?:ing)?|carries)\b/i;
 const WEIGHT = /(?<![\d,.$])(\d{2,3})\s?\+?\s?(?:(?:-|–|—|to|and)\s?(\d{2,3})\s?\+?\s?)?(?:lbs?|pounds?|#)(?![a-z])/gi;
-const LIFT_MAYBE = /<|\b(?:if|when(?! needed| necessary)|whenever|where|unless|may|might|not|no|never|preferred|a plus|optional|some positions|certain|depending|assist(?:ed|ance|ing)|team[- ]?lift\w*|two[- ]person|less than|under|below|force|equipment to|devices?|hoists?|cranes?|forklifts?|capacity|using)\b/i;
+const LIFT_MAYBE = /<|\b(?:if|when(?! needed| necessary)|whenever|where|unless|may|might|not|no|never|preferred|a plus|optional|some positions|certain|depending|assist(?:ed|ance|ing)|team[- ]?lift\w*|two[- ]person|less than|under|below|force|equipment to|devices?|hoists?|cranes?|forklifts?|capacity|using|utilizing (?:\w+ )?equipment)\b/i;
 /** Said of everyone, and no condition: "with or without reasonable accommodation", "without assistance", "or more if required". */
 const LIFT_ASIDES = /\(?\b(?:(?:with (?:or|and\/or) without|with|without)(?: (?:a|any))? (?:reasonable )?accommodations?|(?:with (?:or|and\/or) )?without assistance)\b\)?|(?:,|;|\band\b|\()[^,;()]{0,40}\d ?(?:lbs?\.?|pounds),? with (?:\w+ )?assist[^,;)]*\)?|\bor more if (?:required|needed)\b|\b(?:as|if|when) (?:needed|necessary|required)\b/gi;
 
@@ -156,9 +156,12 @@ function weight(line: string): { lbs: number; seldom: boolean } | null {
     // "Lift 25 lbs and push carts of 300 lbs": only what comes after "lift" or "carry" is lifted.
     const verb = before.match(/\b(?:lift|carr|push|pull|drag|roll|weigh(?:s|ed)? (?:between|at least|over)|ladder|body|climb)\w*/gi)?.at(-1);
     if (!verb || !(/^(?:lift|carr)/i.test(verb) || (/^(?:push|pull)/i.test(verb) && /\b(?:lift|carry)\w*(?:[,/ ]+(?:and|or|carry|move|push|pull|lift|drag|and\/or)\w*)*[,/ ]+(?:and |or )?(?:push|pull)\w*[^;\d]*$/i.test(before)))) continue;
+    // "Lift up to 50 pounds and safely handle animals up to 130 pounds": held, not lifted. "Lift and handle 50 pounds" is one act.
+    if (/\d[^;]*\b(?:handl|restrain)\w*(?![^;]*\b(?:lift|carr))/i.test(before)) continue;
     const lbs = Math.max(Number(m[1]), Number(m[2] ?? 0));
     if (lbs < HEAVY || lbs > 150) continue;
-    const seldom = /\boccasional(?:ly)?\b[^,;]*$/i.test(before);
+    // "Occasionally up to 100 lbs", "50 pounds regularly and up to 100 pounds occasionally".
+    const seldom = /\boccasional(?:ly)?\b[^,;]*$/i.test(before) || /^(?:\.|or (?:less|more)|on|an|\s)*\boccasional(?:ly)?\b(?![^.;]{0,45}\d)/i.test(said.slice(m.index + m[0].length));
     if (!best || (best.seldom && !seldom) || (best.seldom === seldom && lbs > best.lbs)) best = { lbs, seldom };
   }
   return best;

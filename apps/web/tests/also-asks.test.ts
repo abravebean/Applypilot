@@ -3,6 +3,21 @@ import { alsoAsks, askLabel } from '../src/also-asks.ts';
 
 describe('what a posting asks for besides work and school', () => {
   it.each([
+    // The weight lifted now and then stands behind the usual one, and an animal is held, not lifted.
+    ['- Lifting 50 pounds regularly and up to 100 pounds occasionally', 'lift 50'],
+    ['- Able to properly lift 50 pounds or less frequently, 100 pounds or less occasionally.', 'lift 50'],
+    ['- Ability to lift and carry up to 50 pounds and safely handle animals up to 130 pounds.', 'lift 50'],
+    ['- Occasionally lift up to 100 pounds.', 'lift 100'],
+    ['- Lift - constantly 0-10 pounds, frequently 11 – 50 pounds, occasionally 51 – 100 pounds.', 'lift 50'],
+    ['- Ability to lift and handle materials weighing up to 80 pounds', 'lift 80'],
+    ['- Regularly lift up to 50 pounds, utilizing proper techniques to ensure safety.', 'lift 50'],
+    ['- Ability to lift items weighing up to 75 lbs., utilizing appropriate equipment and safety techniques', ''],
+    // A truck license to get later, or only wished for.
+    ['- Must be able to meet requirements to acquire and maintain a Commercial Driver’s License.', ''],
+    ['- Class A CDL or interest in obtaining one.', ''],
+    ['CDL/HAZ required w/i 90 days', ''],
+    ['- Must have a valid Class A or B CDL', 'cdl'],
+    ['- Must hold valid driver’s license and qualify for company sponsored vehicle insurance.', 'license'],
     ['- Must have own tools', 'tools'],
     ['- Must provide your own small hand tools.', 'tools'],
     ['- Own tools required.', 'tools'],

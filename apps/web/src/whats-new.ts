@@ -40,6 +40,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'More entry-level jobs', text: 'Jobs their employer calls entry level now show up when you pick Entry level. More are added each day.', link: '?level=entry' },
       { title: 'Easier to read', text: 'Postings where words ran together, like “TechnicianLocation”, now have their line breaks back.' },
       { title: 'More night shifts', text: 'Jobs titled “11pm - 7am” and the like now show up when you pick night shifts.', link: '?shift=night' },
+      { title: 'Lifting weights', text: 'Job pages now show the weight you lift regularly, not the heaviest one you may lift now and then.' },
       { title: 'Experience counts on more jobs', text: 'Two thousand more jobs now show that work experience will do instead of a degree.', link: '?offers=experience' },
       { title: 'More benefits shown', text: 'Thousands more jobs now show the health insurance or 401(k) their posting offers, also in the filter.', link: '?offers=retirement' },
       { title: 'More part-time jobs found', text: '1,500 jobs whose posting says full-time or part-time in its own way now show it, also in the filter.', link: '?type=part' },

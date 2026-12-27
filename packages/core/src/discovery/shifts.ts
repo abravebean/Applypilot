@@ -39,6 +39,9 @@ const FIELD = /^\W*(?:(?:job|work|working|primary|scheduled|available|open|curre
 /** The next field of a run-on line: "Shift: Day Weekend Requirement: As Needed". */
 const NEXT_FIELD = /\s+[A-Z][\w/]*(?: [A-Z][\w/]*){0,3}\s*:.*$/;
 
+/** "Approximately 1 hour per night. Flexible start after 5:30pm": offices cleaned in the evening. */
+const AN_EVENING = /\b(?:[1-5](?:\.\d+)?|one|two|three|four|five) ?(?:hours?|hrs?) (?:per|a|each|every) night\b/gi;
+
 /** Late evening to morning: "11pm-7am", "7P-7:30A", "22:45-07:15", "10 PM to 6:30 AM". */
 const CLOCK = /(?:\b|(?<=\b(?:mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day)?))(?:(?:6|7|8|9|10|11)(?::?[0-5]\d)? ?p\.?m?\.?|12(?::?[0-5]\d)? ?(?:a\.?m?\.?|midnight)|(?:18|19|20|21|22|23):?[0-5]\d) ?(?:-|–|—|to|until|till) ?(?:(?:0?[4-9]|10)(?::?[0-5]\d)? ?a\.?m?\b|0[5-9]:?[0-5]\d\b)/i;
 
@@ -91,7 +94,7 @@ export function shiftsOf(title: string, text: string): Shifts {
   if (weekendOpen && days.size && [...days].every((d) => d === 'sat' || d === 'sun')) out.weekend = true;
   for (const line of text.split('\n')) {
     if (out.night && out.weekend) break;
-    const field = FIELD.exec(line)?.[1]?.replace(NEXT_FIELD, '');
+    const field = FIELD.exec(line)?.[1]?.replace(NEXT_FIELD, '').replace(AN_EVENING, ' ');
     for (const [key, open, re, inField] of [['night', nightOpen, NIGHT_SHIFT, NIGHT_FIELD], ['weekend', weekendOpen, WEEKEND_SHIFT, WEEKEND_FIELD]] as const) {
       if (!open || out[key]) continue;
       const m = field ? inField.exec(field) : null;
