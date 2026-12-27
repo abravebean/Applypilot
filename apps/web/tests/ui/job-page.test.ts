@@ -1,4 +1,4 @@
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 /** A job's own page: facts, apply link, save / applied tracking, and every way it can fail to load. */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -360,6 +360,23 @@ describe('job page', () => {
     await old.page.addInitScript(() => delete (window as Partial<typeof window & { DecompressionStream: unknown }>).DecompressionStream);
     await old.page.goto(`${base()}/job/?id=abcdef123`);
     await expect.poll(() => old.page.locator('h1').textContent()).toBe('Job not found');
+  });
+
+  it('a job that has left the list says which it was and offers open ones like it', async () => {
+    const { page, clean } = await open(browser, '');
+    const was = { title: 'Night Baker', company: 'Crumb & Co', place: 'Austin, TX', states: ['TX'], workplace: 'onsite', field: 'hospitality', country: 'us', day: '2026-12-01', hiring: true, more: [{ field: true }, { role: 'Baker', wide: true }] };
+    await page.route('**/data/left/*.gz*', (r) => r.fulfill({ status: 200, contentType: 'application/gzip', body: gzipSync(JSON.stringify({ gone12345: was, old123345: { ...was, old: 'https://example.com/jobs/1' } })) }));
+    // Its own page is gone, and that address leads here.
+    await page.goto(`${base()}/j/gone12345/`);
+    await expect.poll(() => page.locator('h1').textContent()).toBe('This job has closed');
+    expect(new URL(page.url()).search).toBe('?id=gone12345');
+    expect(await page.title()).toBe('Night Baker at Crumb & Co · ApplyPilot');
+    expect(await page.locator('#job').textContent()).toMatch(/Night Baker at Crumb & Co in Austin, TX left the company’s job board\. We last saw it there Dec 1/);
+    expect(await page.locator('#job li a').allTextContents()).toEqual(['Retail, food & hospitality jobs near Austin, TX →', 'Baker jobs in Texas →', 'Open jobs at Crumb & Co →', 'All open jobs →']);
+    await page.goto(`${base()}/job/?id=old123345`);
+    await expect.poll(() => page.locator('h1').textContent()).toBe('This job is over 60 days old');
+    expect(await page.locator('#job a[target]').getAttribute('href')).toBe('https://example.com/jobs/1');
+    await clean();
   });
 
   it('"Fill with extension": a note without the extension, the button once it is there, and only for forms it fills', async () => {

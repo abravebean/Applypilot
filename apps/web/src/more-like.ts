@@ -18,6 +18,8 @@ const SAYS_LITTLE = /^(?:advisor|adviser|agent|aide|ambassador|analyst|apprentic
 /** A title that ends in who someone is ("Registered Nurse Recruiter") is that job, not the one named before it. */
 const WHO = /(?:er|or|ist|ian|ant|ent|yst|man|men|ive|ate|ary|nurse|clerk|cook|chef|aide|coach|guard|tech|lead|intern|head|staff|crew|team|rn|lpn|cna|pro|rep)s?$/;
 
+/** What is asked about a job: enough for one that has left the list too. */
+export type Asked = Pick<Job, 'title' | 'company' | 'place' | 'states' | 'workplace' | 'field' | 'country'>;
 type Places = { all: Array<{ name: string; spot: Spot | undefined; listed: Map<string, Set<string>> }>; by: Map<string, number> };
 
 const words = (text: string): Array<[from: number, to: number]> => [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => [m.index, m.index + m[0].length]);
@@ -31,7 +33,7 @@ function runs(text: string): Array<{ said: string; atEnd: boolean }> {
 }
 
 /** Reads every job once; the function it returns says which searches to offer beside a job, or nothing when its own title will do. */
-export function moreLikes(jobs: readonly Job[], spotOf: (place: string) => Spot | undefined): (j: Job) => More[] | undefined {
+export function moreLikes(jobs: readonly Job[], spotOf: (place: string) => Spot | undefined): (j: Asked) => More[] | undefined {
   const here = jobs.filter((j) => j.country !== 'intl');
   const usual = new Map<string, { companies: Set<string>; fields: Map<string, number> }>();
   for (const j of here) {
@@ -102,7 +104,9 @@ export function moreLikes(jobs: readonly Job[], spotOf: (place: string) => Spot 
   const near = (place: string): Array<Map<string, Set<string>>> => {
     let lists = around.get(place);
     if (lists) return lists;
-    const me = places.all[places.by.get(place)!]!;
+    // A job that has left the list can be the only one its town had.
+    const n = places.by.get(place);
+    const me = n === undefined ? { name: place, spot: spotOf(place), listed: new Map<string, Set<string>>() } : places.all[n]!;
     const { spot } = me;
     const towns = spot ? [-1, 0, 1].flatMap((up) => [-1, 0, 1].flatMap((right) => squares.get(square(spot, up, right)) ?? [])).map((n) => places.all[n]!).filter((t) => t !== me && milesBetween(spot, t.spot!) <= NEARBY) : [];
     around.set(place, (lists = [me, ...towns].map((t) => t.listed).sort((a, b) => b.size - a.size)));

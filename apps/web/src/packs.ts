@@ -9,6 +9,9 @@ export const SITE_JOB_ID = /^[0-9a-z]{6,20}$/;
  */
 export const packOf = (id: string) => `d/${id.slice(-3)}.gz`;
 
+/** The file that says what a job was that has left the list (left-jobs.ts). */
+export const leftPackOf = (id: string) => `data/left/${id.slice(-2)}.gz`;
+
 /** The file that holds a company's facts: a gzip of `{ "<name>": facts }`, a few dozen companies in each. */
 export function companyPackOf(name: string): string {
   let h = 0;
