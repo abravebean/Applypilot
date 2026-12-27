@@ -19,11 +19,20 @@ export interface Blocker {
 // "master" only as "master's"/"masters degree"/"master of" ("master new tools" is a verb).
 const DEGREE =
   /\bbachelor|\bmaster(['’]s|s degree| of (science|arts|engineering))\b|\b(bs|ms|ba|b\.\s?s\.|b\.\s?a\.|m\.\s?s\.)(?=\s+(in|or|degree)\b)|\b(college|university) degree\b|\bdegree\b/i;
+/** "General education degree (GED)", "high school degree": no degree from a college. */
+const SCHOOL_DEGREE = /\b(?:general|graduate) (?:educations?|educational|equivalency)(?: (?:development|equivalency))? (?:degree|diploma)s?\b|\bhigh[- ]?school(?: (?:or )?(?:ged|equivalen\w+))? degrees?\b|\b(?:ged|g\.e\.d\.) degrees?\b/gi;
+/** "360-degree solutions", "a considerable degree", "sub-20 degree (F)", "degree on penetration": no degree at all. */
+const NO_SUCH_DEGREE = /(?<![\d.,-])\d{2,3}[- ]degrees?\b|\bdegrees? (?:on|utilization|fahrenheit|celsius|\([fc]\)|[fc]\b)|\b(?:considera\w+|significant|large|great|high|lesser|varying|certain) degree\b|\b(?:ba|bs|ms) in (?:the|our|your)\b/gi;
+/** What the job offers, what the pay goes by, or a sentence for some applicants only. */
+const DEGREE_BY_THE_WAY =
+  /\b(?:pursue|pursuing|gain|earn|complete)\b[^.;]{0,40}\bdegree\b[^.;]{0,30}\b(?:at no cost|for free|or college credits)\b|\bdiscounted (?:college )?degree\b|\bopportunit(?:y|ies) to (?:pursue|earn|gain|complete)\b[^.;]{0,40}\bdegree\b|\bhigh school completion to bachelor|\bwith or without an? (?:\w+ )?degree\b|\b(?:salary|pay|compensation|rates?)\b[^;]*\b(?:based (?:up)?on|depend\w*|var(?:y|ies)|factors?|determined by|per day|tier)\b[^;]*\bdegree|\bmilestones such as obtaining\b|^\W*if (?:the |this )?position\b|\bmay be required for (?:select|some|certain)\b|\bpreviously agreed\b|\b(?:salary|pay|wage) (?:incentive|differential|increase)\b|\badditional \$|\bup to \$[\d,.]+ (?:per|a|each) year\b|\d ?% of (?:them|our)\b|^\W*if you have (?:multiple|several|more than one)\b|\bplan (?:leading )?to (?:complete |obtain )?(?:an? )?(?:associate|bachelor)|\bdegree within (?:\w+ )?(?:\(?\d+\)? )?(?:years|months) (?:of|from)\b/i;
+/** "A degree in kinesiology, or a national personal training certification": the certificate alone will do. */
+const CERTIFICATE_WILL_DO = /\bdegree\b(?:(?!\b(?:and|with|plus)\b)[^.;]){0,90}\bor (?:an? )?(?:(?!(?:and|with|plus)\b)[\w-]+ ){0,4}certificat(?:e|ion)s?\b/i;
 const DEGREE_EQUIVALENT =
-  /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor high school\b|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more)? years\b|\bdegree or experience\b|\bexperience equivalen(?:cy|ce)\b|\bor (a )?combination of (?:relevant )?education and (?:(?:relevant|related|work|professional) )?experience\b|\bor (?:four|five|six|seven|eight|nine|ten|\w+) \(\d+\)\+? years\b|\bdegree\b(?:(?!\b(?:with|and|plus)\b)[^.;]){0,80}\bor (?:(?:similar|sufficient|applicable|work|military|direct|industry) ){1,3}experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
+  /(?<!\b(?:international|foreign|u\.?s\.?) )\bequivalent\b(?! (?:degree|foreign|international))|\bin lieu of\b|\bor (an )?associate['’]?s\b|\bor (?:an? )?high school\b|\bcda,? or (?:an? )?(?:associate|bachelor|degree)|\bexperience\b(?:(?!\b(?:and|with|plus) (?:an? )?(?:\w+ )?(?:bachelor|master|degree|b\.?[as]\b))[^.;]){0,90}\bor (?:an? )?(?:b\.?s\.? ?\/ ?b\.?a\b|bachelor|master['’]?s\b|degree\b)|\b(?:high school|ged|g\.e\.d\.)[^.;]{0,40}\bor (?:an? )?(?:some college\b|college\b|associate|bachelor|degree\b)|\bor (relevant|related|comparable|practical|professional|commensurate) (\w+ (or \w+ )?)?experience\b|\bor (?:have |has )?(at least |a minimum of )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+?( or more| additional| more)? years\b|\bdegree or experience\b|\bexperience equivalen(?:cy|ce)\b|\bor (a )?combination of (?:relevant )?education and (?:(?:relevant|related|work|professional) )?experience\b|\bor (?:four|five|six|seven|eight|nine|ten|\w+) \(\d+\)\+? years\b|\bdegree\b(?:(?!\b(?:with|and|plus)\b)[^.;]){0,80}\bor (?:(?:similar|sufficient|applicable|work|military|direct|industry) ){1,3}experience\b|\bexperience,? or (a |an )?(bachelor|master|degree|college)/i;
 /** "No experience or degree required", "degree not required". */
 const DEGREE_NEGATED =
-  /\bno ([\w-]+ )?(or )?degree\b|\bdegree (is )?not (required|necessary)\b|\bwithout a degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b|\bdegree(?: in [\w ]{2,40})? (?:(?:may|can|will) (?:be )?substitut\w*|(?:may|can) be used|accounts? for|counts? (?:as|for|toward))\b|\bpoints for\b|\bif applicable\b/i;
+  /\bno ([\w-]+ )?(or )?degree\b|\bno (?:[\w-]+(?: ?[,/])? ){1,7}degree (?:is |are )?(?:required|needed|necessary)\b|\bdegree (is )?not (required|necessary)\b|\bwithout an? (?:\w+ ){0,2}degree\b(?![^.;]*\bnot be\b)|\b(?:do(?:es)? not|do(?:es)?n['’]t) (?:typically |usually |generally )?(?:require|need)\b[^.;]{0,50}\bdegree\b|\bin (?:the )?absence of an? degree\b|\b(helpful|not essential|not mandatory|optional)\b|\b(is|are|but) not (required|necessary|needed)\b|\bdegree(?: in [\w ]{2,40})? (?:(?:may|can|will) (?:be )?substitut\w*|(?:may|can) be used|accounts? for|counts? (?:as|for|toward))\b|\bpoints for\b|\bif applicable\b/i;
 /** What the employer offers, or another kind of master: not something it asks for. */
 const NOT_A_DEGREE = /\btuition\b|\bscrum master|\bbachelor(ette)? part(y|ies)\b|\bscholarships?\b|\bdegree levels?\b|\bfollowed by\b|\b(?:offers?|awards?|confers?)\b[^.]{0,80}\b(?:degrees|programs)\b/i;
 /** An intern still in school: "currently pursuing a BS, MS or PhD" asks for no finished degree. */
@@ -34,7 +43,7 @@ const EXTRA_PREFERRED = /[,;(–—]\s*(?:and |but |with |an? )*(?:mba|cpa|cfa|p
 /** "a high degree of value", "degrees of freedom": not about education. */
 const DEGREE_IDIOM = /\bdegrees? of\b/i;
 /** "…or a related field is ideal", "years of experience may be substituted for a degree", "so they can get their degree". */
-const DEGREE_ONLY_WISHED = /\b(?:is|are|would be) (?:ideal|a (?:huge|big|strong|definite) plus)\b|^\W*prefer an?\b|\bsubstituted? for (?:an? |the )?degree\b|\b(?:get|earn|finish) their degree\b|\bassumed you needed\b/i;
+const DEGREE_ONLY_WISHED = /\b(?:is|are|would be) (?:ideal|a (?:huge|big|strong|definite) plus)\b|^\W*prefer\b|\bdegree\b[^.;]{0,40}\b(?:is|are) (?:highly |also |always )?(?:valued|welcome|appreciated)\b|\bdegree may (?:also )?be considered\b|\bpreferably (?:have |has |with |holds? |possess(?:es)? )?(?:an? )?(?:\w+ )?(?:degree|bachelor|master)\b|\bsubstituted? for (?:an? |the )?degree\b|\b(?:get|earn|finish) their degree\b|\bassumed you needed\b/i;
 const PREFERRED = /\b(preferred|nice to have|a plus|desired|desirable|bonus)\b/i;
 
 const CLEARANCE = new RegExp(
@@ -200,8 +209,10 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
     for (const text of parts) {
       if (
         !aside &&
-        DEGREE.test(text) &&
+        DEGREE.test(text.replace(SCHOOL_DEGREE, ' ').replace(NO_SUCH_DEGREE, ' ')) &&
         !NOT_A_DEGREE.test(text) &&
+        !DEGREE_BY_THE_WAY.test(text) &&
+        !CERTIFICATE_WILL_DO.test(text) &&
         context !== 'preferred' &&
         !PREFERRED.test(text) &&
         !DEGREE_EQUIVALENT.test(text) &&
@@ -227,7 +238,7 @@ export function findBlockers(lines: DescriptionLine[], opts: BlockerOptions): Bl
     }
   }
   // Asked last, and only of a posting that names a degree.
-  if (found.has('degree') && (experienceStandsIn(lines) || workWillDoFor(lines) <= askedAt)) found.delete('degree');
+  if (found.has('degree') && (experienceStandsIn(lines) || workWillDoFor(lines) <= askedAt || (askedAt === 1 && otherWaysIn(lines)))) found.delete('degree');
   return [...found.values()];
 }
 

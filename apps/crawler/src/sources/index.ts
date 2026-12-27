@@ -61,6 +61,7 @@ const fromRaw = (r: RawJob, remote?: boolean): Posting => ({
   postedAt: r.postedAt,
   pay: r.pay,
   workType: r.workType,
+  ...(r.told ? { told: r.told } : {}),
   opening: r.opening,
   ...(remote === undefined ? {} : { remote }),
 });
@@ -214,6 +215,8 @@ interface RecruiteeOffers {
     state_name?: string;
     country?: string;
     remote?: boolean;
+    hybrid?: boolean;
+    on_site?: boolean;
     published_at?: string;
     created_at?: string;
     /** "fulltime_permanent", "parttime_fixed_term", "contract", "freelance"… */
@@ -231,6 +234,8 @@ export function parseRecruitee(data: RecruiteeOffers, slug: string): BoardRead {
       const places = o.locations?.length ? o.locations.map((l) => [l.city, l.state, l.country].filter(Boolean).join(', ')) : [[o.city, o.state_name, o.country].filter(Boolean).join(', ')];
       const locations = [...new Set(places.filter(Boolean))];
       if (o.remote) locations.push(`Remote (${o.country || 'unspecified'})`);
+      // An offer may be open in several ways at once: only a single one says anything.
+      const told = o.remote || o.hybrid === o.on_site ? undefined : o.hybrid ? ('hybrid' as const) : ('onsite' as const);
       return {
         sourceJobId: String(o.id),
         title: o.title,
@@ -239,6 +244,7 @@ export function parseRecruitee(data: RecruiteeOffers, slug: string): BoardRead {
         url: `https://${slug}.recruitee.com/o/${encodeURIComponent(o.slug)}`,
         postedAt: o.published_at ?? o.created_at ?? null,
         workType: o.employment_type_code,
+        ...(told ? { told } : {}),
         form: recruiteeForm(o),
         ...(o.remote ? { remote: true } : {}),
       };
@@ -950,6 +956,7 @@ export function parseOracle(data: OracleList, slug: string, site: string): { pos
       url: `https://${slug}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${encodeURIComponent(site)}/job/${encodeURIComponent(j.Id)}`,
       listOnly: true,
       postedAt: /^\d{4}-\d{2}-\d{2}/.exec(j.PostedDate ?? '')?.[0] ?? null,
+      ...(j.WorkplaceType === 'On-site' ? { told: 'onsite' as const } : {}),
       ...(remote ? { remote: true } : {}),
     });
   }
@@ -1178,6 +1185,7 @@ export function parseIsolved(data: IsolvedList, host: string): Posting[] {
       postedAt: day && month ? `${day[3]}-${String(month).padStart(2, '0')}-${day[2]}` : null,
       pay: isolvedPay(j),
       ...(j.employmentType?.trim() ? { workType: j.employmentType.trim() } : {}),
+      ...(j.workplaceType === 'Onsite' ? { told: 'onsite' as const } : {}),
       ...(remote ? { remote: true } : {}),
     });
   }

@@ -33,6 +33,8 @@ export interface RawJob {
   pay?: Pay | null;
   /** The source's own words for full-time, part-time or contract ("Regular Part-Time"). */
   workType?: string | null;
+  /** What a field of the source's own says about where the work is done, when it is not simply remote. */
+  told?: 'hybrid' | 'onsite';
   /** The system's number for the opening itself, the same on every posting of it, on whichever board. */
   opening?: string | null;
   /** ISO-8601 date or datetime, when the source gives one. */

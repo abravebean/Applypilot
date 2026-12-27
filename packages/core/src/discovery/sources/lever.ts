@@ -38,6 +38,7 @@ export function parseLever(data: LeverResponse, employer: Employer): RawJob[] {
       ats: 'lever',
       pay: p.salaryRange ? payFromField(p.salaryRange) : null,
       workType: p.categories?.commitment ?? null,
+      ...(p.workplaceType === 'hybrid' || p.workplaceType === 'onsite' ? { told: p.workplaceType } : {}),
       postedAt: p.createdAt ? new Date(p.createdAt).toISOString() : null,
     };
   });

@@ -4,7 +4,7 @@ import { extractYearsRequired } from '@applypilot/core/discovery/normalize.ts';
 import { parsePay } from '@applypilot/core/discovery/pay.ts';
 import { postingSkills } from '@applypilot/core/ranking/score.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
-import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, statesIn, workplaceFrom } from './classify.ts';
+import { countryOf, fieldOf, jobId, levelOf, nameFromSlug, settleWorkplace, statesIn, taggedWorkplace, workplaceFrom } from './classify.ts';
 import { sameJobKey } from './dedupe.ts';
 import { employerSite } from './employer-sites.ts';
 import { readable } from './readable.ts';
@@ -215,6 +215,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
     const description = read?.description ?? storedDescription(text);
     // Pay and years are read from the whole posting, not the stored part.
     const pay = read ? read.pay : (p.pay ?? parsePay(`${title}\n${text}`));
+    const told = p.told ?? (read ? read.told : taggedWorkplace(p.description));
     jobs.push({
       id,
       board: key,
@@ -224,7 +225,8 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       locations,
       states: [...new Set(locations.flatMap(statesIn))].sort(),
       country: countryOf(locations),
-      workplace: settleWorkplace(title, description, workplaceFrom(locations, description, p.remote)),
+      workplace: settleWorkplace(title, description, workplaceFrom(locations, description, p.remote, told)),
+      ...(told ? { told } : {}),
       field: fieldOf(title),
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,

@@ -25,9 +25,26 @@ const workTypeOf = (fields: GreenhouseResponse['jobs'][number]['metadata']) => {
   return typeof v === 'string' ? v : null;
 };
 
+const PLACE_FIELD = /\b(?:work|remote|hybrid|location|status|on-?site)/i;
+/**
+ * Where the work is done, from such a field: "Workplace Type: Hybrid", "Work Environment: In-Person". A field that says "Remote" is
+ * not read: on 330 boards in December 2026 it also stood on laborers' jobs and beside "an onsite role in Lorton, VA".
+ */
+const toldOf = (fields: GreenhouseResponse['jobs'][number]['metadata']): RawJob['told'] => {
+  for (const { name, value } of fields ?? []) {
+    if (!PLACE_FIELD.test(name ?? '') || /interview|travel|training/i.test(name ?? '')) continue;
+    const said: unknown = Array.isArray(value) && value.length === 1 ? value[0] : value;
+    if (typeof said !== 'string') continue;
+    if (/^\s*hybrid\s*$/i.test(said)) return 'hybrid';
+    if (/^\s*(?:on-?site(?: office| essential| 5 days)?|in[- ](?:office|person))\s*$/i.test(said)) return 'onsite';
+  }
+  return undefined;
+};
+
 export function parseGreenhouse(data: GreenhouseResponse, employer: Employer): RawJob[] {
   const board = employer.board!;
   return data.jobs.map((j) => {
+    const told = toldOf(j.metadata);
     const locations = [j.location?.name, ...(j.offices ?? []).map((o) => o.name)].filter(
       (l): l is string => Boolean(l),
     );
@@ -39,6 +56,7 @@ export function parseGreenhouse(data: GreenhouseResponse, employer: Employer): R
       locations: [...new Set(locations)],
       descriptionText: htmlToText(j.content ?? ''),
       workType: workTypeOf(j.metadata),
+      ...(told ? { told } : {}),
       opening: j.internal_job_id ? String(j.internal_job_id) : null,
       listingUrl: j.absolute_url,
       // Greenhouse's hosted application form, even when the company embeds it elsewhere.

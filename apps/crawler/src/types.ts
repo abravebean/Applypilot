@@ -45,6 +45,8 @@ export interface Posting {
   postedAt: string | null;
   /** True when the board itself marks the job remote. */
   remote?: boolean;
+  /** What a field of the board's own says about where the work is done, when it is not simply remote. */
+  told?: 'hybrid' | 'onsite';
   /** Pay the board gives as its own field; it wins over amounts read from the text. */
   pay?: Pay | null;
   /** The board's own words for full-time, part-time or contract, when it has such a field. */
@@ -122,6 +124,8 @@ export interface IndexedJob {
   pay: { min: number; max: number; period: 'year' | 'hour' } | null;
   /** The board's own field for full-time, part-time or contract, as it writes it. */
   workType?: string;
+  /** Where the work is done as the board's own field or the recruiter's tag ("#LI-Hybrid") puts it, when it is not simply remote. */
+  told?: 'hybrid' | 'onsite';
   /** Greenhouse: the number of the opening, the same on every board it is posted on. */
   opening?: string;
   yearsMin: number | null;
