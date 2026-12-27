@@ -62,9 +62,9 @@ function nameFromAddress(slug: string): string {
   return nameFromSlug(bare);
 }
 
-/** `slug` is the board's address, used when the name says nothing about the employer. */
-export function tidyCompany(raw: string, slug = ''): string {
-  if (Object.hasOwn(NAMED_BY_TEXT, slug)) return NAMED_BY_TEXT[slug]!;
+/** `slug` is the board's address, used when the name says nothing about the employer; `board` has its system in front ("lever:acme"). */
+export function tidyCompany(raw: string, slug = '', board = ''): string {
+  for (const address of [board, slug]) if (Object.hasOwn(NAMED_BY_TEXT, address)) return NAMED_BY_TEXT[address]!;
   let name = rightLetters(raw)
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '') // marks nobody sees, which made "ConnectWise" two employers
     .replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
@@ -225,7 +225,7 @@ export const nameInAbout = (text: string): string | null =>
 export function nameCompanies<T extends { company: string; board: string; description: string }>(jobs: readonly T[]): T[] {
   const texts = new Map<string, string[]>();
   const tidied = jobs.map((j) => {
-    const company = tidyCompany(j.company, j.board.split(':').at(-1)!.split('/')[0]!);
+    const company = tidyCompany(j.company, j.board.split(':').at(-1)!.split('/')[0]!, j.board);
     const own = texts.get(company);
     if (!own) texts.set(company, j.description ? [j.description] : []);
     else if (j.description && own.length < POSTINGS_READ) own.push(j.description);

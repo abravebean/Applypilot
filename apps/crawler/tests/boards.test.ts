@@ -30,6 +30,35 @@ describe('recruitee', () => {
   });
 });
 
+describe("an employer's name on systems whose job list names nobody", () => {
+  const read = async (ats: 'ashby' | 'lever', knownCompany?: string, allowed = true, page = "<title>Oakline&#39;s Jobs</title>") => {
+    const asked: string[] = [];
+    const fetchImpl = (async (input: string | URL) => {
+      const url = String(input);
+      asked.push(url);
+      if (url.includes('api.ashbyhq.com')) return Response.json({ jobs: [{ id: '1', title: 'Data Analyst', jobUrl: 'https://jobs.ashbyhq.com/oaklines/1', location: 'Austin, TX', descriptionPlain: 'Analyze data.' }] });
+      if (url.includes('api.lever.co')) return Response.json([{ id: '1', text: 'Data Analyst', hostedUrl: 'https://jobs.lever.co/oaklines/1', categories: { location: 'Austin, TX' } }]);
+      return new Response(page, { status: page ? 200 : 500 });
+    }) as typeof fetch;
+    const http = new PoliteHttp({ fetchImpl, userAgent: 't', minIntervalMs: 0, retries: 0 });
+    const { company, postings } = await READERS[ats]({ ats, slug: 'oaklines' }, { http, now: new Date(), knownCompany, allowed: async () => allowed });
+    expect(postings).toHaveLength(1);
+    return { company, asked: asked.length };
+  };
+
+  it("takes it from the title of the job page, once", async () => {
+    expect(await read('ashby')).toEqual({ company: "Oakline's", asked: 2 });
+    expect(await read('lever', undefined, true, '<title>Oakline &amp; Sons</title>')).toEqual({ company: 'Oakline & Sons', asked: 2 });
+    expect(await read('ashby', 'Oaklines')).toEqual({ company: undefined, asked: 1 });
+  });
+
+  it('goes without when the page is closed to it or says nothing', async () => {
+    expect(await read('ashby', undefined, false)).toEqual({ company: undefined, asked: 1 });
+    expect((await read('lever', undefined, true, '')).company).toBeUndefined();
+    expect((await read('lever', undefined, true, '<p>Hello</p>')).company).toBeUndefined();
+  });
+});
+
 describe('bamboohr', () => {
   it('finds company boards in links, not BambooHR\'s own sites', () => {
     expect(seedsFromText('apply at https://northwind.bamboohr.com/careers/12', 'Northwind')).toEqual([{ ats: 'bamboohr', slug: 'northwind', name: 'Northwind' }]);
