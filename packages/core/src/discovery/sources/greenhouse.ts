@@ -41,6 +41,10 @@ const toldOf = (fields: GreenhouseResponse['jobs'][number]['metadata']): RawJob[
   return undefined;
 };
 
+/** "Experience Level: Entry-level". */
+const starterIn = (fields: GreenhouseResponse['jobs'][number]['metadata']): boolean =>
+  (fields ?? []).some(({ name, value }) => /^\s*(?:experience|career|seniority|job) level\s*$/i.test(name ?? '') && /^\s*entry(?:[- ]level)?\s*$/i.test([value].flat().join('|')));
+
 export function parseGreenhouse(data: GreenhouseResponse, employer: Employer): RawJob[] {
   const board = employer.board!;
   return data.jobs.map((j) => {
@@ -57,6 +61,7 @@ export function parseGreenhouse(data: GreenhouseResponse, employer: Employer): R
       descriptionText: htmlToText(j.content ?? ''),
       workType: workTypeOf(j.metadata),
       ...(told ? { told } : {}),
+      ...(starterIn(j.metadata) ? { starter: true } : {}),
       opening: j.internal_job_id ? String(j.internal_job_id) : null,
       listingUrl: j.absolute_url,
       // Greenhouse's hosted application form, even when the company embeds it elsewhere.

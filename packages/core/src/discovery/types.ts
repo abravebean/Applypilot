@@ -35,6 +35,8 @@ export interface RawJob {
   workType?: string | null;
   /** What a field of the source's own says about where the work is done, when it is not simply remote. */
   told?: 'hybrid' | 'onsite';
+  /** True when a field of the source's own calls the job entry level. */
+  starter?: boolean;
   /** The system's number for the opening itself, the same on every posting of it, on whichever board. */
   opening?: string | null;
   /** ISO-8601 date or datetime, when the source gives one. */

@@ -142,6 +142,14 @@ export function cleanLocation(raw: string): string {
 /** The job's own page was read on some night (even one that turned out to hold no text). */
 const hasDetail = (j: IndexedJob) => j.pageRead !== undefined;
 
+/**
+ * BambooHR and JazzHR say on a job's page whether it is entry level, which wasn't kept before this day: such pages are read
+ * once more when nothing else waits, for jobs still shown whose title says nothing about the level. Can go when no job is older.
+ */
+const LEVEL_KEPT_SINCE = '2026-12-27';
+const levelUnread = (j: IndexedJob, today: string): boolean =>
+  today >= LEVEL_KEPT_SINCE && (j.pageRead ?? today) < LEVEL_KEPT_SINCE && j.level === 'mid' && !((j.postedAt ?? today).slice(0, 10) < isoDay(new Date(Date.parse(today) - MAX_AGE_DAYS * DAY)));
+
 /** Of the jobs on a board whose list has no text: pages read today, and jobs someone could see that still wait for theirs. */
 function pagesOf(jobs: readonly IndexedJob[], today: string): { read: number; waiting: number } {
   const oldest = isoDay(new Date(Date.parse(today) - MAX_AGE_DAYS * DAY));
@@ -227,6 +235,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       country: countryOf(locations),
       workplace: settleWorkplace(title, description, workplaceFrom(locations, description, p.remote, told)),
       ...(told ? { told } : {}),
+      ...((p.starter ?? read?.starter) ? { starter: true as const } : {}),
       field: fieldOf(title),
       level: levelOf(title),
       pay: pay ? { min: pay.min, max: pay.max, period: pay.period } : null,
@@ -505,6 +514,10 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         known: (sourceJobId, title) => {
           const old = saved.get(jobId(key, sourceJobId));
           return old !== undefined && old.title === title.trim() && hasDetail(old);
+        },
+        again: (sourceJobId) => {
+          const old = saved.get(jobId(key, sourceJobId));
+          return old !== undefined && levelUnread(old, today);
         },
         savedJobs: prev?.jobs ?? [],
         saved: (sourceJobId) => saved.get(jobId(key, sourceJobId)),

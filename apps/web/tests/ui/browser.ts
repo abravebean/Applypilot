@@ -81,6 +81,8 @@ export async function open(browser: Browser, path = '/', size: keyof typeof VIEW
     // Safari's words for a file of our own it was still loading when the test went to the next page: a file from the same
     // site has no access control to fail.
     if (/due to access control checks/.test(m.text()) && m.text().includes(base())) return;
+    // The same in Firefox, reported by Playwright's own script (chrome://juggler), not by our page.
+    if (/NS_BINDING_ABORTED/.test(m.text()) && m.text().includes('chrome://juggler/')) return;
     // A 404 for a closed job's file is expected; the page handles it.
     if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(`console: ${m.text()}`);
   });
