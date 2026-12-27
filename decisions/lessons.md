@@ -38,6 +38,7 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - A shift supervisor at a guard company stood under restaurants: the title alone decided. Look at what an employer hardly ever hires for; wrong labels stand out there. (#445)
 - A "Health Technician" stood with engineers and "Post Production" car mechanics nearly went to marketing. Compare each title with all others to find odd ones, then read every title a rule moves. (#449)
 - 5,166 remote jobs never say so in their own words; nearly all were right, about 75 were deckhands, drillers and doctors. Read the ones a posting is silent about, by kind of work. (#503)
+- SoFi stood under a Facebook sign and Toast under an award badge: any picture labelled "logo" was taken, and nobody looked. Look at what is shown, all of it, on one sheet. (#507)
 - Search and job pages jumped by most of the screen while loading on a phone (0.99 and 0.86; good is under 0.1): the page was drawn for a first visit, then redrawn. What the address or the browser already says goes in the page itself, and space is kept for what comes late. (#505)
 - "HQ" and "Travelling" passed for towns in a rule written for "Orchard Park". Read every changed job again after the last edit, not only after the first. (#504)
 - A build spent 15 of its 25 minutes asking long rules of postings that have none of their words. Ask a long rule of a whole posting through `says` (`core/discovery/quick.ts`), which reads the words a rule needs from the rule itself. (#500)

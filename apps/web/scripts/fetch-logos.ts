@@ -28,6 +28,28 @@ export interface LogoEntry {
 
 const MAX_DOWNLOAD = 5_000_000;
 const RETRY_DAYS = 30;
+
+/** Employers whose own logo place holds something else (a banner, a photo, a row of badges). They show their initials. */
+const NOT_A_LOGO = new Set([
+  'Aceable', 'Bfsaulhotels', 'Bridgewater Associates', 'Cloudinary', 'Garner Health', 'Neuron7', 'Oci', 'PagerDuty', 'Ramp', 'Skillcloud HCM Solutions',
+  'Syska Hennessy Group', 'Tinder', 'Twilio', 'Zinovo',
+]);
+/** Taken from an employer's own page before December 28, 2026, when any picture there labelled "logo" would do: a Facebook sign, an award. */
+const LOOK_AGAIN = new Set(['Aura', 'Axon', 'Neros Technologies', 'Orion Global Solutions', 'Relay', 'Ridgeline', 'SoFi', 'Toast', 'Trace3', 'Wheely']);
+
+/** Drops the saved pictures that are known to be something else. Returns their files, to be removed. */
+export function dropWrong(known: Record<string, LogoEntry>): string[] {
+  const files: string[] = [];
+  for (const [company, e] of Object.entries(known)) {
+    const never = NOT_A_LOGO.has(company);
+    if (!never && !(LOOK_AGAIN.has(company) && e.checked < '2026-12-28')) continue;
+    if (e.file) files.push(e.file);
+    if (never) e.file = null;
+    else delete known[company];
+  }
+  return files;
+}
+
 const TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 
 function convert(body: Buffer, args: string[]): Buffer | null {
@@ -130,6 +152,9 @@ const MARKS: Partial<Record<Seed['ats'], RegExp>> = {
   oracle: /<meta\b[^>]*property="og:image"[^>]*content="([^"]*logo[^"]*)"/i,
 };
 
+/** On an employer's own page: the sign of a social network, an award, or a partner's or customer's logo. */
+const SOMEBODY_ELSES = /(?<![a-z])(?:facebook|twitter|linked-?in|instagram|you-?tube|tik-?tok|glassdoor|indeed|app[ _-]?store|google[ _-]?play|awards?|badges?|best[ _-](?:places?|compan(?:y|ies)|employers?)|great[ _-]place|top[ _-](?:\d+|workplaces?)|certified|partners?[ _-]logos?|(?:customer|client)s?[ _-]logos?)(?![a-z])/i;
+
 /** The logo's address in a page, or null. A system without a mark of its own: the first <img> labelled as a logo. */
 export function logoUrl(html: string, page: string, ats?: Seed['ats']): string | null {
   const full = (src: string): string | null => {
@@ -160,6 +185,7 @@ export function logoUrl(html: string, page: string, ats?: Seed['ats']): string |
     const alt = /\balt="([^"]*)"/i.exec(tag)?.[1] ?? '';
     const src = /\bsrc="([^"]+)"/i.exec(tag)?.[1];
     if (!src || !/logo/i.test(alt) || /^(lever|greenhouse|ashby|jazzhr)\b/i.test(alt)) continue;
+    if (ats === 'site' && SOMEBODY_ELSES.test(`${alt} ${/\bclass="([^"]*)"/i.exec(tag)?.[1] ?? ''} ${src.split('/').at(-1)}`)) continue;
     const at = full(src);
     if (at) return at;
   }
@@ -178,6 +204,9 @@ async function main() {
   const indexPath = join(dir, 'logos.json');
   const known: Record<string, LogoEntry> = existsSync(indexPath) ? JSON.parse(readFileSync(indexPath, 'utf8')) : {};
 
+  const wrong = dropWrong(known);
+  if (wrong.length) writeFileSync(indexPath, JSON.stringify(known));
+  for (const file of wrong) rmSync(join(dir, file), { force: true });
   // Logos kept as PNG before December 27, 2026: the same picture in a quarter of the room.
   let remade = 0;
   for (const e of Object.values(known)) {
@@ -193,7 +222,7 @@ async function main() {
 
   const store = new FileStore(stateDir);
   const boards = await boardOfCompany(store, today);
-  const todo = [...boards].filter(([c]) => !known[c] || (!known[c]!.file && daysBetween(known[c]!.checked, today) >= RETRY_DAYS));
+  const todo = [...boards].filter(([c]) => !NOT_A_LOGO.has(c) && (!known[c] || (!known[c]!.file && daysBetween(known[c]!.checked, today) >= RETRY_DAYS)));
   console.log(`logos: ${Object.values(known).filter((e) => e.file).length} saved, ${todo.length} to look up`);
 
   // From here: reading every board first takes minutes of its own.

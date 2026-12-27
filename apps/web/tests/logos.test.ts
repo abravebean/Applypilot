@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { FileStore } from '@applypilot/crawler/src/store.ts';
 import type { Seed } from '@applypilot/crawler/src/types.ts';
 import { describe, expect, it } from 'vitest';
-import { boardOfCompany, boardPage, logoUrl, shrink, sniff } from '../scripts/fetch-logos.ts';
+import { boardOfCompany, boardPage, dropWrong, logoUrl, shrink, sniff } from '../scripts/fetch-logos.ts';
 import { packLogos, readLogos } from '../src/logo-pack.ts';
 import { logoBadge } from '../src/render.ts';
 
@@ -60,6 +60,34 @@ describe('company logos', () => {
     expect(find('oracle', '<meta property="og:image" content="https://oakline.example/team-photo.png"/>', 'https://x.oraclecloud.com/')).toBeNull();
     expect(find('bamboohr', '{"logoUrl":null}', 'https://oakline.bamboohr.com/')).toBeNull();
     expect(find('paylocity', '{"LogoUrl":"/GetLogoFileById\\q"}', 'https://recruiting.paylocity.com/')).toBeNull(); // broken text
+  });
+
+  it("takes no social sign, award or customer's logo from an employer's own page", () => {
+    const find = (html: string) => logoUrl(html, 'https://careers.oakline.example/job/1', 'site');
+    const own = '<img class="nav" src="/img/oakline.png" alt="Oakline logo">';
+    for (const other of [
+      '<img src="/img/f.png" alt="Facebook logo">',
+      '<img src="/img/a1.png" alt="Award logo" class="award-logo cm">',
+      '<img src="/img/x/Best-Places-To-Work-2024.png" alt="logo">',
+      '<img src="/img/b.png" alt="Logo" class="customer-logo">',
+      '<img src="/img/TSR_Top_100.png" alt="logo">',
+    ]) {
+      expect(find(other), other).toBeNull();
+      expect(find(other + own), other).toBe('https://careers.oakline.example/img/oakline.png');
+    }
+    // On a job system's page the label is the employer's name, whatever it is.
+    expect(logoUrl('<img src="https://cdn.example/b.png" alt="Badge Homes logo">', 'https://jobs.lever.co/badge', 'lever')).toBe('https://cdn.example/b.png');
+  });
+
+  it('drops the saved pictures that are something else, once or for good', () => {
+    const known = {
+      SoFi: { file: 'a.webp', checked: '2026-12-20' },
+      Twilio: { file: 'b.webp', checked: '2026-12-20' },
+      Gusto: { file: 'c.webp', checked: '2026-12-20' },
+      Toast: { file: 'd.webp', checked: '2026-12-29' },
+    };
+    expect(dropWrong(known)).toEqual(['a.webp', 'b.webp']);
+    expect(known).toEqual({ Twilio: { file: null, checked: '2026-12-20' }, Gusto: known.Gusto, Toast: known.Toast });
   });
 
   it.runIf(spawnSync('convert', ['-version']).status === 0)('makes a logo small, and leaves out one that is only white', () => {
