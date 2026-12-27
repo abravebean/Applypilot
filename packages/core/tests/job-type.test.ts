@@ -64,6 +64,14 @@ describe('hours when the title, the text and the board disagree', () => {
     ['Restaurant Server', null, 'Meet our guests.', ''],
   ])('%s, board %s: %j → %s', (title, field, text, want) => expect(short(workTypeOf(title, field, text))).toBe(want));
 
+  it('a text that says part-time and never full-time beats a board left on full-time', () => {
+    expect(workTypeOf('Brand Ambassador', 'FullTime', 'Brand Ambassador\nPart-Time\nKnock on doors.')).toEqual({ full: false, part: true, contract: false });
+    expect(workTypeOf('Program Manager', 'Full-time', 'We are seeking a part-time Program Manager to lead support.')).toEqual({ full: false, part: true, contract: false });
+    // Said of others, or beside "full-time": the board stands.
+    expect(workTypeOf('Program Manager', 'Full-time', 'You lead a team with part-time staff.')).toEqual({ full: true, part: false, contract: false });
+    expect(workTypeOf('Caregiver', 'Full-time', 'Part-Time\nFull-time hours come up often.')).toEqual({ full: true, part: false, contract: false });
+  });
+
   it('drops our own first line when it is wrong, and nothing a person wrote', () => {
     expect(withoutWrongType('Night Nurse (Part-Time)', null, 'Compensation: $30 per hour\nJob type: full-time\nCare for people.')).toBe('Compensation: $30 per hour\nCare for people.');
     expect(withoutWrongType('Night Nurse', null, 'Job type: full-time\nCare for people.')).toBe('Job type: full-time\nCare for people.');
@@ -186,4 +194,74 @@ describe('hours in a line or a sentence of its own', () => {
   it('a board that says it is still believed first', () => {
     expect(short(workTypeOf('Nurse', 'Part-time', 'Full time\nCare for patients'))).toBe('part');
   });
+});
+
+describe('hours counted, not named', () => {
+  const full = { full: true, part: false, contract: false }, part = { full: false, part: true, contract: false };
+  it.each([
+    'Hours Per Week: 40',
+    'Hrs Per Week: 40',
+    'Hours / Pay Period: 72-80',
+    '- 40 hours/week',
+    'Schedule: Day shift available | 36 or 48 hours per week',
+    'HOURS: 40 HRS/WEEK FOR 10 WEEKS',
+    'Work Schedule: 72 Hours Biweekly. Night shift with weekends and holidays as scheduled.',
+    'STANDARD HOURS: 8 Hours/Day, 40 Hours/Week Monday - Friday',
+    'Ability to work 50 hours per week.',
+  ])('full-time: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toEqual(full));
+  it.each([
+    'Schedule (Hours Per Week): 24',
+    'Hours Per Pay Period: 0.2',
+    'Hours: 15 to 25 hours per week',
+    'Provides help for students; approximately 25 hours per week.',
+    'Working Hours: Less than 20 hours per week',
+    '3.75 Hours/Day, 10-Month Work Year (10:30 am- 2:15 pm)',
+    'Food Prep Assistant 2.25 hrs/day',
+  ])('part-time: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toEqual(part));
+  it.each([
+    'Schedule: Intermittent: 0-40 hours per week',
+    '- Overtime paid after 40 hours a week.',
+    'Health & Welfare: $5.09/hour up to 40 hours/week',
+    '- Stand and walk 10-12 hours per day',
+    '- Medical and dental coverage (22.5 hours per week or above)',
+    '- Availability for at least 10 hours per week across 3 days',
+    '- Provides a minimum of 5 hours/day of direct services',
+    '- Paid volunteer time: 40 hours per week',
+    'Hours range from 10–20 hours/week to 30–40 hours/week',
+    'Hours: 32 hours per week',
+    '- Overhead reach: Up to 3 hours per day',
+    '- At your laptop (~2 hours a day): planning routes',
+    '7 1/2 Hours per day',
+    '- Commitment to a minimum availability of 10 hours per week.',
+    '- Works no fewer than 4 hours per week on each account',
+    '- Push/Pull: Up to 50 lbs. between 1 and 2 hours per day',
+    '- June 8–10: Virtual Intern Onboarding (3 days, 3 hours/day)',
+    'Hours / Pay Period: 60-72',
+    '8 hours per day, 3 days per week',
+    'Hours: 8:00 a.m. to 4:30 p.m.',
+    'Light summers: 10 hours/week for 5 weeks',
+  ])('says nothing: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toBeNull());
+});
+
+describe('on call: PRN and per diem jobs', () => {
+  it.each([
+    'As a per diem Emergency Credentialed Veterinary Technician, you’re part of a team that thrives.',
+    'As a PRN Registered Nurse, you will coordinate care.',
+    'We invite you to consider our per diem opportunity to earn more.',
+    'You want a flexible per diem role close to home.',
+    'PER DIEM LICENSED PRACTICAL NURSE (LPN)',
+    'Job Shift: Per Diem',
+    'Hours Per Week: Per Diem',
+    'Cath Lab Department (Per diem, Day shift)',
+    'Join our PRN Lab team supporting two health centers.',
+  ])('part-time: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toEqual({ full: false, part: true, contract: false }));
+  it.each([
+    'Some overnight travel, hotel and per diem provided.',
+    'Available for Per Diem Employees and Part-time Employees working under 20 hours per week.',
+    'Rate is $30.88/hr. plus $1,246 weekly per diem to qualified candidates.',
+    'Per Diem: $100/day',
+    '- Per diem',
+    'Gives PRN medication as ordered.',
+    'Requirement may vary for per diem staff.',
+  ])('says nothing: %s', (line) => expect(typeFromText(`We care for people.\n${line}\nApply today.`)).toBeNull());
 });
