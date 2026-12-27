@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asWritten, calmName, nameByStart, nameCompanies, nameInText, nameOfAddress, notPublic, tidyCompany } from '../src/company.ts';
+import { asWritten, calmName, nameByStart, nameCompanies, nameInAbout, nameInText, nameOfAddress, notPublic, tidyCompany } from '../src/company.ts';
 
 describe('employer names', () => {
   it('drops the words that name the board, not the employer', () => {
@@ -245,3 +245,15 @@ it.each([
   ['ALL POSTINGS - please post to YR or Seasonal page', 'Employer not named'],
   ['Full-Time Year-Round Positions', 'Employer not named'],
 ])('the name people know: %s is %s', (raw, name) => expect(tidyCompany(raw)).toBe(name));
+
+describe('a board with no name, only a number', () => {
+  it('goes by the name its posting gives under "About Us"', () => {
+    expect(nameInAbout('Travel: none.\n\nAbout Us\n\nAt Harbor Computer Solutions (HCS), our mission is to help.')).toBe('Harbor Computer Solutions');
+    expect(nameInAbout('About Us At The Oak 45 Group, our mission is to advance.')).toBe('The Oak 45 Group');
+    const posting = (description: string) => ({ company: 'All Jobs', board: 'paylocity:1b2c3d4e-0000-1111-2222-333344445555', description });
+    expect(nameCompanies([posting('About Us At The Oak 45 Group, our mission is to advance.'), posting('A busy kitchen.')]).map((j) => j.company)).toEqual(['The Oak 45 Group', 'Employer not named']);
+  });
+  it('and by nothing else', () => {
+    for (const text of ['About Us: At our core, we care.', 'About Us At Pentagon sites you will help.', 'At Acme, our mission']) expect(nameInAbout(text)).toBeNull();
+  });
+});

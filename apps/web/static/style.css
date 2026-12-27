@@ -1511,3 +1511,4 @@ body :is(.filters, .results-head, .state-pick) :is(*, .opt .n), .results-head { 
 @media (max-width: 640px) { .also { order: 3; flex-basis: 100%; } .also:not(:has(> :not([hidden]))) { display: none; } }
 /* A job in the list: its title, and everything else in one smaller size. */
 .row-link :is(.sub, .fit, .said, .c-company, .c-loc, .c-type, .c-posted, .c-pay), .row-link :is(.sub, .c-posted) * { font-size: 14px; }
+.left-links { list-style: none; padding: 0; } .left-links a { display: inline-block; padding: 10px 0; }

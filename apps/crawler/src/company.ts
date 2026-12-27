@@ -218,6 +218,10 @@ export function asWritten(name: string, texts: readonly string[]): string {
 }
 
 /** The same postings, each under its employer's own name. */
+/** "About Us: At Harbor Computer Solutions (HCS), our mission is": the posting names the employer its board doesn't. */
+export const nameInAbout = (text: string): string | null =>
+  /\bAbout (?:Us|the Company|Our Company)\b\W{0,6}(?:<[^>]+>\s*)*(?:At|Who (?:we are|is)\W+At) ((?:The )?[A-Z][\w&'’.-]*(?: (?:(?:of|and|the|&) )?[A-Z0-9][\w&'’-]*){1,5})(?: \([A-Z][\w&]*\))?, (?:our|we)\b/.exec(text)?.[1] ?? null;
+
 export function nameCompanies<T extends { company: string; board: string; description: string }>(jobs: readonly T[]): T[] {
   const texts = new Map<string, string[]>();
   const tidied = jobs.map((j) => {
@@ -228,7 +232,7 @@ export function nameCompanies<T extends { company: string; board: string; descri
     return company;
   });
   const own = new Map([...texts].map(([company, t]) => [company, SHOUTED.test(company) ? calmName(company, t) : (nameInText(company, t) ?? nameByStart(company, t) ?? nameOfAddress(company, t) ?? asWritten(company, t))]));
-  const named = tidied.map((c) => own.get(c) ?? c);
+  const named = tidied.map((c, i) => (c === NO_NAME ? (nameInAbout(jobs[i]!.description) ?? c) : (own.get(c) ?? c)));
   const spelled = oneSpelling(named);
   return jobs.map((j, i) => {
     const company = spelled.get(named[i]!)!;

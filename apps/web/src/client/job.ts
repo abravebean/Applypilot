@@ -4,7 +4,7 @@ import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
 import { readPack } from './asked.ts';
-import { atsScan, canUnpack, closedStates, companyUrl, esc, extensionFills, FIELD_LABELS, FLAG, formatPay, inWords, OFFER, OFFER_LABELS, offersIn, onUsajobs, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
+import { atsScan, canUnpack, closedStates, companyUrl, dataUrl, esc, extensionFills, fetchAgain, FIELD_LABELS, FLAG, formatPay, fromPack, inWords, OFFER, OFFER_LABELS, offersIn, onUsajobs, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
 import { hue, initials, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -18,7 +18,9 @@ import { boot, resumePicker, useResume, getAnswers, getApplyList, getGoogle, get
 import { appliedBefore } from '../history.ts';
 import { glassdoorInterviewUrl, interviewPrep, standardQuestions } from '../interview.ts';
 import { linkedinJobTitleUrl, linkedinPeopleUrl, linkedinRecruitersUrl } from '../linkedin.ts';
-import { personsDay, recruiterNote, referralNote } from '../follow-up.ts';
+import { personsDay, recruiterNote, referralNote, shortDay } from '../follow-up.ts';
+import type { LeftJob } from '../left-jobs.ts';
+import { leftPackOf } from '../packs.ts';
 import { alsoAsks, askLabel } from '../also-asks.ts';
 import { PAY_CHECK_LABELS, payAnswer, payCheck, payNote } from '../pay-check.ts';
 import { setupWords } from './words.ts';
@@ -824,6 +826,27 @@ window.addEventListener('pageshow', (e) => {
   if (answers) answers.innerHTML = answersHtml();
 });
 
+/** What the site still knows of a job that left the list; null when that is nothing, or it can't be read. */
+async function whatLeft(): Promise<LeftJob | null> {
+  try {
+    const res = await fetchAgain(dataUrl(base, leftPackOf(id)));
+    return res.ok ? await fromPack<LeftJob>(res, id) : null;
+  } catch {
+    return null;
+  }
+}
+function showLeft(j: LeftJob): void {
+  const day = shortDay(j.day, new Date().toISOString().slice(0, 10));
+  const where = j.workplace === 'remote' ? ' (remote)' : j.place ? ` in ${esc(j.place)}` : '';
+  document.title = `${j.title} at ${j.company} · ApplyPilot`;
+  const job = `<strong>${esc(j.title)}</strong> at ${esc(j.company)}${where}`;
+  root.innerHTML = `${
+    j.old
+      ? `<h1>This job is over 60 days old</h1><p>${job} was posted ${esc(day)}. Old postings are often filled already, so we no longer list it. <a href="${esc(safeUrl(j.old))}" target="_blank" rel="noopener">See if it’s still open ↗</a></p>`
+      : `<h1>This job has closed</h1><p>${job} left the company’s job board. We last saw it there ${esc(day)}.</p>`
+  }<h2>Open jobs like it</h2><ul class="left-links">${[...moreLinks(j).map((m) => [base + m.query, m.label.replace(/^More (.)/, (_, c: string) => c.toUpperCase())]), ...(j.hiring ? [[companyUrl(base, j.company), `Open jobs at ${j.company}`]] : []), [base, 'All open jobs']].map(([href, label]) => `<li><a href="${esc(href!)}">${esc(label!)} →</a></li>`).join('')}</ul>`;
+}
+
 async function load() {
   if (!/^[0-9a-z]{6,20}$/.test(id)) {
     root.innerHTML = `<h1>Job not found</h1><p><a href="${base}">See all open jobs</a></p>`;
@@ -837,6 +860,8 @@ async function load() {
     const job = await readPack<Detail>(base, packOf(id), id);
     if (!job) {
       drawStep(null);
+      const left = await whatLeft();
+      if (left) return showLeft(left);
       const t = getTracked()[id];
       // Only a job this visitor tracked is known to have existed; any other id may just be mistyped.
       root.innerHTML = t
