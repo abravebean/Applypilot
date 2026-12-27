@@ -41,6 +41,8 @@ import { loadLines, readerHash, saveLines } from './read-before.ts';
 import { toJobs } from './to-job.ts';
 import { fieldByEmployer, fieldBySkills } from './field-by-text.ts';
 import { typicalPay } from './typical-pay.ts';
+import { moreLikes } from './more-like.ts';
+import { townSpot } from './place.ts';
 import { writePacks } from './zip-packs.ts';
 import {
   filtersFromQuery,
@@ -64,7 +66,7 @@ import {
   LEVEL_LABELS,
   siteOf,
   TERM_LABELS,
-  moreLike,
+  moreLinks,
   roleOf,
   DEGREE_KEYS,
   DEGREE_LABELS,
@@ -240,6 +242,8 @@ writeFileSync(
   JSON.stringify({ day: today, jobs: jobs.length, usJobs, companies: companies.size, newThisWeek, data: DATA_V, build: BUILD_ID, run: Number(process.env.GITHUB_RUN_NUMBER ?? 0) }),
 );
 const typicalOf = typicalPay(jobs);
+const moreOf = moreLikes(jobs, townSpot);
+lap('what to offer beside each job');
 const OLD_EXTENSION_FILLS: ReadonlySet<string> = new Set(['greenhouse', 'lever', 'ashby']);
 const packs = new Map<string, IndexedJob[]>();
 for (const j of indexed) {
@@ -254,9 +258,10 @@ lap(`what ${underAll.size} employers say under all their jobs`);
 const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
   const job = known(jobOf.get(j.id)!);
   const typical = typicalOf(job);
+  const more = moreOf(job);
   // Some employers' own pages list their jobs without opening the one asked for: the form itself is one tap away.
   const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
-  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl', underAll.get(j.board)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}) });
+  return JSON.stringify({ ...job, logo: undefined, locations: places.get(j.id), description: packText(j.description, job.country === 'intl', underAll.get(j.board)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(typical ? { typical } : {}), ...(more ? { more } : {}) });
 };
 const packBytes = await writePacks(out, [...packs].map(([file, pack]) => [file, () => `{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`]));
 lap('job packs');
@@ -680,7 +685,7 @@ for (const j of staticJobs) {
 <h1>${esc(job.title)}</h1><p><b>${esc(j.company)}</b> · ${esc(locs[0] ?? (job.workplace === 'remote' ? 'Remote' : 'Location not listed'))} · posted ${esc(job.posted || j.postedAt!)}${job.pay ? ` · ${esc(formatPay(job.pay, job.flags))}` : ''}</p>
 <p class="hero-links"><a class="btn solid" href="${BASE}job/?id=${encodeURIComponent(job.id)}">See how you match</a><a class="btn ghost" href="${esc(safeUrl(j.url))}" rel="noopener nofollow">Apply on ${esc(siteOf(j))}</a></p>
 <h2>About the role</h2><div class="desc">${j.about}</div>
-<p><a href="${esc(BASE + moreLike(job).query)}">${esc(moreLike(job).label)} →</a></p>
+${moreLinks({ ...job, more: moreOf(job) }).map((m) => `<p><a href="${esc(BASE + m.query)}">${esc(m.label)} →</a></p>`).join('')}
 ${ldScript(ld)}${SITE_URL && companyPages.has(j.company) ? ldScript(breadcrumbs(SITE_URL, [['All jobs', '/'], [j.company, companyPath(j.company)], [job.title, `/j/${job.id}/`]])) : ''}</section>`,
     }),
   );

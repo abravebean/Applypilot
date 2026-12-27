@@ -299,6 +299,8 @@ describe('countries and regions boards write in fewer words', () => {
     'Midwest', 'Remote - SoCal', 'US_Remote', 'Remote-United-States', 'U.S Remote', 'Remote, Estados Unidos', 'New England', 'Nolensville, TN-AST', 'Bermuda Run, NC', 'Fiji Way, Marina del Rey, CA', 'Monaco, PA',
   ])('%s is in the US', (place) => expect(countryOf([place])).toBe('us'));
   it.each(['Bermuda Dunes', 'Lebanon', 'Remote', 'North America'])('%s is left open', (place) => expect(countryOf([place])).toBe('unknown'));
+  it.each(['Bogota, NJ', 'Bogota, New Jersey, United States', 'Bogota, TN'])('%s is a town in the US', (place) => expect(countryOf([place])).toBe('us'));
+  it.each(['Bogota', 'Bogota, Colombia', 'Bogota, DC, Colombia'])('%s is abroad', (place) => expect(countryOf([place])).toBe('intl'));
   it('Chennai is not in Tennessee', () => expect(statesIn('Chennai, TN-IND')).toEqual([]));
 
   it('the country written last wins over a state in a town\'s name', () => {
