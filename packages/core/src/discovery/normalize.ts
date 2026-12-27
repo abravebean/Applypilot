@@ -286,16 +286,20 @@ const YEAR_HYPHEN =
   /\b(?<!\bengaging )(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[- ]year (?=(?:(?!(?:and|or|a|an|the|with|to|contract|college|degree|school|university|undergraduate|graduate|training|program\w*|internship|residency|fellowship|rotation\w*|apprentice\w*|plan|growth|academic|learning|journey|student|employee|customer|guest)\b)[\w/&-]+ ){0,4}experience\b)/gi;
 /** The full stop before a word that says whether the line is asked or only wished for. */
 const TAGGED = /(?<=\b(?:experience|years?|yrs?))\.(?= (?:required|preferred)(?: or| and|[.;,])?[ \t]*$)/gim;
-/** One posting for several levels, each on its own line: "Junior Level - 2+ years", "QA Inspector Level II ($36.50): 5-10 years". */
+/** One posting for several levels, each on its own line: "Junior Level - 2+ years", "QA Inspector Level II ($36.50): 5-10 years", "Senior Director: 15+ years". */
 const LEVEL_LINE =
-  /^[^\p{L}\p{N}\n]*(?:(?:entry|junior|jr|associate|mid|intermediate|senior|sr|staff|lead|principal)\b\.?(?:[- ]?(?:staff|level|tier))?|(?:[\w/&-]+ ){0,4}(?:level|tier|grade) ?(?:[1-6]|I{1,3}V?|IV|VI?))\s*(?:\([^)\n]{1,40}\))?\s*(?::|-|–|—|\()[^\n]*?(\d{1,2})\)?\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?)?\s*(?:or more )?years?\b[^\n]*$/gimu;
+  /^(?![^\n]*\bwithin (?:\d|one\b))[^\p{L}\p{N}\n]*(?:(?:entry|junior|jr|associate|mid|intermediate|senior|sr|staff|lead|principal)\b\.?(?:[- ]?(?:staff|level|tier))?|(?:[\w/&-]+,? ){0,4}(?:level|tier|grade) ?(?:[1-6]|I{1,3}V?|IV|VI?)|(?:for )?(?:[\w/&-]+,? ){0,5}(?:directors?|managers?|controllers?|supervisors?|engineers?|scientists?|analysts?|specialists?|chemists?|technicians?|operators?|machinists?|coordinators?|consultants?|architects?|designers?|developers?|associates?|msl)(?: (?:level|[1-6]|I{1,3}V?|IV|VI?))?)\s*(?:\([^)\n]{1,40}\))?\s*(?::|-|–|—|\()[^\n]*?(\d{1,2})\)?\s*(?:\+|(?:-|–|to)\s*\d{1,2}\+?)?\s*(?:or more )?years?\b[^\n]*$/gimu;
 /** Such a posting takes people from its lowest level up, so only that level's line is left to read. */
 function lowestLevel(text: string): string {
   const levels = [...text.matchAll(LEVEL_LINE)];
   if (levels.length < 2) return text;
   const least = Math.min(...levels.map((m) => Number(m[1])));
   const kept = levels.find((m) => Number(m[1]) === least);
-  return text.replace(LEVEL_LINE, (line, _n, at: number) => (at === kept?.index ? line : ''));
+  return text.replace(LEVEL_LINE, (line, _n, at: number) => {
+    if (at !== kept?.index) return '';
+    // "Director: 10+ years in the industry" isn't worded as an ask, yet beside "Senior Director: 15+ years" it is one.
+    return /\bprefer|\bdesired|\ba plus\b/i.test(line) || extractYearsRequired(line) === least ? line : `- ${least}+ years of experience`;
+  });
 }
 export function inYears(text: string): string {
   return text
@@ -376,6 +380,8 @@ const PAID_MORE = /\bhigher (?:starting )?(?:pay|rates?|wages?|salary)\b/i;
 const HIGHER_DEGREE = /\b(?:master\S*|MS|M\.S\.|MA|MSc|MBA|JD|J\.D\.|ph\.?\s?d|doctora\w+|(?:advanced|post-?\s?graduate|graduate|higher) degree)(?![a-z])/i;
 /** "3 years of retail experience or 5 years of any": either will do, so the least is asked. */
 const OR_ELSE = /\bor(?: (?:at least|a|an|minimum|min\.?|of|equivalent)){0,4}\s*\(?$/i;
+/** "Bachelor's degree, or 8+ years of field sales leadership": years for people without the degree. */
+const OR_DEGREE = /\b(?:degree|bachelor['’]?s|diploma)\b[^.;\n\d]{0,70}\bor (?:(?:at least|an?|minimum|min\.?|of|equivalent|relevant) ){0,4}\(?$/i;
 /** "Six months to one year of related experience": less than a year will do. */
 const MONTHS_TO = /\bmonths?\s*(?:to|-|–|or)\s*(?:an? )?$/i;
 /** A most, not a least: "must have fewer than two years of full-time work". */
@@ -429,6 +435,7 @@ const lettersOf = (line: string): string => line.toLowerCase().replace(/[^a-z\d]
 export function extractYearsRequired(text: string): number | null {
   text = lowestLevel(inYears(text)).replace(AN_ASSET, '$1 preferred');
   const plain: number[] = [];
+  const noDegree: number[] = [];
   const byDegree: Array<{ n: number; degree: string }> = [];
   const drives = DRIVES_FOR_WORK.test(text);
   const read = (part: string, listed: boolean) => {
@@ -480,7 +487,8 @@ export function extractYearsRequired(text: string): number | null {
       const named = degreeIn(part.slice(from, at));
       const degree = named ?? degreeIn(next);
       from = ask.end + (named || !degree ? 0 : next.length);
-      if (degree) byDegree.push({ n: ask.n, degree });
+      if (OR_DEGREE.test(part.slice(0, at)) && !asks.some(([, o]) => o !== ask)) noDegree.push(ask.n);
+      else if (degree) byDegree.push({ n: ask.n, degree });
       else plain.push(ask.n);
     });
   };
@@ -502,6 +510,8 @@ export function extractYearsRequired(text: string): number | null {
     const bachelor = byDegree.filter((d) => d.degree === 'bachelor').map((d) => d.n);
     plain.push(bachelor.length ? Math.max(...bachelor) : Math.min(...byDegree.map((d) => d.n)));
   } else plain.push(...byDegree.map((d) => d.n));
+  // The years in place of a degree count only where nothing is asked of everyone.
+  if (!plain.length && noDegree.length) return Math.min(...noDegree);
   return plain.length ? Math.max(...plain) : null;
 }
 

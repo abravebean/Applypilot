@@ -2,7 +2,7 @@
  * "Is this pay fair?": this job's own stated pay beside what similar jobs state (`typical-pay.ts`). It speaks only when
  * both are known well enough to compare, and it compares postings: it never says what a person should earn.
  */
-import { FLAG, formatPay, type Job } from './shared.ts';
+import { FLAG, formatPay, kindsOf, type Job } from './shared.ts';
 import type { TypicalPay } from './typical-pay.ts';
 
 export type PayCheck = 'less' | 'usual' | 'more';
@@ -28,6 +28,20 @@ export function payCheck(job: Pick<Job, 'pay' | 'flags' | 'workplace'>, typical:
   if (mine < yearly(typical.min, typical.period) * (1 - NEAR)) return 'less';
   return mine > yearly(typical.max, typical.period) * (1 + NEAR) ? 'more' : 'usual';
 }
+
+/** "Salary shown is for full-time positions and will be prorated for part-time hires", "$60,183 - $123,733 - pro-rated for part time position". */
+const PAID_BY_SHARE =
+  /\b(?:salar(?:y|ies)|pay|compensation|ranges?|per year|annually|years? of|\d{2},\d{3})\b[^\n]{0,200}?(?:\b(?:will|to|can|may|would) (?:then )?(?:be )?pro-?rated\b|\bpro-?rated (?:for (?:part|actual)|to part|based (?:up)?on|based off|off of|depending)\b|\b(?:receive|result in) an? pro-?rated (?:salary|offer|pay)\b)/i;
+const NOT_THE_PAY = /\b(?:start date|days off|time off|pto|vacation|sick|holidays?|enrollment|tuition|bonus)\b/i;
+/** Yearly pay on a part-time job that its posting says is what a full-time person earns. */
+export const isFullTimePay = (job: Pick<Job, 'pay' | 'title' | 'level' | 'flags'>, text: string): boolean =>
+  job.pay?.period === 'year' && kindsOf(job).join() === 'part' && /pro-?rated/i.test(text) && text.split('\n').some((line) => {
+    const said = PAID_BY_SHARE.exec(line);
+    if (!said) return false;
+    const end = said.index + said[0].length;
+    // "Prorated to part time (.5) $30,188" is the share itself.
+    return !NOT_THE_PAY.test(line.slice(Math.max(0, said.index - 60), end)) && !/^[^\n]{0,40}\bstart date\b|^[^\n]{0,25}\$\d/i.test(line.slice(end));
+  });
 
 /**
  * "What pay do you want?": a sentence to start from, built on what this posting says or, without that, on what similar

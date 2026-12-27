@@ -22,7 +22,7 @@ import { personsDay, recruiterNote, referralNote, shortDay } from '../follow-up.
 import type { LeftJob } from '../left-jobs.ts';
 import { leftPackOf } from '../packs.ts';
 import { alsoAsks, askLabel } from '../also-asks.ts';
-import { PAY_CHECK_LABELS, payAnswer, payCheck, payNote } from '../pay-check.ts';
+import { isFullTimePay, PAY_CHECK_LABELS, payAnswer, payCheck, payNote } from '../pay-check.ts';
 import { setupWords } from './words.ts';
 import { proofFor } from '@applypilot/core/tailoring/why-here.ts';
 import { deadlineOf } from '@applypilot/core/discovery/deadline.ts';
@@ -545,6 +545,7 @@ function render(d: Detail) {
   const fit = profile ? fitReport(d, d.description ? d.description : null, profile) : null;
   // Hourly and yearly side by side, for the person who thinks in the other one.
   const otherWay = commission || notAllBase ? '' : payTheOtherWay(d);
+  const fullTimePay = !commission && !notAllBase && isFullTimePay(d, d.description);
   const benefits = offersIn(d).filter((x) => x !== 'record' && x !== 'experience').map((x) => OFFER_LABELS[x]).join(' · ');
   const asks = alsoAsks(d.description, d.title);
   // A day that has passed stays unsaid: the next build leaves the job out.
@@ -563,7 +564,7 @@ function render(d: Detail) {
     ...(benefits ? [['Benefits', benefits]] : []),
     ...((d.offers ?? 0) & OFFER.experience ? [['Degree', 'Or work experience']] : []),
     ...((d.offers ?? 0) & OFFER.record ? [['With a record', 'They consider people with a record']] : []),
-    ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`All commission, not paid by the hour${pay ? '. The figure is what you could earn' : ''}`] : notAllBase ? ['With commission, bonuses or tips. Ask for the base pay.'] : otherWay ? [otherWay.replace(' at 40 hours a week.', '')] : [])],
+    ['Pay', pay || (commission ? 'Commission only' : 'Not listed'), ...(commission ? [`All commission, not paid by the hour${pay ? '. The figure is what you could earn' : ''}`] : notAllBase ? ['With commission, bonuses or tips. Ask for the base pay.'] : fullTimePay ? ['For full-time work. Part-time earns a share of it.'] : otherWay ? [otherWay.replace(' at 40 hours a week.', '')] : [])],
     ...(d.typical ? [['Similar jobs pay', formatPay(d.typical), payNote(d.typical)]] : []),
     ...(applyBy ? [['Apply by', byDay({ weekday: 'long', month: 'long', ...(last!.slice(0, 4) === day.slice(0, 4) ? {} : { year: 'numeric' }) })]] : []),
     // A row that only says "not stated" tells nothing: those stand together in one, below.
@@ -575,7 +576,7 @@ function render(d: Detail) {
   const tiedTo = d.locations[0] && !/\bremote\b|\banywhere\b|^(?:the )?(?:united states|usa?|u\.s\.a?\.?)\b/i.test(d.locations[0]) ? ` · ${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : '';
   // The few things people check first, in one line under the title.
   const summary = [
-    pay ? `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : ''}` : commission ? 'Commission only' : 'Pay not listed',
+    pay ? `${pay}${commission ? ' (commission only)' : notAllBase ? ' (not all base pay)' : fullTimePay ? ' if full-time' : ''}` : commission ? 'Commission only' : 'Pay not listed',
     `${d.workplace === 'remote' ? ((d.flags ?? 0) & FLAG.livesThere ? (closedStates(d.states).length ? `Remote, not in ${inWords(closedStates(d.states))}` : `Remote, if you live in ${d.states.length > 3 ? `one of ${d.states.length} states` : inWords(d.states)}`) : `Remote${tiedTo}`) : `${wpOf(d) === 'unstated' ? '' : WORKPLACE_LABELS[wpOf(d)]}${d.locations[0] ? `${wpOf(d) === 'unstated' ? '' : ' · '}${shortPlace(d.locations[0])}${d.locations.length > 1 ? ` +${d.locations.length - 1}` : ''}` : ''}`}`,
     (d.flags ?? 0) & FLAG.noExperience ? 'No experience required' : d.yearsMin ? `${d.yearsMin}+ years asked` : levelSaid(d) ? levelSaid(d) : null,
     `Posted ${postedLabel(d.posted, day).toLowerCase()}`,
