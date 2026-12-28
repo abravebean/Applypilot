@@ -1,8 +1,10 @@
 /**
  * How many people use the site, without knowing who: a browser asks our own site for one tiny file the first time it is
  * here (count/new.js) and one on each day it is used (count/day.js). Cloudflare counts those requests, like any other.
+ * Somebody new who came by the link in one of our posts (/ig/) is counted for that place too (count/new-ig.js).
  * No cookie, id or outside script; the request says nothing the page's own request didn't. Told on the privacy page.
  */
+import { channelOf } from '../channels.ts';
 import { getCounted, setCounted } from './local.ts';
 
 const ROBOT = /bot|crawl|spider|headless|lighthouse|inspectiontool|preview/i;
@@ -15,7 +17,11 @@ function count() {
   if (last === today || !setCounted(today)) return;
   // This file is served from assets/, beside count/.
   const ask = (file: string) => void fetch(new URL(`../count/${file}.js`, import.meta.url), { cache: 'no-store', keepalive: true }).catch(() => {});
-  if (!last) ask('new');
+  if (!last) {
+    ask('new');
+    const from = channelOf(location.pathname);
+    if (from) ask(`new-${from}`);
+  }
   ask('day');
 }
 
