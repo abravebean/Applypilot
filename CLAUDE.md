@@ -105,7 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- Three real resumes, read whole, had 5 mistakes our made-up ones never showed: a client named as the employer, two skill groups on one line. Compare each box with the page itself. (#549)
+- 137 of 840 made-up resumes lost a fact, though 24 designs had tests: each design was tried with one person. Mix people, layouts and files (`resume-bank/sweep.ts`), and compare every box. (#550)
 - Around New Year two date rules went wrong: May 2026 graduates read as not done yet, new jobs saying "January 6, 2026" as a year old. Test date rules as if it were December and January. (#519)
 - A bachelor's was matched to "Bachelors" by the rule, yet the page stayed empty: lists you type in go another way. Draw 462 real forms as pages, run Fill, and read what the page holds. (#512)
 - Testers called the site "built with AI": pale blue, white cards, pills, emoji, Inter. Before adding a box, pill or emoji, ask if plain words on the page do the same. (#489)
