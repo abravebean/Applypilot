@@ -94,6 +94,7 @@ mcp: MCP | model context protocol
 claude code
 cursor: Cursor
 github copilot = Copilot
+microsoft copilot = microsoft 365 copilot | copilot for microsoft 365
 gpu: GPU | CUDA
 datadog
 grafana
@@ -957,6 +958,7 @@ firearms permit = concealed carry | firearm permit
 # ---- finance, insurance and real estate
 cpa: certified public accountant | cpa license | cpa certification | cpa candidate | cpa eligible | cpa exam | active cpa | licensed cpa | cpa required | cpa preferred
 cfa = chartered financial analyst
+investment foundations: cfa institute investment foundations | CFA Investment Foundations
 cfp: CFP | certified financial planner
 certified management accountant
 enrolled agent

@@ -3,6 +3,7 @@
 Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before working in an area:
 `grep -n -i "<area or word>" decisions/lessons.md`. One line each: what caused it, then the rule, then the pull request.
 
+- A resume that says "LinkedIn | Portfolio" lost both addresses: only the words were read. Read what a file holds beyond its words, and open what you make the way its reader does. (#430)
 - "Assistant Cafe Manager" stood under office work: one word decided for the whole title. Read random rows of every group, the leftovers first, then every row a fix moved. (#429)
 - "Field Technician" and "Truck Driver" stood under Remote: their employers meant "no office". Ask what a visitor expects of a label, not what the board's box is called. (#426)
 - Fill left "Are you local to Denver?" empty though setup knew the city and the ones they commute to. For each question left empty, ask whether setup already holds the answer. (#423)

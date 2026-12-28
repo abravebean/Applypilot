@@ -112,6 +112,8 @@ export function splitParts(s: string): string[] {
   const slashed = s.split(/\s+\/(?:\s+|$)/);
   if (slashed.length > 1 && slashed.some((p) => isCity(p.trim()))) return slashed.flatMap((p) => (p.trim() ? splitParts(p) : []));
   return s
+    // "Senior Analyst— Example Energy": a long dash with its space on one side only.
+    .replace(/(?<=[\p{L})])[–—](?=\s+\p{L})|(?<=[\p{L})]\s+)[–—](?=\p{Lu})/gu, ' $& ')
     .split(/\s*[|•·]\s*|\s+[–—-]\s+|\s{2,}/)
     .map((p) => p.trim().replace(/[,;]$/, ''))
     .filter(Boolean);
@@ -216,6 +218,8 @@ export interface Entry {
   header: string[];
   dates: FoundDates | null;
   points: Point[];
+  /** Where its first line starts. */
+  x: number;
 }
 
 interface Item {
@@ -224,6 +228,7 @@ interface Item {
   /** The words with columns kept apart ("Acme Corp | San Francisco, CA"), for headers. */
   header: string;
   dates: FoundDates | null;
+  x: number;
 }
 
 /** A wrapped line put back on the one above. A word split at its hyphen closes up ("cross-" + "functional"); "pre- and" keeps its space. */
@@ -258,7 +263,7 @@ export function itemsOf(lines: ResumeLine[]): Item[] {
     if (joins && prev) {
       prev.text = rejoin(prev.text, text);
       prev.header = rejoin(prev.header, text);
-    } else out.push({ bullet: glyph || (!usesGlyphs && indented && out.length > 0 && !dates && !line.cells), text, header, dates });
+    } else out.push({ bullet: glyph || (!usesGlyphs && indented && out.length > 0 && !dates && !line.cells), text, header, dates, x: line.x });
   }
   return out;
 }
@@ -312,7 +317,7 @@ function unmarkedEntries(items: Item[]): Entry[] | null {
 const headerOf = (items: Item[]) => {
   // The job's own dates come last; an employer's whole span may stand above them.
   const dated = items.findLast((i) => i.dates);
-  return { header: items.map((i) => i.dates?.rest ?? i.header).filter(Boolean), dates: dated?.dates ?? null };
+  return { header: items.map((i) => i.dates?.rest ?? i.header).filter(Boolean), dates: dated?.dates ?? null, x: items[0]?.x ?? 0 };
 };
 
 function points(items: Item[], from?: string): Point[] {
