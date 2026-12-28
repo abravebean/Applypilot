@@ -20,7 +20,7 @@ export interface SkillDef {
 }
 
 /** Bump when the dictionary learns new skills: a saved resume profile is then read again (see the site's profile refresh). */
-export const SKILLS_VERSION = 4;
+export const SKILLS_VERSION = 5;
 
 const tool = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'tool' });
 const practice = (name: string, pattern: RegExp): SkillDef => ({ name, pattern, kind: 'practice' });

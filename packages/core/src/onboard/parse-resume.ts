@@ -452,11 +452,40 @@ function besideYear(lines: PdfLine[]): PdfLine[] {
 }
 
 /**
+ * "• Ran the budget" over "— and trained two people": a sentence that wrapped right before its own dash, which looks like
+ * a new point. The dash goes back to the end of the line above, where the file has the room or the point is long.
+ */
+function dashesBack<T extends ResumeLine & { end?: number }>(lines: T[]): T[] {
+  const edge = Math.max(0, ...lines.map((l) => l.end ?? 0));
+  const mark = (l: T) => BULLET.exec(l.text)?.[0].trim();
+  let point: string | undefined;
+  let pointAt = 0;
+  const out: T[] = [];
+  for (const line of lines) {
+    const before = out.at(-1);
+    const m = /^([–—]) (?=[a-z])(.+)$/.exec(line.text);
+    if (m && before && point && !/^[–—-]/.test(point) && !before.cells && !line.cells && !/[.!?:;–—]$/.test(before.text) && line.x < pointAt + 20) {
+      const letter = ((before.end ?? 0) - before.x) / before.text.length;
+      const full = before.end === undefined ? before.text.length >= 60 && m[1] === '—' : before.end + (m[2]!.split(' ')[0]!.length + 3) * letter > edge;
+      if (full) {
+        out[out.length - 1] = { ...before, text: `${before.text} ${m[1]}`, ...(before.end === undefined ? {} : { end: before.end + 2 * letter }) };
+        out.push({ ...line, text: m[2]! });
+        continue;
+      }
+    }
+    if (mark(line)) [point, pointAt] = [mark(line), line.x];
+    else if (headingOf(line) || line.cells) point = undefined;
+    out.push(line);
+  }
+  return out;
+}
+
+/**
  * Marks the lines that carry on the one above. A line wrapped when its next word would not have fitted before the
  * column's right edge; a line that stopped short ended on purpose. Columns (a date on the right) never wrap.
  */
 function joined(all: PdfLine[], limit = Infinity): ResumeLine[] {
-  const lines = besideYear(all);
+  const lines = dashesBack(besideYear(all));
   const edge = Math.max(0, ...lines.map((l) => l.end));
   // One long line alone doesn't show where the column ends: in a sidebar's list it is only the longest entry.
   const known = lines.filter((l) => !l.cells && l.end > edge - 20).length > 1;
@@ -558,13 +587,14 @@ function withoutMarkdown(text: string): string {
 }
 
 export function textLines(text: string): ResumeLine[] {
-  return withoutMarkdown(text)
+  const lines = withoutMarkdown(text)
     .split(/\r?\n/)
     // "📅 Feb 2022", "💼 EXPERIENCE": small pictures in front of words, as a PDF's are read.
     .map((l) => l.replace(BAR, '').replace(ICON, (_, at: number) => (l.slice(0, at).trim() ? ' | ' : l.slice(0, at))))
     .map((l) => ({ raw: l, text: l.replace(/\s+/g, ' ').trim() }))
     .filter((l) => l.text)
     .map((l) => ({ text: l.text, x: l.raw.search(/\S/) * 4, size: 0, ...withCells(l.raw.trim().split(/\t+\s*|\s{2,}/)) }));
+  return dashesBack(lines);
 }
 
 function withCells(cells: string[]): { cells?: string[] } {
@@ -1077,7 +1107,9 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
 
   // Skills: "Category: a, b, c" lines, a category on a line of its own over its list, or a plain list.
   const skills: MasterResume['skills'] = [];
-  const skillCategories = (run: ResumeLine[]): string[] => {
+  const skillCategories = (given: ResumeLine[]): string[] => {
+    // "Software: Excel, Word      Languages: Spanish": two groups side by side, each with its own name.
+    const run = given.flatMap((l) => (l.cells && l.cells.every((c) => /^[^:,()]{2,40}:\s*\S/.test(c.replace(BULLET, ''))) ? l.cells.map((c) => ({ ...l, text: c, cells: undefined })) : [l]));
     const rawSkills: Array<{ category: string; text: string }> = [];
     const texts = run.map((l) => l.text.replace(BULLET, ''));
     const isList = (i: number) => i < run.length && (BULLET.test(run[i]!.text) || /[,;|•·]/.test(texts[i]!));
@@ -1150,16 +1182,26 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
   const leads = new Set(lines.flatMap((l) => l.lead ?? []));
   /** Employers told from the title by a comma alone: named once for the person to check. */
   const atComma: string[] = [];
+  /** Set further in than the job above it, and within its dates. */
+  const inside = (e: Entry, job: Entry) => e.x > job.x + 6 && !!e.dates && !!job.dates && e.dates.start >= job.dates.start && (job.dates.end === 'present' || (e.dates.end !== 'present' && e.dates.end <= job.dates.end));
   const roles = (run: Run): string[] => {
     const ids: string[] = [];
     // The employer written once on its own line ("Acme Corp | Austin, TX") over several of its roles, each a title and dates.
     let employer: { company: string; location: string | null } | null = null;
     let above: FoundDates | null = null;
     const { jobs, unmarked } = read.get(run) ?? { jobs: [], unmarked: false };
+    let whole: (typeof jobs)[number] | null = null;
     if (unmarked) warnings.push('Your jobs have no bullet marks, so each line under a job was read as one point. Check that every line is under the right job.');
     for (const [n, { entry, h }] of jobs.entries()) {
       const { runTogether } = h;
-      let { title, company, location: loc } = h;
+      let { title, company, location: loc, detail } = h;
+      // "Consultant, Acme Corp" with no points of its own, then "Project Lead — Large Bank" set further in and within the
+      // same dates: work for a client, still at Acme Corp. The client stays beside it.
+      if (whole && inside(entry, whole.entry)) {
+        detail = [company, detail].filter(Boolean).join(' | ') || undefined;
+        company = whole.h.company;
+        loc ??= whole.h.location;
+      } else whole = !entry.points.length && title && company && !runTogether && jobs[n + 1] && inside(jobs[n + 1]!.entry, entry) ? jobs[n]! : null;
       // An employer with its own dates over its roles: "Acme Corp, 2016 – Present", then each title.
       const next = jobs[n + 1]?.h;
       if (!entry.points.length && title && !company && !runTogether && !looksLikeTitle(title) && next && next.title && !next.company) {
@@ -1185,7 +1227,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
       if (!entry.dates) warnings.push(`${label}: no date range found; enter its start and end below.`);
       if (runTogether) warnings.push(`${label}: "${runTogether}" runs the employer and city together; enter the company below.`);
       else if (!company) warnings.push(`${label}: could not tell the company apart from the title.`);
-      if (!entry.points.length) warnings.push(`${label}: no points under this job. Add one or two things you did.`);
+      if (!entry.points.length && whole?.entry !== entry) warnings.push(`${label}: no points under this job. Add one or two things you did.`);
       // "Cook / Corner Grill / Reno, NV" on lines of their own, with no bullet marks below: the city is no point.
       const points = unmarked && !loc && isCity(entry.points[0]?.text ?? '') ? entry.points.slice(1) : entry.points;
       if (points !== entry.points) loc = entry.points[0]!.text;
@@ -1200,7 +1242,7 @@ export function parseResume(given: ResumeLine[]): ResumeDraft {
         start: entry.dates?.start ?? '',
         end: entry.dates?.end ?? '',
         ...(entry.dates?.words ? { dates: entry.dates.words } : {}),
-        ...(h.detail ? { detail: h.detail } : {}),
+        ...(detail ? { detail } : {}),
         bullets: points.map((p, i) => ({ id: `${id}-${i + 1}`, ...p })),
       });
     }

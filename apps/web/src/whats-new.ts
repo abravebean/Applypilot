@@ -7,6 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-28',
     things: [
+      { title: 'Resumes read better', text: 'Work for clients stays with your employer, and skill groups that share a line are read apart.', link: 'resume/' },
       { title: 'Broad searches find more', text: 'Searches like “cybersecurity”, “engineering” or “hospitality” now find jobs whose titles never say the word.', link: '?q=cybersecurity' },
     ],
   },
