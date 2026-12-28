@@ -1,4 +1,4 @@
-# Our posts link to a page of their own
+# 546: Our posts link to a page of their own
 
 Kevin (Dec 28 2026) asked for more people on the site, by Instagram among others. A post's link opens `/ig/` or `/tt/`:
 the jobs that post showed which are still open, and one search for more like them. Sending people to the home page would
