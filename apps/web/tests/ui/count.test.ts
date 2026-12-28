@@ -61,6 +61,18 @@ describe('counting visitors', () => {
     expect(await page.locator('#count').textContent()).toBe('How we count visitors');
   });
 
+  it('says which of our posts brought somebody new, once', async () => {
+    const { page, asked, answers } = await person();
+    await page.goto(`${base()}/ig/`, { waitUntil: 'networkidle' });
+    await touch(page);
+    await expect.poll(() => [...asked].sort()).toEqual([DAY(), `${base()}/count/new-ig.js`, NEW()].sort());
+    await expect.poll(() => answers).toEqual([200, 200, 200]);
+    await page.evaluate(() => localStorage.setItem('ap.counted.v1', '"2026-01-01"'));
+    await page.reload({ waitUntil: 'networkidle' });
+    await touch(page);
+    await expect.poll(() => asked.slice(3)).toEqual([DAY()]);
+  });
+
   it.each([
     ['a browser run by a program', { robot: true }],
     ['a search engine', { userAgent: 'Mozilla/5.0 (Linux; Android 6.0.1) AppleWebKit/537.36 Chrome/140.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }],
