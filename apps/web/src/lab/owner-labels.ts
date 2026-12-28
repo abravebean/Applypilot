@@ -2,10 +2,11 @@
  * Held-out labels from the owner (Kevin), 45 made-up pairs: does this resume line prove what the job asks? 1 = yes.
  * Written by Claude, labelled by a different person, never used for training or cut-offs: only to check the matcher.
  * (Cards 1-22 of the sheet were left out: a colorless Yes button made those answers unreliable.)
+ * On Dec 28, 2026 Kevin corrected two slips: "Investor relations" to 1, and the classroom booking calendar to 0.
  */
 export const OWNER_LABELS: ReadonlyArray<readonly [string, string, 0 | 1]> = [
   ['Medication administration', 'Picked up medication for my grandmother', 0],
-  ['Investor relations', 'Prepared earnings materials and ran 60 investor meetings a year', 0],
+  ['Investor relations', 'Prepared earnings materials and ran 60 investor meetings a year', 1],
   ['TypeScript', 'Typed up meeting notes for the team', 0],
   ['Technical writing', 'Wrote the API reference used by 3,000 developers', 1],
   ['Rust programming', 'Rewrote the image resizer in Rust, cutting memory use by 70%', 1],
@@ -26,7 +27,7 @@ export const OWNER_LABELS: ReadonlyArray<readonly [string, string, 0 | 1]> = [
   ['GDPR compliance', 'Clicked accept on GDPR cookie banners', 0],
   ['Kubernetes troubleshooting', 'Debugged crash-looping pods and node pressure in production clusters', 1],
   ['Write REST APIs', 'Took a rest day after every release', 0],
-  ['Classroom management', 'Managed the booking calendar for classrooms', 1],
+  ['Classroom management', 'Managed the booking calendar for classrooms', 0],
   ['Accounts payable', 'Processed 600 vendor invoices a month with three-way matching', 1],
   ['Classroom management', 'Kept a class of 32 seventh graders on task with clear routines', 1],
   ['Microservices', 'Offered micro-loans to friends', 0],

@@ -48,7 +48,7 @@ describe.skipIf(!has)('on-device model', () => {
     const ps = OWNER_LABELS.map(([a, b]) => m.predict(lex[reqs.indexOf(a)]![lines.indexOf(b)]!, sim.cosine(a, b) ?? 0, sim.late?.(a, b) ?? null));
     const score = auc(ps, OWNER_LABELS.map(([, , y]) => y));
     console.log(`owner held-out AUC ${score.toFixed(3)} on ${OWNER_LABELS.length} pairs`);
-    // Measured 0.504 (Dec 2026): on look-alike negatives the matcher is at chance, which is why the page only lets it
+    // Measured 0.472 after two labels were corrected, 0.504 before (Dec 2026): on look-alike negatives the matcher is at chance, which is why the page only lets it
     // suggest a line and leaves the call to the person. If this rises well above 0.5, revisit that claim.
     expect(score).toBeGreaterThan(0.35);
     expect(m.informative).toBe(false);
