@@ -1,5 +1,5 @@
 import { STATE_NAMES } from '../config/states.ts';
-import { findDates, type FoundDates } from './dates.ts';
+import { findDates, hasRange, type FoundDates } from './dates.ts';
 import { BULLET, isSubheading } from './headings.ts';
 import type { ResumeLine } from './parse-resume.ts';
 import { DID_SPANISH, englishTitle } from './spanish.ts';
@@ -30,10 +30,10 @@ const endsInTitle = (s: string) => ENDS_IN_TITLE.test(s.split(',')[0]!.replace(/
 // Words that end employer names, never city names.
 export const EMPLOYER_WORD =
   /\b(inc|llc|llp|ltd|corp|corporation|company|co|gmbh|plc|group|hospital|clinic|health|healthcare|medical|center|centre|bank|labs?|university|college|school|academy|institute|store|stores|mart|cafe|restaurant|diner|grill|bakery|hotel|pharmacy|systems|solutions|technologies|services|partners|agency|bureau|foundation|studios?|army|navy|air force|restaurante|tienda|supermercado|f[aá]brica|escuela|cl[ií]nica|panader[ií]a|constructora)\b\.?/i;
-const LEGAL = /\b(?:inc|llc|llp|ltd|corp|corporation|gmbh|ag|plc|pty|s\.?a|b\.?v)\.?$/i;
+const LEGAL = /\b(?:inc|co|llc|llp|ltd|corp|corporation|gmbh|ag|plc|pty|s\.?a|b\.?v)\.?$/i;
 // "Registered Nurse, Granite Hospital": after a comma, only a name that ends in one of these is plainly an employer. "Manager,
 // Customer Service" and "Registered Nurse, ER" name a department, so the person sorts those out.
-const PLAIN_EMPLOYER = /^(?:university of\b.*|(?:ymca|ywca|boys (?:and|&) girls clubs?|goodwill|the salvation army|salvation army|habitat for humanity|various (?:companies|employers|clients))\b.*|(?!(?:lower|upper|early) )\S.*\s(?:elementary|schools|school district|isd)|.+\s(?:university|college|hospital|clinic|school|academy|institute|restaurant|bank|agency|foundation|group|company|army|navy|(?:care|medical|health|community|cancer|dental|surgery) cent(?:er|re)|nursing home|(?<!^)(?:mart|pantry|bakery|pharmacy|supermarket|credit union|post office)))$/i;
+const PLAIN_EMPLOYER = /^(?:freelance|self[- ]employed|cent(?:er|re) for .+|.+ cent(?:er|re) for .+|university of\b.*|(?:ymca|ywca|boys (?:and|&) girls clubs?|goodwill|the salvation army|salvation army|habitat for humanity|various (?:companies|employers|clients))\b.*|(?!(?:lower|upper|early) )\S.*\s(?:elementary|schools|school district|isd)|.+\s(?:university|college|hospital|clinic|school|academy|institute|restaurant|bank|agency|foundation|group|company|army|navy|(?:care|medical|health|community|cancer|dental|surgery) cent(?:er|re)|nursing home|(?<!^)(?:mart|pantry|bakery|pharmacy|supermarket|credit union|post office)))$/i;
 const plainEmployer = (s: string) => LEGAL.test(s) || (/^The [A-Z]/.test(s) && !endsInTitle(s)) || (PLAIN_EMPLOYER.test(s) && !endsInTitle(s));
 export const namesJobOrEmployer = (s: string) => looksLikeTitle(s) || EMPLOYER_WORD.test(s);
 
@@ -51,7 +51,7 @@ const TRADE_NAME =
 const PUBLIC_EMPLOYER =
   /^(?:.+ )?(?:police|fire|highway|parks(?: (?:and|&) recreation)?|sheriff['’]?s?|public works|public health|probation|corrections|water|transportation|recreation) (?:department|dept\.?|office|district|authority)$|\bdepartment of (?:the )?(?:agriculture|commerce|conservation|corrections?|defense|education|energy|health|homeland security|human services|insurance|interior|justice|labor|motor vehicles|natural resources|public (?:health|safety|works)|revenue|social services|state|transportation|veterans affairs)\b|^(?:city|county|town|village|state) of [A-Z]/i;
 /** What only a business is called, whatever comes before it: "Music Inn", "North Mills", "Family Pizza". */
-const BUSINESS_NAME = /\w (?:inn|motel|resorts?|lodge|casino|mills?|farms?|foods|motors|trucking|airlines|airways|industries|enterprises|brothers|bros\.?|& sons|pizza|pizzeria|diner|bistro|tavern|steakhouse|supermarkets?|hardware|electric|plumbing|roofing|realty|apartments|(?:freight|truck|cruise|bus|air|van|shipping) lines|legal aid|(?:family|community|youth|human) services|(?<!^(?:design|creative|content|brand|media|innovation|in-?house|art|photo|video|yoga|dance) )studios?)$/i;
+const BUSINESS_NAME = /\w (?:inn|motel|resorts?|lodge|casino|mills?|farms?|foods|motors|trucking|airlines|airways|industries|enterprises|brothers|bros\.?|& sons|pizza|pizzeria|diner|bistro|tavern|steakhouse|supermarkets?|hardware|electric|plumbing|roofing|(?<=\w \w+ )(?:kitchen|partners)|law offices|realty|apartments|(?:freight|truck|cruise|bus|air|van|shipping) lines|legal aid|(?:family|community|youth|human) services|(?<!^(?:design|creative|content|brand|media|innovation|in-?house|art|photo|video|yoga|dance) )studios?)$/i;
 /** Whether the words could be an employer's name: not a department, not a job, not a short set of capitals ("ER", "FP&A"), not a number. */
 const mayBeEmployer = (s: string) =>
   /^[A-Z0-9\u00C0-\u00DE]/.test(s) && /[a-z]{2}/.test(s) && s.length <= 60 && !/^(?:[A-Z&]{1,5}|I{1,3}|IV|V)\b[^a-z]*$/.test(s) && (BUSINESS_NAME.test(s) || PUBLIC_EMPLOYER.test(s) || !DEPARTMENT.test(s.replace(TRADE_NAME, '').replace(TRADE_NAME, ''))) && !ONE_WORD_KIND.test(s) && !endsInTitle(s);
@@ -70,6 +70,14 @@ export function splitAtComma(title: string): { title: string; company: string } 
   if (endsInTitle(before) && mayBeEmployer(after)) return { title: before, company: after };
   if (endsInTitle(after) && !before.includes(',') && !/^military police$/i.test(before) && mayBeEmployer(before)) return { title: after, company: before };
   return null;
+}
+
+/** The same where the resume sets the title in another type: what follows is the employer, unless it reads as a part of one ("Emergency Department"). */
+export function splitWhereSet(title: string): { title: string; company: string } | null {
+  const c = title.lastIndexOf(',');
+  const [before, after] = [title.slice(0, c).trim(), title.slice(c + 1).trim()];
+  const part = /\b(?:unit|department|dept\.?|team|division|shift|floor|wing|section)$/i.test(after) || (after.split(' ').length < 3 && DEPARTMENT.test(after)) || !/^[A-Z0-9\u00C0-\u00DE].*[a-z]{2}/.test(after) || inLowercase(after);
+  return c > 0 && endsInTitle(before) && !endsInTitle(after) && !part ? { title: before, company: after } : null;
 }
 
 /** "Operations Manager, Bright Harbor Foods": a name so plainly a business that no city is needed to tell it from a place or department. */
@@ -263,6 +271,8 @@ export function itemsOf(lines: ResumeLine[]): Item[] {
     if (joins && prev) {
       prev.text = rejoin(prev.text, text);
       prev.header = rejoin(prev.header, text);
+      // A job's line that wrapped before its dates.
+      if (!prev.bullet && !prev.dates && dates && hasRange(text)) prev.dates = findDates(prev.header);
     } else out.push({ bullet: glyph || (!usesGlyphs && indented && out.length > 0 && !dates && !line.cells), text, header, dates, x: line.x });
   }
   return out;

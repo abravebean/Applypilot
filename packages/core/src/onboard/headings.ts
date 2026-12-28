@@ -195,6 +195,8 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
           while (top >= 0 && !(kinds[top] === 'skills' && !SKILL_GROUP.test(wordsOf(lines[top]!.text)))) top--;
           if (top >= 0 && SKILL_GROUP.test(wordsOf(lines[top + 1]!.text))) return null;
         }
+        // "Knife skills", "Leadership" in a list with one skill on each line.
+        if (current === 'skills' && (NESTED.test(wordsOf(line.text)) || (kind === 'skills' && !SKILL_GROUP.test(wordsOf(line.text)))) && !(lk && lk === look) && oneOfList(i)) return null;
         if (isStrong && !(lk && looks.size && !looks.has(lk) && current === kind)) return kind;
         const nested = inEntries || current === 'skills' || current === 'education';
         if (lk && looks.size && (looksDecide || !SUB_WORDS.test(wordsOf(line.text)))) return looks.has(lk) || !nested ? kind : null;
@@ -213,6 +215,15 @@ export function headingRules(lines: ResumeLine[], opts: { namesJobOrEmployer: (s
       return shouted && plain(line) && !opts.namesJobOrEmployer(t) ? 'other' : null;
     },
   };
+
+  /** Between short lines with no marks or commas, in the same letters, or with nothing under it. */
+  function oneOfList(i: number): boolean {
+    const [before, line, next] = [lines[i - 1], lines[i]!, lines[i + 1]];
+    if (!before || kinds[i - 1] || /:\s*$/.test(line.text) || (isCaps(headingText(line.text)) && !isCaps(before.text))) return false;
+    if (!next || (kinds[i + 1] && STRONG.test(wordsOf(next.text)))) return true;
+    const entry = (l: ResumeLine) => !l.cells && !BULLET.test(l.text) && !/[,;:|]|\d{4}/.test(l.text) && l.text.split(' ').length <= 4;
+    return entry(before) && entry(next) && !kinds[i + 1];
+  }
 
   /** "Achievements" right under a job's header or after its "Responsibilities", or with another job still to come below it. */
   function insideJob(i: number): boolean {
