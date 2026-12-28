@@ -108,7 +108,7 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - Around New Year two date rules went wrong: May 2026 graduates read as not done yet, new jobs saying "January 6, 2026" as a year old. Test date rules as if it were December and January. (#519)
 - A bachelor's was matched to "Bachelors" by the rule, yet the page stayed empty: lists you type in go another way. Draw 462 real forms as pages, run Fill, and read what the page holds. (#512)
 - Testers called the site "built with AI": pale blue, white cards, pills, emoji, Inter. Before adding a box, pill or emoji, ask if plain words on the page do the same. (#489)
-- A tester's "finance" in Columbus found 9 jobs, most posted in 42 cities: only titles were searched. Search one plain word in a mid-size city, and read the live first page after a fix too. (#484)
+- "Finance" was fixed, yet "cybersecurity" and 10 more broad words kept the same gap. When one word is wrong, count every word like it, and read 100 of the jobs a fix adds. (#547)
 - "Costumer service" found 0 jobs with no "Did you mean": the nearest word was "costume". Type real slips and plurals ("nurses") on the live list, not only in tests. (#480)
 - 5 of 114 refusals to sponsor a visa were read as nothing said ("will not be sponsored for work authorization"). For a rule that looks for a "no", read the lines it left unread too. (#459)
 - 47 of 1,182 postings were said to need a degree though a lower line took experience instead: only one sentence was read. Read the whole posting for what undoes a demand. (#457)

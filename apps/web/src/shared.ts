@@ -3,6 +3,7 @@
  * count, sort and match. Pure functions, shared by the build (server-rendered first page) and the browser.
  */
 import { dataUrl, fetchAgain } from './data-file.ts';
+import { kindAsked } from './broad.ts';
 import { titlesFor, withNames } from './everyday.ts';
 import { englishFor, SPANISH_SMALL } from './spanish.ts';
 import { rowTitle } from './row-title.ts';
@@ -801,9 +802,7 @@ const publicEmployer = (q: string): Query['public'] => {
   const local = memo((company: string) => (kind !== 'county' && CITY.test(company)) || (kind !== 'city' && kind !== 'municipal' && COUNTY.test(company)) || (kind !== 'city' && kind !== 'county' && kind !== 'municipal' && STATE.test(company)));
   return /^(?:city|county|municipal)$/.test(kind) || /^(?:local|state)\b/i.test(q.trim()) ? local : (company) => FEDERAL_EMPLOYERS.has(company) || local(company);
 };
-/** A search for a whole kind of work ("finance", "marketing jobs"): few titles say the word, so its category counts too. Only words that mean all of a category. */
-const KIND_ASKED: Record<string, Field> = { finance: 'finance', healthcare: 'healthcare', 'health care': 'healthcare', marketing: 'marketing', legal: 'legal', education: 'education', 'human resources': 'people', hr: 'people', it: 'it', 'information technology': 'it' };
-interface Query { /** The category the search names, when it names nothing else. */ kind: Field | null; q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; /** For a search for software testing: whether a job is another kind of quality work. */ other: ((job: Job) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
+interface Query { /** For a search for a whole kind of work: whether a job is that work. */ kind: ((job: Job) => boolean) | null; q: string; /** The search as one word, when it could be an employer's name. */ employer: string; /** For a search for government work: whether an employer is one. */ public: ((company: string) => boolean) | null; /** For a search for software testing: whether a job is another kind of quality work. */ other: ((job: Job) => boolean) | null; words: string[]; skills: Map<string, NamedSkills>; without: Without[]; found: WeakMap<Job, string[] | typeof NOT_FOUND> }
 const NOT_FOUND = 0;
 /** The last searches asked about (the one typed, the sentence offered for it, a kind of it), newest first, with each job's answer: one change to the list asks about every job several times. */
 let queries: Query[] = [];
@@ -840,7 +839,7 @@ function readQuery(q: string): Query {
     asName(typed, qw);
     if (qw.length > 1) for (const w of qw) asName(w, [w]);
   }
-  const read: Query = { kind: KIND_ASKED[(said.length ? said : all).join(' ')] ?? null, q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherMeaning(q), words: qw, skills, without, found: new WeakMap() };
+  const read: Query = { kind: kindAsked((said.length ? said : all).join(' ')), q, employer: asOne(all.filter((w) => !AROUND_NAME.has(w))), public: publicEmployer(q), other: otherMeaning(q), words: qw, skills, without, found: new WeakMap() };
   queries = [read, ...queries.slice(0, KEPT_QUERIES - 1)];
   return read;
 }
@@ -865,7 +864,7 @@ function findIn(j: Job, query: Query): string[] | typeof NOT_FOUND {
   if (without.length && ruledOut(j, without)) return NOT_FOUND;
   // A letter on its own, once more is typed after it, is a whole word: "t-mobile" is not "Territory Manager, Mobile, AL".
   const has = (w: string, i: number) => (w.length === 1 && i < qw.length - 1 && /\p{L}/u.test(w) ? haystack(j).text.includes(` ${w} `) : inListing(j, w));
-  if (isEmployer(j, query) || j.field === query.kind || qw.every(has)) return BY_LISTING;
+  if (isEmployer(j, query) || query.kind?.(j) || qw.every(has)) return BY_LISTING;
   const found = new Set<string>();
   for (const [i, w] of qw.entries()) {
     if (has(w, i)) continue;
@@ -953,7 +952,7 @@ function* siftInSteps(jobs: readonly Job[], f: Filters): Generator<undefined, re
       }
     }
     for (let i = 0; i < size; i++) {
-      if (keep[i] || employers[stretch.who[i]!] || jobs[n * STRETCH + i]!.field === query.kind) left.push(jobs[n * STRETCH + i]!);
+      if (keep[i] || employers[stretch.who[i]!] || query.kind?.(jobs[n * STRETCH + i]!)) left.push(jobs[n * STRETCH + i]!);
     }
   }
   SIFTED.set(jobs, [{ q: f.q, jobs: left }, ...before.slice(0, 2)]);
