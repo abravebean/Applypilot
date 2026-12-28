@@ -69,6 +69,9 @@ jobs:
           /tmp/nli-venv/bin/python -I apps/web/scripts/fetch-nli.py /tmp/pairs.json --out apps/web/.model-nli
           node apps/web/scripts/model-eval/nli-eval-scores.ts apps/web/.model-nli
       - run: bash scripts/install-browser.sh ${{ matrix.browser }}
+      # Only Chromium can print the made-up resumes (ui/resume-bank) as PDFs; the site itself still opens in the browser above.
+      - if: matrix.browser != 'chromium'
+        run: bash scripts/install-browser.sh chromium
       - name: UI tests in ${{ matrix.browser }}
         working-directory: apps/web
         env:
