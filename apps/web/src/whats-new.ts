@@ -5,6 +5,12 @@
 export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
 export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
+    day: '2026-12-28',
+    things: [
+      { title: 'Broad searches find more', text: 'Searches like “cybersecurity”, “engineering” or “hospitality” now find jobs whose titles never say the word.', link: '?q=cybersecurity' },
+    ],
+  },
+  {
     day: '2026-12-27',
     things: [
       { title: 'Graduated this year', text: 'Fill now answers school and degree questions for anyone who finished in 2026, when the resume gives the month.' },
