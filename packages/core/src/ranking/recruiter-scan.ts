@@ -344,6 +344,8 @@ const ITEM_PLACE = /^(remote|hybrid|on-?site|in[- ]office|usa?|u\.s\.a?\.?|unite
 const ITEM_PAY = /[$€£%]|\b\d[\d,.]*\s?k\b|\b(per|an?) (hour|year|month|week|annum)\b|\b(hourly|annually|annual|salary|salaried|usd|doe)\b/i;
 const ITEM_TIME =
   /\b\d{1,2}(:\d{2})?\s?(a\.?m\.?|p\.?m\.?)\b|\b(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?s?\b|\b(january|february|march|april|june|july|august|september|october|november|december)\b|\b(shifts?|weekends?|weekdays?|nights?|evenings?|overnights?|holidays?|full[- ]time|part[- ]time)\b/i;
+/** The employer's own figures ("150+ countries", "10M+ users", "3,000 employees", "Fortune 500"), not names with a number ("3M", "5G", "10 Key"). */
+const ITEM_COUNT = /^(?:(?:fortune|top)\s+\d+|\d[\d,.]*\s?(?:[km]|mm|bn?)?\+|\d[\d,.]*\s?(?:million|billion|thousand)\b|\d{1,3}(?:,\d{3})+(?:\s|$))/i;
 const STATE_FULL = new Set(Object.values(STATE_NAMES).map((n) => n.toLowerCase()));
 
 /**
@@ -362,7 +364,7 @@ function listItems(line: string): string[] {
   for (const item of items) {
     const t = item.replace(/\(.*?\)|[.;]+$/g, '').trim();
     const words = t.split(/\s+/);
-    if (!/^[A-Z0-9]/.test(t) || /^\d+\+/.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase()) || /^(?:we|you|they|i|it)['’]/i.test(w)) || VERB_START.has(words[0]!.toLowerCase())) continue;
+    if (!/^[A-Z0-9]/.test(t) || ITEM_COUNT.test(t) || t.length > 25 || words.length > 3 || words.some((w) => STOP.has(w.toLowerCase()) || /^(?:we|you|they|i|it)['’]/i.test(w)) || VERB_START.has(words[0]!.toLowerCase())) continue;
     if (!/[A-Za-z]{2}/.test(t) || ITEM_PLACE.test(t) || STATE_FULL.has(t.toLowerCase()) || ITEM_PAY.test(t) || ITEM_TIME.test(t)) continue;
     // One capitalised plain word ("Yes", "Providers") is a name only in a list of names.
     if (words.length === 1 && /^[A-Z][a-z]+$/.test(t) && !findSkills(t).size) words1++;
