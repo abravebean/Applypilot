@@ -113,6 +113,16 @@ export function backedOff(state: BoardState | null, today: string): boolean {
   return (Date.parse(today) - Date.parse(e.day)) / DAY < wait;
 }
 
+/**
+ * Lists read a second time by the day's later crawl, so a job posted on a workday's morning shows that evening and not
+ * the next day, and one closed by then is gone. Only systems that answer a whole board with one request, over an API
+ * made for listing jobs.
+ */
+const TWICE_A_DAY: ReadonlySet<string> = new Set(['greenhouse', 'lever', 'ashby']);
+const AGAIN_AFTER_HOURS = 8;
+const worthAgain = (state: BoardState, now: Date): boolean =>
+  TWICE_A_DAY.has(state.seed.ats) && state.readAt !== undefined && now.getTime() - Date.parse(state.readAt) >= AGAIN_AFTER_HOURS * 3_600_000;
+
 /** Typed where a place was asked for, and naming none: "-", "BLANK", "Any, Any (hybrid)". */
 const NOTHING = /^(?:[-–—._*]+|blank|n\/a|any|tbd|tba|none|null|undefined|unspecified|not specified)(?:\s*\((?:hybrid|remote|onsite)\))?$/i;
 
@@ -401,8 +411,8 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       report.boardsBackedOff++;
       continue;
     }
-    // Read earlier today: only a board with job pages left to read is worth a second look, after all the others.
-    if (prev?.lastRead === today && !pagesOf(prev.jobs, today).waiting) {
+    // Read earlier today: a second look, after all the others, only at a board with job pages left to read or a list that costs one request.
+    if (prev?.lastRead === today && !pagesOf(prev.jobs, today).waiting && !worthAgain(prev, opts.now)) {
       const waiting = formsWaiting(prev.jobs, today).length;
       if (waiting) formsOnly.push({ seed, waiting });
       continue;
@@ -476,7 +486,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
     const key = seedKey(seed);
     const prev = await opts.store.readBoard(key);
     const company = prev?.company ?? seed.name ?? nameFromSlug(seed.slug.split('/')[0]!);
-    const base = { key, seed, company, lastRead: prev?.lastRead ?? null, since: prev?.since ?? null, ...(prev?.closed?.length ? { closed: prev.closed } : {}), ...(prev?.siteId ? { siteId: prev.siteId } : {}) };
+    const base = { key, seed, company, lastRead: prev?.lastRead ?? null, ...(prev?.readAt ? { readAt: prev.readAt } : {}), since: prev?.since ?? null, ...(prev?.closed?.length ? { closed: prev.closed } : {}), ...(prev?.siteId ? { siteId: prev.siteId } : {}) };
     /** A real failure of this board: counted toward its back-off. */
     const fail = async (status: number | null, message: string, dropJobs: boolean) => {
       const count = (prev?.lastError?.count ?? 0) + 1;
@@ -529,7 +539,7 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
         },
       });
       const save = async (indexed: ReturnType<typeof indexPostings>) =>
-        opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs, closed: indexed.closed });
+        opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, readAt: new Date(opts.now.getTime() + clock() - start).toISOString(), since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs, closed: indexed.closed });
       /** More job pages of a board whose list is already read: the same postings, now with more of their text. */
       const readMore = async (more: () => Promise<number>, what?: 'closed') => {
         const got = await more();

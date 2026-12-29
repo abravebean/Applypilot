@@ -7,8 +7,8 @@ on:
   schedule:
     # GitHub starts scheduled runs when it has room, and for this repository that has been 6 to 10 hours late, or never.
     # So it is asked every two hours, and the first run to come once the last crawl is old enough does the work.
-    # A company read by one crawl is left alone by the next, except to read more job pages: at one request a second,
-    # one crawl a day can't get through the slower systems.
+    # A company read by one crawl is left alone by the next that day, except to read more job pages (at one request a
+    # second, one crawl a day can't get through the slower systems) or when its whole list is one request (`TWICE_A_DAY`).
     - cron: '17 */2 * * *'
   workflow_dispatch:
     inputs:
