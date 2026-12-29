@@ -19,10 +19,10 @@ export interface Post {
 
 export const POSTS: readonly Post[] = [
   {
-    title: '5 remote jobs. No degree.',
+    title: 'Top 5 remote entry-level jobs',
     day: '2026-12-28',
-    jobs: ['0ud938w1dricmm', '1e23ewq0jq720o', '066o2gv1vlk6ap', '1uzc7t61t90x2k', '1vjp8a20nvlzyg'],
-    more: { query: '?workplace=remote&nodegree=1', label: 'All remote jobs, no degree' },
+    jobs: ['0blmq4z04z8u1p', '1tidjby0vn9b4s', '1ccv6bc1novkue', '1hv05as14wo7o2', '11gzcy6041iz6k'],
+    more: { query: '?workplace=remote&level=entry', label: 'All remote entry-level jobs' },
   },
   {
     title: '$25+ an hour. They train you.',
