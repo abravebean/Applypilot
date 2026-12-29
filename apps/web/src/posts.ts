@@ -19,6 +19,12 @@ export interface Post {
 
 export const POSTS: readonly Post[] = [
   {
+    title: 'Hate your boss? 5 boring remote jobs',
+    day: '2026-12-29',
+    jobs: ['0y9avy314l5rol', '1lu4qse1gow8ds', '11gzcy6041iz6k', '0pz6zfq1ohn96g', '0oicrli16bd7k8'],
+    more: { query: '?workplace=remote&level=entry', label: 'All entry-level remote jobs' },
+  },
+  {
     title: 'He won’t buy you the bag? 5 remote jobs, no experience',
     day: '2026-12-29',
     jobs: ['050id681gq15ku', '0dtz2ab1kxirv1', '02ie2pz13md8ll', '0cixrfv0tx52yl', '0yldxc01kepkdm'],
