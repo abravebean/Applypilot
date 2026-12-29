@@ -19,22 +19,28 @@ export interface Post {
 
 export const POSTS: readonly Post[] = [
   {
+    title: 'Guess the pay: 3 jobs, no degree',
+    day: '2026-12-29',
+    jobs: ['1y5awar1e5gpit', '1p0gt5x17rdfqr', '1l91rcn0h2z7tx'],
+    more: { query: '?degree=none&pay=60000', label: 'All jobs with no degree, $60k and up' },
+  },
+  {
+    title: '3 out of 4 jobs in Mississippi won’t tell you the pay',
+    day: '2026-12-29',
+    jobs: [],
+    more: { query: '?pay=40000', label: 'Only jobs that list the pay, $40k and up' },
+  },
+  {
+    title: '$36 an hour. No experience.',
+    day: '2026-12-29',
+    jobs: ['0ia6xiq1kq8ok0', '0yfsl3p0p4rvif', '0cnq71j0htaf4p', '1al4q3u0up14q4', '0z9vcs61wfd56w'],
+    more: { query: '?train=1&pay=40000', label: 'All jobs that train you, $40k and up' },
+  },
+  {
     title: 'Top 5 remote entry-level jobs',
     day: '2026-12-28',
     jobs: ['0blmq4z04z8u1p', '1tidjby0vn9b4s', '1ccv6bc1novkue', '1hv05as14wo7o2', '11gzcy6041iz6k'],
     more: { query: '?workplace=remote&level=entry', label: 'All remote entry-level jobs' },
-  },
-  {
-    title: '$25+ an hour. They train you.',
-    day: '2026-12-28',
-    jobs: ['0cnq71j0htaf4p', '1al4q3u0up14q4', '0z9vcs61wfd56w', '1uep4091vd7wv3', '0clfn6y1d8bias'],
-    more: { query: '?train=1&pay=40000', label: 'All jobs that train you, $40k and up' },
-  },
-  {
-    title: 'Does your state tell you the pay?',
-    day: '2026-12-28',
-    jobs: [],
-    more: { query: '?pay=40000', label: 'Only jobs that list the pay, $40k and up' },
   },
 ];
 
