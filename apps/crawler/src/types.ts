@@ -185,6 +185,8 @@ export interface BoardState {
   company: string;
   /** Last successful read (yyyy-mm-dd), null if never. */
   lastRead: string | null;
+  /** The same to the minute (ISO time): a list worth a second read the same day waits `AGAIN_AFTER_HOURS`. */
+  readAt?: string;
   /** First successful read (yyyy-mm-dd). */
   since?: string | null;
   siteId?: string;

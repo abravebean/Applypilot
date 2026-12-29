@@ -105,7 +105,7 @@ describe('asking Greenhouse for the questions', () => {
     const jobs = (await store.readBoard('greenhouse:acme'))!.jobs;
     expect(jobs.filter((j) => j.form?.written === 2)).toHaveLength(59);
     asked.length = 0;
-    await run('20');
+    await run('14');
     expect(asked).toEqual([]);
   });
 
@@ -118,7 +118,7 @@ describe('asking Greenhouse for the questions', () => {
     expect((await store.readBoard('greenhouse:acme'))!.jobs).toHaveLength(61);
     busy = false;
     asked.length = 0;
-    const second = await run('20');
+    const second = await run('14');
     expect(asked.some((a) => a.startsWith('list'))).toBe(false);
     expect(second.bySource.greenhouse!.formsWaiting).toBe(0);
   });

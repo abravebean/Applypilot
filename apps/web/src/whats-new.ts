@@ -5,6 +5,12 @@
 export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
 export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
+    day: '2026-12-29',
+    things: [
+      { title: 'New jobs the same day', text: 'About 12,800 companies are now read twice a day, so a job posted in the morning shows that evening.' },
+    ],
+  },
+  {
     day: '2026-12-28',
     things: [
       { title: 'Resumes read better', text: 'Side columns, wrapped lines and dates in many styles now land in the right box.', link: 'resume/' },
