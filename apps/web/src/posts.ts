@@ -19,16 +19,28 @@ export interface Post {
 
 export const POSTS: readonly Post[] = [
   {
+    title: 'He won’t buy you the bag? 5 remote jobs, no experience',
+    day: '2026-12-29',
+    jobs: ['050id681gq15ku', '0dtz2ab1kxirv1', '02ie2pz13md8ll', '0cixrfv0tx52yl', '0yldxc01kepkdm'],
+    more: { query: '?workplace=remote&noexp=1', label: 'All remote jobs with no experience' },
+  },
+  {
+    title: 'You’re not getting a job. Here’s why.',
+    day: '2026-12-29',
+    jobs: [],
+    more: { query: '?posted=7', label: 'Only jobs posted this week' },
+  },
+  {
+    title: 'Here’s why you’re still broke',
+    day: '2026-12-29',
+    jobs: [],
+    more: { query: '?pay=40000', label: 'Only jobs that list the pay, $40k and up' },
+  },
+  {
     title: 'Guess the pay: 3 jobs, no degree',
     day: '2026-12-29',
     jobs: ['1y5awar1e5gpit', '1p0gt5x17rdfqr', '1l91rcn0h2z7tx'],
     more: { query: '?degree=none&pay=60000', label: 'All jobs with no degree, $60k and up' },
-  },
-  {
-    title: '3 out of 4 jobs in Mississippi won’t tell you the pay',
-    day: '2026-12-29',
-    jobs: [],
-    more: { query: '?pay=40000', label: 'Only jobs that list the pay, $40k and up' },
   },
   {
     title: '$36 an hour. No experience.',
