@@ -6,9 +6,8 @@
  */
 import { gzipSync } from 'node:zlib';
 import { countryOf } from '@applypilot/core/config/places.ts';
-import { isBoilerplateLine, isCompanyBlurb } from '@applypilot/core/ranking/sections.ts';
 import { FileStore, isLive } from '@applypilot/crawler/src/store.ts';
-import { OF_THE_JOB, packText } from '../src/pack-text.ts';
+import { packText, saidUnderAll, withoutStock } from '../src/pack-text.ts';
 import { packOf } from '../src/packs.ts';
 
 const args = process.argv.slice(2);
@@ -23,29 +22,26 @@ const today = new Date().toISOString().slice(0, 10);
 /** Said word for word under at least this many of an employer's titles. */
 const OFTEN = 5;
 
-type Kind = '' | 'perks' | 'story' | 'more';
-const ways: Record<string, (text: string, abroad: boolean, often: (line: string) => Kind) => string> = {
-  'as now': (t, abroad) => packText(t, abroad),
+type Job = { id: string; board: string; title: string; description: string };
+type Way = (text: string, abroad: boolean, under: (titles: number) => ReadonlySet<string> | undefined) => string;
+const ways: Record<string, Way> = {
+  'as now': (t, abroad, under) => packText(t, abroad, under(OFTEN)),
   'the whole text': (t) => t,
-  'abroad 1,200 letters': (t, abroad) => (abroad ? packText(t, abroad).slice(0, 1200) : packText(t, abroad)),
-  'no benefits or notices said in five jobs': (t, abroad, often) => packText(t, abroad).split('\n').filter((l) => often(l) !== 'perks').join('\n'),
-  'nor the company\u2019s story': (t, abroad, often) => packText(t, abroad).split('\n').filter((l) => !['perks', 'story'].includes(often(l))).join('\n'),
-  'no line said under five titles': (t, abroad, often) => packText(t, abroad).split('\n').filter((l) => !often(l)).join('\n'),
+  'benefits and notices under 3 titles': (t, abroad, under) => packText(t, abroad, under(3)),
+  'under 2 titles': (t, abroad, under) => packText(t, abroad, under(2)),
+  'under any title': (t, abroad, under) => packText(t, abroad, under(1)),
+  'under 2 titles, no stock sentences': (t, abroad, under) => withoutStock(packText(t, abroad, under(2))),
+  'no text at all': () => '',
 };
 const packs = new Map<string, Record<string, string[]>>();
 const lengths = { us: [] as number[], abroad: [] as number[] };
-const repeated = new Map<string, number>();
+/** What goes when 2 titles are enough, to read by eye. */
+const gone = new Map<string, number>();
 for await (const board of new FileStore(state).boards()) {
   const live = board.jobs.filter((j) => isLive(j, today) && j.description);
-  const seen = new Map<string, Set<string>>();
-  for (const j of live) for (const l of j.description.split('\n')) if (l.length > 60) (seen.get(l) ?? seen.set(l, new Set()).get(l)!).add(j.title);
-  const kinds = new Map<string, Kind>();
-  const often = (line: string): Kind => {
-    if ((seen.get(line)?.size ?? 0) < OFTEN || OF_THE_JOB.test(line)) return '';
-    const known = kinds.get(line) ?? (isBoilerplateLine(line) ? 'perks' : isCompanyBlurb(line, live[0]!.company) ? 'story' : 'more');
-    kinds.set(line, known);
-    return known;
-  };
+  if (!live.some((j) => order(packOf(j.id)) % ONE_IN === 0)) continue;
+  const list: Job[] = live.map((j) => ({ id: j.id, board: 'b', title: j.title, description: j.description }));
+  const said = new Map([1, 2, 3, OFTEN].map((n) => [n, saidUnderAll(list, n).get('b')]));
   for (const j of live) {
     const file = packOf(j.id);
     if (order(file) % ONE_IN) continue;
@@ -53,8 +49,12 @@ for await (const board of new FileStore(state).boards()) {
     lengths[abroad ? 'abroad' : 'us'].push(j.description.length);
     const pack = packs.get(file) ?? Object.fromEntries(Object.keys(ways).map((w) => [w, [] as string[]]));
     packs.set(file, pack);
-    for (const [way, cut] of Object.entries(ways)) pack[way]!.push(JSON.stringify({ id: j.id, title: j.title, company: j.company, url: j.url, locations: j.locations, description: cut(j.description, abroad, often) }));
-    for (const l of j.description.split('\n')) if (often(l)) repeated.set(`${often(l)}: ${l}`, (repeated.get(`${often(l)}: ${l}`) ?? 0) + l.length);
+    for (const [way, cut] of Object.entries(ways)) pack[way]!.push(JSON.stringify({ id: j.id, title: j.title, company: j.company, url: j.url, locations: j.locations, description: cut(j.description, abroad, (n) => said.get(n)) }));
+    if (!abroad) {
+      const now = packText(j.description, false, said.get(OFTEN));
+      const left = new Set(withoutStock(packText(j.description, false, said.get(2))).split('\n'));
+      for (const l of now.split('\n')) if (l && !left.has(l)) gone.set(l, (gone.get(l) ?? 0) + 1);
+    }
   }
 }
 const mb = (n: number) => `${((n * ONE_IN) / 1e6).toFixed(0)} MB`;
@@ -69,5 +69,5 @@ for (const way of Object.keys(ways)) {
   }
   console.log(`## ${way}: ${mb(level6)}${level9 ? `, zipped hardest ${mb(level9)}` : ''}`);
 }
-const lines = [...repeated].sort((a, b) => order(a[0]) - order(b[0]));
-for (const [line, n] of lines.slice(0, 150)) console.log(`## repeated ${n} ~ ${line.slice(0, 260)}`);
+const lines = [...gone].sort((a, b) => order(a[0]) - order(b[0]));
+for (const [line, n] of lines.slice(0, 200)) console.log(`## gone from ${n} ~ ${line.slice(0, 330)}`);

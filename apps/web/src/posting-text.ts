@@ -21,7 +21,7 @@ const FOR_STAFF =
 /** A sentence of an opening paragraph that is about the opening. The rest there is the company's story. */
 const OF_THE_JOB = /\b(this (role|position|job|opportunity|person)|the (role|position|ideal)|as an? |you(’|')?(ll| will| are| have)|looking for|seeking|hiring|responsible for|to join|shifts?|schedule|full[- ]time|part[- ]time|hybrid|remote|on-?site)\b/i;
 /** Said word for word in thousands of postings, and of no use to someone choosing a job. */
-const STOCK = new RegExp(
+export const STOCK = new RegExp(
   [
     String.raw`^to perform (this|the) (job|position|role)s? successfully,? an individual must\b`,
     String.raw`^the (requirements|qualifications|physical demands|work environment)( characteristics)? (listed|described|outlined) (above|below|here)( are|,)`,
