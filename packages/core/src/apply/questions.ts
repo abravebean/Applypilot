@@ -370,9 +370,24 @@ const MORE_THAN_PRIVACY = /\barbitrat|\b(confidentiality|non-?disclosure) agreem
 const LEVELS_UP = ['ged', 'high school', 'associate', 'bachelor', 'master'];
 const levelHeld = (c: AnswerContext) => LEVELS_UP.findIndex((level) => answersOf(c.config).education?.degree?.toLowerCase().startsWith(level));
 
+const dependsOnAnother = (f: FormField): Answer => ({ kind: f.required ? 'unknown' : 'skip', reason: 'depends on the question before it', key: 'follow_up' });
+/** "If no, please type N/A": what the form itself says to write when there is nothing to tell. */
+const wordForNone = (label: string): string | null =>
+  /\bif (?:no|not|none|not applicable)\b[^.?!]{0,30}?\b(?:type|enter|write|put|state|indicate|answer|respond|list)\b(?: in| with)? ["']?(n\/a|none|no|not applicable)\b/i.exec(label)?.[1] ?? null;
+
 const RULES: Rule[] = [
   // "If yes, give their name": about an answer to another question, never about the person's own details
-  { key: 'follow_up', test: /^\W*(required )?if (you )?(answered |selected |chose )?['"]?(yes|no|so|not|other)\b/i, answer: (f) => (f.required ? { kind: 'unknown', reason: 'depends on the question before it', key: 'follow_up' } : { kind: 'skip', reason: 'depends on the question before it', key: 'follow_up' }) },
+  {
+    // "If your response above is "Yes", what type of sponsorship do you require? If no, type N/A.": the form says what to write.
+    key: 'sponsorship_type',
+    test: /^(?=.*\bsponsor)\W*if (?:your|the) (?:response|answer)\b.{0,40}?\byes\b.*\b(?:type|kind|form|explain|describe|details?)\b/i,
+    answer: (f, c) => {
+      const none = f.type === 'text' || f.type === 'textarea' ? wordForNone(f.label) : null;
+      if (answersOf(c.config).work_authorization.requires_sponsorship_now_or_future === false && none) return { kind: 'text', value: none, key: 'sponsorship_type' };
+      return dependsOnAnother(f);
+    },
+  },
+  { key: 'follow_up', test: /^\W*(required )?if (you )?(answered |selected |chose )?['"]?(yes|no|so|not|other)\b|^\W*if (?:your|the) (?:response|answer)\b.{0,40}?\b(?:yes|no)\b/i, answer: dependsOnAnother },
   // documents first, so "cover letter" is never mistaken for anything else
   {
     key: 'cover_letter',
@@ -452,6 +467,19 @@ const RULES: Rule[] = [
       if (!pickable(f)) return { kind: 'text', value: wanted, key: 'how_did_you_hear' };
       const match = hearOption(wanted, f.options ?? []);
       return match ? { kind: 'option', value: match, key: 'how_did_you_hear' } : { kind: 'unknown', reason: `no option like "${wanted}"`, key: 'how_did_you_hear' };
+    },
+  },
+  {
+    // Before the rules for names: "If yes, provide full name and relationship" asks for the relative's name, not their own.
+    key: 'relative_at_company',
+    // About a person ("a relative employed by", "related to anyone who works"), never "experience related to test work".
+    test: /\b(relatives?|family members?)\b.{0,80}\b(employ|work)|\brelated to (anyone|someone|any(one)? (current )?employees?|an? (current )?employee)\b|^are you related to (?:any (?:current )?|an? )(?:[\w&.'’-]+ ){1,3}employees?\s*\??$|^do you have (?:any )?immediate family(?: members?)? (?:that|who) works? (?:at|for|here)\b/i,
+    answer: (f, c) => {
+      const has = answersOf(c.config).legal?.relative_employed_by_company;
+      if (pickable(f) || f.type === 'checkbox' || has === undefined) return yesNo(f, has, 'relative_at_company');
+      const none = wordForNone(f.label);
+      if (!has) return none ? { kind: 'text', value: none, key: 'relative_at_company' } : yesNo(f, false, 'relative_at_company');
+      return none || /\bnames?\b|\brelationship\b/i.test(f.label) ? { kind: 'unknown', reason: 'asks who the relative is', key: 'relative_at_company' } : yesNo(f, true, 'relative_at_company');
     },
   },
   {
@@ -706,15 +734,18 @@ const RULES: Rule[] = [
     answer: (f, c) => yesNo(f, answersOf(c.config).standing?.essential_duties_ok, 'essential_duties'),
   },
   {
-    key: 'relative_at_company',
-    // About a person ("a relative employed by", "related to anyone who works"), never "experience related to test work".
-    test: /\b(relatives?|family members?)\b.{0,80}\b(employ|work)|\brelated to (anyone|someone|any(one)? (current )?employees?|an? (current )?employee)\b|^are you related to (?:any (?:current )?|an? )(?:[\w&.'’-]+ ){1,3}employees?\s*\??$|^do you have (?:any )?immediate family(?: members?)? (?:that|who) works? (?:at|for|here)\b/i,
-    answer: (f, c) => yesNo(f, answersOf(c.config).legal?.relative_employed_by_company, 'relative_at_company'),
-  },
-  {
     key: 'previously_employed',
     test: new RegExp(WORKED_HERE.map((r) => r.source).join('|'), 'i'),
     answer: workedHere,
+  },
+  {
+    // Only someone who worked there can have taken one.
+    key: 'separation_package',
+    test: /^(?:did|have) you (?:ever |previously )?(?:participated?|accept(?:ed)?|take|taken|receive[d]?|elect(?:ed)?)\b.{0,80}\b(?:voluntary|separation|severance|buy-?out|early retirement)\b.{0,40}\b(?:package|program|plan|offer|buy-?out|vsp)\b/i,
+    answer: (f, c) => {
+      const worked = workedHere(f, c);
+      return 'value' in worked && NO.test(String(worked.value)) ? { ...worked, key: 'separation_package' } : { kind: f.required ? 'unknown' : 'skip', reason: 'about a package from an earlier employer', key: 'separation_package' };
+    },
   },
   {
     key: 'previously_applied',
@@ -863,7 +894,7 @@ const RULES: Rule[] = [
 
 /** Someone else's details, or a question about a skill that happens to use the word ("email marketing", "cell culture"). */
 const NOT_THEIR_CONTACT =
-  /\b(manager|supervisor|references?|referr\w*|referred|emergency|spouse|parents?|guardian|maiden|former|previous|experience|campaigns?|marketing|describe|tell us|testing|culture|projects?)\b/i;
+  /\b(manager|supervisor|references?|referr\w*|referred|emergency|relatives?|family members?|spouse|parents?|guardian|maiden|former|previous|experience|campaigns?|marketing|describe|tell us|testing|culture|projects?)\b/i;
 /** How a name is said, or the name of a company or school: not what they are called. */
 const NOT_THEIR_NAME = new RegExp(`${NOT_THEIR_CONTACT.source}|\\b(pronounc\\w*|pronunciation|phonetic\\w*|company|employer|business|organi[sz]ation|school|university|college)\\b`, 'i');
 /** About the phone, not its number. A number asked "with country code" is still the number. */
@@ -976,7 +1007,7 @@ const ASKS_YES_OR_NO = /^\W*(is|are|was|were|do|does|did|has|have|can|could|may|
 const OWN_WORDS = new Set(['email', 'phone', 'phone_and_email', 'full_name', 'first_name', 'last_name', 'salary']);
 const YES_NO_RULES = new Set([
   'plan_remote', 'work_without_sponsorship', 'sponsorship', 'work_authorization', 'relocate', 'onsite', 'over_18', 'background_check', 'drug_screen', 'non_compete',
-  'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied', 'over_18_and_authorized', 'referred', 'has_degree', 'has_diploma', 'essential_duties', 'transportation',
+  'drivers_license', 'security_clearance', 'travel', 'relative_at_company', 'previously_employed', 'previously_applied', 'over_18_and_authorized', 'referred', 'has_degree', 'has_diploma', 'essential_duties', 'transportation', 'separation_package',
 ]);
 // "Are you prohibited from working here by an agreement?" is what the non-compete answer is about.
 const TURNABLE = new Set([...[...YES_NO_RULES].filter((k) => k !== 'non_compete'), 'consent', 'text_messages', 'marketing_opt_in', 'start_date']);

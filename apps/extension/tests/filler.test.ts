@@ -429,6 +429,21 @@ describe('form filler on mock forms', () => {
     await page.close();
   }, 120_000);
 
+  it("fills a lender's own questions on Oracle, and never writes her name as a relative's", async () => {
+    const own = structuredClone(ready);
+    const answers = own.config.answers as unknown as { legal: Record<string, unknown>; standing?: Record<string, unknown>; compensation: Record<string, unknown> };
+    answers.legal = { ...answers.legal, over_18: true, relative_employed_by_company: false };
+    answers.standing = { ...answers.standing, worked_for_employers_before: false };
+    answers.compensation = { expected_annual_salary_usd: 80_000, answer_only_if_required: false };
+    const page = await open('oracle-apply.html?at=6', own);
+    await fillButton(page).click();
+    await page.getByText(/1 question needs you/).waitFor({ timeout: 30_000 });
+    // The auditor's family question is hers: setup asks about relatives at the company only.
+    expect(await page.evaluate(() => [...document.querySelectorAll('.cx-select-pills-container')].map((u) => u.querySelector('[aria-pressed="true"]')?.textContent ?? ''))).toEqual(['Yes', 'No', 'Yes', 'No', 'No', '', 'No']);
+    expect(await page.$$eval('textarea[name="box"]', (all) => all.map((t) => (t as HTMLTextAreaElement).value))).toEqual(['N/A', 'N/A', '80000']);
+    await page.close();
+  }, 60_000);
+
   it('never takes the boxes for an emailed code, or a trap box, for questions (Oracle)', async () => {
     const page = await open('oracle-apply.html', ready);
     expect(await seen(page)).toEqual(['Email Address | email | required', 'I agree with the terms and conditions | checkbox | required']);
