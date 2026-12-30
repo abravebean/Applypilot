@@ -84,7 +84,9 @@ export function scanForm(): ScannedField[] {
   const FILE_BUTTON = /\b(choose|upload|attach|browse|select)( an?| your)? files?\b\s*\*?|\bno files? (selected|chosen)\b|\bfile[- ]?(input|upload)\b|\bclick to upload\b( or)?|\bdrag (and|&) drop\b( (a |your )?files?)?( here)?/gi;
   /** A box's grey hint that shows how to answer, not what is asked. */
   const HINT_ONLY = /^\W*((mm|dd|yyyy)\W.*|(type|enter|write)( your (answer|response))?( here)?|your (answer|response)|select.*|choose.*|start typing.*|type to search.*)?\W*$/i;
-  const clean = (t: string) => t.replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
+  /** The page's complaint under an empty box ("This info is required." on Oracle): it says required, and is no part of the question. */
+  const COMPLAINT = /\bthis (?:info|information|field|question|answer) is required\b[.!]?/gi;
+  const clean = (t: string) => t.replace(COMPLAINT, ' ').replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
   /** The label of this box alone. A label around a whole group of choices (Lever's race question) names the question. */
   const ownLabel = (el: HTMLInputElement): HTMLLabelElement | null => {
     const labels = [...(el.labels ?? [])];
@@ -107,7 +109,7 @@ export function scanForm(): ScannedField[] {
     const r = el.getBoundingClientRect();
     return r.right + scrollX < -200 || r.bottom + scrollY < -200;
   };
-  const starred = (t: string) => /[*✱]/.test(t);
+  const starred = (t: string) => /[*✱]/.test(t) || t.search(COMPLAINT) >= 0;
   // Greenhouse labels every file box "Attach"; the group around it says what to attach.
   const uploadGroup = (el: Element) => {
     const group = el.matches('input[type="file"]') ? el.closest('[role="group"][aria-labelledby]') : null;
@@ -238,13 +240,19 @@ export function scanForm(): ScannedField[] {
     const others = (b: Element) => [...b.querySelectorAll<HTMLInputElement>(QUESTION)].some((i) => i.type !== 'hidden' && !list.includes(i as Element as HTMLButtonElement) && visible(i));
     for (let box: Element | null = group.parentElement; box && !box.matches('form, body') && !others(box); box = box.parentElement) {
       const text = seenText(box);
-      if (clean(text)) return text.length > 600 ? '' : text;
+      if (clean(text)) return text.length > 1000 ? '' : text;
     }
     return '';
   };
   /** The page's own mark for "required" on the words of a question whose star is drawn with CSS (Oracle). */
-  const requiredWords = (group: Element): boolean =>
-    group.getAttribute('aria-required') === 'true' || (group.getAttribute('aria-labelledby') ?? '').split(/\s+/).some((id) => id && /--required(\s|$)/.test((group.getRootNode() as Document).getElementById?.(id)?.className ?? ''));
+  const requiredWords = (group: Element): boolean => {
+    const marked = (e: Element | null | undefined) => !!e && /--required(\s|$)/.test(e.className);
+    if (group.getAttribute('aria-required') === 'true') return true;
+    const named = (group.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+    if (named.length) return named.some((id) => marked((group.getRootNode() as Document).getElementById?.(id)));
+    // A question not tied to its choices: the words right around them.
+    return [...(group.parentElement?.children ?? [])].some((e) => e !== group && !e.querySelector(QUESTION) && marked(e));
+  };
 
   const fields: Array<{ id: string; label: string; type: string; required: boolean; options?: string[]; combobox?: boolean; menu?: boolean; group?: boolean; section?: string; maxLength?: number }> = [];
   /** One answer is sometimes asked for in several small boxes (split-boxes.ts): their heading, and how much fits. */

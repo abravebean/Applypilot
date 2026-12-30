@@ -18,6 +18,18 @@ const FORMS = {
   job: () => row('employerName', 'Employer Name', 1) + row('jobTitle', 'Job Title', 1) + row('employerCity', 'Employer City') + when('startDate', 'Start Date', 1) + when('endDate', 'End Date') + '<label><input type="checkbox" name="currentJobFlag"> Current Job</label>' + `<div class="input-row"><label for="resp-${n}" class="input-row__label">Responsibilities</label><textarea id="resp-${n++}" name="responsibilities" class="input-row__control"></textarea></div>`,
 };
 const tiles = (kind, name) => `<div class="apply-flow-block"><h3 class="apply-flow-block__title">${name}</h3><div class="profile-items" data-kind="${kind}"><div class="tiles"></div><button type="button" class="apply-flow-profile-item-tile__new-tile" data-add="${kind}">Add ${name}</button><div class="entry" hidden></div></div></div>`;
+const ASKED = [
+  ['Are you at least 18 years of age?', 1],
+  ['Are you a current or previous employee, contractor or vendor for Northwind Financial, OldCredit, or Lendix?', 1],
+  ['Do you have any relatives that currently work for Northwind Financial and/or OldCredit? If yes, please provide full name and relationship for all relatives. If no, please type N/A.', 0],
+  ['Are you authorized to work in the U.S.?', 1],
+  ['Will you now or in the future require Northwind Financial to provide any form of sponsorship to work or continue to work for Northwind Financial in the U.S.? (e.g. H-1B, TN, L1, OPT, etc.). “Sponsorship” is defined as Northwind Financial providing any support in initially securing, extending, or otherwise maintaining work authorization, including work visa sponsorship or EAD applications. Information on requirements to work in the U.S. may be found at https://www.uscis.gov/working-in-the-united-states.', 1],
+  ['If your response above is “Yes”, what type of sponsorship do you require? If no, please type N/A.', 0],
+  ['Are you currently or have you been within the last five years employed by Audit & Sons LLP?', 1],
+  ['Within the last five years, has an immediate family member (spouse, domestic partner, parent, dependent, nondependent child or sibling) been a member of the audit team for Audit & Sons LLP that provides audit services for Northwind Motors Company or Northwind Financial Company, Inc.?', 1],
+  ['Did you participate in the Northwind Motors 2023 Voluntary Separation Package (VSP)?', 1],
+  ['What are your compensation expectations?', 0],
+];
 const SECTIONS = [
   () => `<div class="apply-flow-block">${row('primary-email', 'Email Address', 1, 'type="email" autocomplete="email"')}<div hidden></div>${row('honey-pot', 'honeypot').replace('class="input-row"', 'class="input-row" style="position:absolute;left:-9999px"')}
     <label for="legal-disclaimer-checkbox" class="input-row legal-disclaimer-container"><input id="legal-disclaimer-checkbox" type="checkbox" required class="input-row__hidden-control"><span>I agree with the terms and conditions</span></label></div>${nav()}`,
@@ -29,6 +41,10 @@ const SECTIONS = [
   () => `<h2>Job Application Questions</h2>${pills('q1', 'Are you legally authorized to work in the United States?', ['Yes', 'No'], 1)}${pills('q2', 'Will you now or in the future require sponsorship for employment visa status?', ['Yes', 'No'], 1)}${pills('q3', 'Which shift do you prefer?', ['Days', 'Evenings', 'Nights'], 1)}${pills('q4', 'Are you at least 18 years old?', ['No', 'Yes'], 1)}
     ${pick('gender', 'Gender', ['Female', 'Male', 'I do not wish to answer'])}${nav()}`,
   () => `<h2>E-Signature</h2>${row('fullName', 'Full Name', 1)}${nav(1)}`,
+  // ?at=6: a lender's own questions (names changed), as shown after pressing Next with nothing answered. A label is a plain block here, not tied to its choices.
+  () => `<h2>Application Questions</h2><p>Please answer the following questions.</p>${ASKED.map(([q, yesNo]) => yesNo
+    ? pills('a', q, ['Yes', 'No'], 1).replace(/ aria-labelledby="[^"]*"/, '').replace(/<\/div>$/, '<span class="input-row__validation">This info is required.</span></div>')
+    : `<div class="input-row"><label for="box-${n}" class="input-row__label input-row__label--required">${q}</label><textarea id="box-${n++}" name="box" aria-required="true" class="input-row__control"></textarea><span class="input-row__validation">This info is required.</span></div>`).join('')}${nav()}`,
 ];
 let at = Number(new URLSearchParams(location.search).get('at') ?? 0);
 const draw = () => { menu?.remove(); flow.innerHTML = SECTIONS[at](); };

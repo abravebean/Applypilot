@@ -11,6 +11,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'Hide jobs you applied to', text: 'Turn it on once under More filters. It stays on until you turn it off.' },
       { title: 'Posted again and again', text: 'A job’s page now says when the company took it down and posted it again two or more times.' },
       { title: 'What people hate about job boards', text: 'The most common complaints, and what we do about each.', link: 'job-board-complaints/' },
+      { title: 'Fill reads more questions', text: 'Questions about relatives, sponsorship type and past separation packages now get the right answer, or are left to you.' },
     ],
   },
   {
