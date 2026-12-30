@@ -33,7 +33,7 @@ env:
 jobs:
   report:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,7 +55,10 @@ jobs:
         run: node --max-old-space-size=6144 apps/web/scripts/said-and-shown.ts --state .crawl-state --seed "$SEED"
       - name: Text room
         if: steps.restore.outputs.cache-matched-key != '' && inputs.check == 'text-room'
-        run: node --max-old-space-size=6144 apps/web/scripts/text-room.ts --state .crawl-state
+        run: |
+          sudo apt-get update -q; for t in libdeflate-tools zopfli advancecomp; do sudo apt-get install -y -q $t || true; done
+          node --max-old-space-size=12288 apps/web/src/build.ts --state .crawl-state --out apps/web/dist
+          node --max-old-space-size=12288 apps/web/scripts/site-room.ts --dist apps/web/dist
       - name: Logos
         if: steps.restore.outputs.cache-matched-key != '' && inputs.check == 'logos'
         run: node --max-old-space-size=6144 apps/web/scripts/logo-probe.ts --state .crawl-state
