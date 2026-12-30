@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isAllowed, parseRobots } from '@applypilot/core/discovery/robots.ts';
 import { decodeIndex, encodeIndex, fromPack, packIndex, packOf, type IndexFile, type Job, type PackedIndex } from '../src/shared.ts';
+import { wholeJob } from '../src/same-text.ts';
 import { buildFixtureSite } from './ui/fixture.ts';
 
 let out: string;
@@ -78,12 +79,27 @@ describe('data other programs read', () => {
       const zipped = await readFile(join(out, packOf(id)));
       const job = await fromPack<{ id: string; url: string }>(new Response(zipped), id);
       expect(job).toMatchObject({ id, url: expect.stringMatching(/^https:/) });
-      if (own.has(`${id}.json`)) expect(job).toEqual(await json(`d/${id}.json`));
+      if (own.has(`${id}.json`)) expect(job).toEqual({ ...(await json(`d/${id}.json`)), ...((job as { textOf?: string }).textOf ? { description: expect.any(String), textOf: expect.any(String) } : {}) });
       // Unzipped on the way by a server, and a job that has closed.
       expect(await fromPack(new Response(gunzipSync(zipped)), id)).toEqual(job);
       expect(await fromPack(new Response(zipped), `zzzz${id.slice(-3)}`)).toBeNull();
     }
     expect(await fromPack(new Response('{}'), 'constructor')).toBeNull();
+  });
+
+  it('a text many jobs of an employer share is whole under one of them; the others keep its start and say where the rest is', async () => {
+    const rows = ((await json('data/index.json')) as IndexFile).jobs.filter((r) => String(r[1]).includes('Software Engineer (R'));
+    type File = { id: string; description: string; textOf?: string };
+    const read = async (id: string) => fromPack<File>(new Response(await readFile(join(out, packOf(id)))), id);
+    const jobs = await Promise.all(rows.map(async ([id]) => (await read(id))!));
+    const kept = jobs.filter((j) => !j.textOf);
+    expect([jobs.length > 10, kept.length]).toEqual([true, 1]);
+    for (const j of jobs) {
+      if (j !== kept[0]) expect([j.textOf, j.description.length < 700, j.description.length > 300]).toEqual([kept[0]!.id, true, true]);
+      expect((await wholeJob(j, read))!.description).toBe(kept[0]!.description);
+      // The extension in the store reads no other job's file.
+      expect((await json(`d/${j.id}.json`)).description).toBe(kept[0]!.description);
+    }
   });
 
   it('when the job files outgrow what GitHub Pages takes, the old extension’s oldest files give way, never the packs', async () => {

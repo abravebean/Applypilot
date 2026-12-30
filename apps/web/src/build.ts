@@ -20,6 +20,7 @@ import type { IndexedJob } from '@applypilot/crawler/src/types.ts';
 import { isPlaceholder } from '@applypilot/crawler/src/classify.ts';
 import { nameCompanies, NO_NAME, notPublic } from '@applypilot/crawler/src/company.ts';
 import { dedupeJobs } from '@applypilot/crawler/src/dedupe.ts';
+import { sameTexts, startOf } from './same-text.ts';
 import { LOGO_PACK_BYTES, packLogos } from './logo-pack.ts';
 import { COMPANIES_AT_ONCE, companyRowHtml, type CompanyRow, moreHtml, rowHtml } from './render.ts';
 import { packAddOn } from './mcp/pack.ts';
@@ -265,13 +266,15 @@ for (const j of indexed) {
 lap('the lists');
 const underAll = saidUnderAll(indexed);
 lap(`what ${underAll.size} employers say under all their jobs`);
-const jobFile = (j: IndexedJob, known = (job: Job) => job): string => {
+const textIn = sameTexts(indexed, (id) => jobOf.get(id)!.country === 'intl');
+lap(`texts kept once: ${textIn.size} jobs share another's`);
+const jobFile = (j: IndexedJob, known = (job: Job) => job, whole = false): string => {
   const job = known(jobOf.get(j.id)!);
   const typical = typicalOf(job);
   const more = moreOf(job);
   // Some employers' own pages list their jobs without opening the one asked for: the form itself is one tap away.
   const form = j.ats === 'greenhouse' ? workingUrl(j.board, j.url) : null;
-  return JSON.stringify({ ...job, locations: places.get(j.id), description: packText(j.description, job.country === 'intl', underAll.get(j.board)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(timesAgain(j) ? { again: timesAgain(j) } : {}), ...(typical ? { typical } : {}), ...(more ? { more } : {}) });
+  return JSON.stringify({ ...job, locations: places.get(j.id), ...startOf(packText(j.description, job.country === 'intl', underAll.get(j.board)), whole ? undefined : textIn.get(j.id)), url: j.url, ...(form ? { form } : {}), ...(isDown(j.id) ? { down: true } : {}), ats: j.ats, lastSeen: j.lastSeen, ...(timesAgain(j) ? { again: timesAgain(j) } : {}), ...(typical ? { typical } : {}), ...(more ? { more } : {}) });
 };
 const packBytes = await writePacks(out, [...packs].map(([file, pack]) => [file, () => `{${pack.map((j) => `${JSON.stringify(j.id)}:${jobFile(j)}`).join(',')}}`]));
 lap('job packs');
@@ -295,8 +298,8 @@ let leftBytes = 0;
 }
 // Only the extension in the Chrome store (0.3.1) still reads one file per US job: for its own list, newest first, and to
 // fill a form on the three systems it knows. All of these go once a newer version is in the store. Until then the oldest
-// give way when the crawl grows: GitHub Pages took uploads of 1.05 GB (the rest of the site is some 200 MB of one), and a site that can't be published helps nobody.
-const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 780) * 1_000_000;
+// give way when the crawl grows: GitHub Pages took uploads of 1.05 GB (the rest of the site is some 250 MB of one), and a site that can't be published helps nobody.
+const JOB_FILES_LIMIT = Number(process.env.JOB_FILES_MB ?? 730) * 1_000_000;
 /** How much smaller the upload makes one of these files. */
 const UPLOAD_SHRINKS = 2.2;
 let ownBytes = 0;
@@ -306,7 +309,7 @@ const wantOwn = indexed
   .sort((a, b) => jobOf.get(b.id)!.posted.localeCompare(jobOf.get(a.id)!.posted));
 if (packBytes > JOB_FILES_LIMIT) console.log(`::warning::The job files take ${Math.round(packBytes / 1e6)} MB, over the ${JOB_FILES_LIMIT / 1e6} MB kept for them: GitHub Pages may refuse the site. Shorten the texts (pack-text.ts).`);
 for (const j of wantOwn) {
-  const text = jobFile(j, plainPay);
+  const text = jobFile(j, plainPay, true);
   if (packBytes + leftBytes + (ownBytes + text.length) / UPLOAD_SHRINKS > JOB_FILES_LIMIT) break;
   ownBytes += text.length;
   own++;

@@ -20,6 +20,9 @@ export const EVIL = `<img src=x onerror="window.__pwned=1"><script>window.__pwne
 
 const daysAgo = (today: string, n: number) => new Date(Date.parse(`${today}T12:00:00Z`) - n * 86_400_000).toISOString();
 
+/** Makes the engineers' text long enough to be kept under one of them only (src/same-text.ts). */
+const SHARED = Array.from({ length: 12 }, (_, i) => `Clinic story ${i + 1}: a small team opened its doors and wanted fewer missed visits, so we sat down with them.`).join('\n');
+
 /** Boards in the fixture. Titles are chosen so each field, level, workplace and kind filter has jobs. */
 export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Posting[] }> {
   const p = (id: string, title: string, locations: string[], description: string, ageDays: number | null, extra: Partial<Posting> = {}): Posting => ({
@@ -32,7 +35,7 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
     ...extra,
   });
   const nurseDesc = 'About the role\nJoin our ICU team.\nRequirements:\n- Active RN license\n- BLS and ACLS\n- 2+ years ICU experience\n- Epic charting\nPay: $42 - $58 per hour';
-  const sweDesc = 'Acme Software is a maker of scheduling tools for small clinics.\nWe have more than 1,200 employees across the country.\nRequirements:\n- 3+ years of experience with TypeScript and React\n- SQL and PostgreSQL\nNice to have: AWS\nSalary range: $120,000 - $160,000 per year';
+  const sweDesc = `Acme Software is a maker of scheduling tools for small clinics.\nWe have more than 1,200 employees across the country.\n${SHARED}\nRequirements:\n- 3+ years of experience with TypeScript and React\n- SQL and PostgreSQL\nNice to have: AWS\nSalary range: $120,000 - $160,000 per year`;
   // Lever and Workable jobs link to the company's own board, as the crawler requires (Greenhouse links are pointed there itself).
   const onBoard = (base: string, list: Posting[]) => list.map((x) => (x.url.startsWith('https://jobs.example.com/') ? { ...x, url: `${base}/${x.sourceJobId}` } : x));
   return [

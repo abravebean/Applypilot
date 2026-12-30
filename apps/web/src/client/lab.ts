@@ -5,7 +5,8 @@
  * The engine is loaded after the page paints, so the page itself stays small. Nothing typed here is stored
  * or sent anywhere.
  */
-import { decodeIndex, esc, fromPack, idsIn, LIST_FILES, packOf, readList, safeUrl, type Job } from '../shared.ts';
+import { readJob } from './asked.ts';
+import { decodeIndex, esc, idsIn, LIST_FILES, readList, safeUrl, type Job } from '../shared.ts';
 import { PERSONAS, personaById, SAMPLE_JOBS } from '../lab/personas.ts';
 import { isNote, isSkillList } from '../fit.ts';
 import { sameThing } from '@applypilot/core/ranking/same-thing.ts';
@@ -147,8 +148,7 @@ async function basePerson(choice: string): Promise<LabPerson | null> {
 async function jobFile(id: string): Promise<Detail | null> {
   if (!/^[a-z0-9]{1,32}$/i.test(id)) return null;
   try {
-    const res = await fetch(`${base}${packOf(id)}`);
-    return res.ok ? await fromPack<Detail>(res, id) : null;
+    return await readJob<Detail>(base, id);
   } catch {
     return null;
   }

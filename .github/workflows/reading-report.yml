@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: 'reading-report: how well the rules read. said-and-shown: jobs shown another way than their own text says. live-pages: 40 live job pages, whole. title-and-shown: every live job beside its own title. one-title: every live job beside the others of its title. odd-titles: titles whose words are mostly seen in another kind of work (the seed is the page). text-room: what the job texts take of the site. logos: where each job system shows a company logo.'
+        description: 'reading-report: how well the rules read. said-and-shown: jobs shown another way than their own text says. live-pages: 40 live job pages, whole. title-and-shown: every live job beside its own title. one-title: every live job beside the others of its title. odd-titles: titles whose words are mostly seen in another kind of work (the seed is the page). text-room: what the job texts take of the site. site-room: builds the site and weighs every part of it (25 minutes). logos: where each job system shows a company logo.'
         type: choice
-        options: [reading-report, said-and-shown, live-pages, title-and-shown, one-title, odd-titles, text-room, logos]
+        options: [reading-report, said-and-shown, live-pages, title-and-shown, one-title, odd-titles, text-room, site-room, logos]
         default: reading-report
       seed:
         description: Another number reads other jobs.
@@ -55,10 +55,13 @@ jobs:
         run: node --max-old-space-size=6144 apps/web/scripts/said-and-shown.ts --state .crawl-state --seed "$SEED"
       - name: Text room
         if: steps.restore.outputs.cache-matched-key != '' && inputs.check == 'text-room'
+        run: node --max-old-space-size=6144 apps/web/scripts/text-room.ts --state .crawl-state
+      - name: Site room
+        if: steps.restore.outputs.cache-matched-key != '' && inputs.check == 'site-room'
         run: |
-          sudo apt-get update -q; for t in libdeflate-tools zopfli advancecomp; do sudo apt-get install -y -q $t || true; done
+          sudo apt-get install -y -q libdeflate-tools
           node --max-old-space-size=12288 apps/web/src/build.ts --state .crawl-state --out apps/web/dist
-          node --max-old-space-size=12288 apps/web/scripts/site-room.ts --dist apps/web/dist
+          node --max-old-space-size=8192 apps/web/scripts/site-room.ts --dist apps/web/dist
       - name: Logos
         if: steps.restore.outputs.cache-matched-key != '' && inputs.check == 'logos'
         run: node --max-old-space-size=6144 apps/web/scripts/logo-probe.ts --state .crawl-state

@@ -4,7 +4,7 @@
  *
  *   node apps/web/scripts/site-room.ts --dist <built site>
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -50,21 +50,4 @@ const texts = packs.flat().map((j) => j.description);
 console.log(`## the text by itself: ${texts.reduce((n, t) => n + t.length, 0) * ONE_IN / 1e6} million letters`);
 for (const t of texts) seen.set(t, (seen.get(t) ?? 0) + 1);
 console.log(`## copies in this part alone: ${texts.length - seen.size} of ${texts.length}`);
-// Stronger zip programs on 60 packs.
-const some = packs.slice(0, 60);
-await writePacks(scratch, some.map((jobs, i) => [`z${i}.gz`, () => JSON.stringify(Object.fromEntries(jobs.map((j) => [j.id, j])))]));
-const ours = some.reduce((n, _, i) => n + statSync(join(scratch, `z${i}.gz`)).size, 0);
-for (const [tool, ...how] of [['zopfli', '--i1'], ['zopfli', '--i5'], ['zopfli', '--i15'], ['advdef', '-z', '-2'], ['advdef', '-z', '-3']] as const) {
-  if (spawnSync(tool, ['--version']).error) continue;
-  const began = Date.now();
-  let theirs = 0;
-  for (let i = 0; i < some.length; i++) {
-    const plain = join(scratch, `y${i}`);
-    execFileSync('bash', ['-c', 'gunzip -c "$1" > "$2"', '-', join(scratch, `z${i}.gz`), plain]);
-    if (tool === 'zopfli') spawnSync(tool, [...how, plain]);
-    else execFileSync('bash', ['-c', 'cp "$1" "$2.gz"; advdef "${@:3}" "$2.gz"', '-', join(scratch, `z${i}.gz`), plain, ...how], { stdio: 'ignore' });
-    theirs += statSync(`${plain}.gz`).size;
-  }
-  console.log(`## ${tool} ${how.join(' ')}: ${((1 - theirs / ours) * 100).toFixed(2)}% smaller, ${(((Date.now() - began) / some.length) * 46656 / 4 / 60000).toFixed(1)} minutes for all packs on 4 cores`);
-}
 rmSync(scratch, { recursive: true });
