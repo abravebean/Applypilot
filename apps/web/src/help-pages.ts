@@ -9,7 +9,7 @@ import { WHATS_NEW } from './whats-new.ts';
 export const STORE_LINK = '';
 export const storeLink = (link: string): string => (/^https:\/\/chromewebstore\.google\.com\//.test(link) ? link : '');
 
-export interface HelpContext { /** The site's own address, ending in a slash, or "": the add-on for Claude is made only with one. */ site?: string; base: string; name: string; /** Jobs in the US or remote, and companies, already written out ("340,905"). */ jobs: string; companies: string; maxAgeDays: number; /** The public code's address, or "". */ repo: string; ext: string }
+export interface HelpContext { /** The site's own address, ending in a slash, or "": the add-on for Claude is made only with one. */ site?: string; base: string; name: string; /** Jobs in the US or remote, and companies, already written out ("340,905"). */ jobs: string; companies: string; maxAgeDays: number; /** The public code's address, or "". */ repo: string; ext: string; /** Jobs in the US or remote that list their pay, written out. */ withPay?: string }
 export interface HelpPage { path: string; title: string; description: string; body: string; image?: 'extension' }
 
 /** Questions people ask, in groups. The id is on the answer: a browser opens a folded part by itself when an address points inside it. `a` is HTML and stays under 45 words. */
@@ -69,6 +69,30 @@ function why({ base, name, jobs, companies, repo }: HelpContext): HelpPage {
 <h2>What it promises</h2><ul class="ticks"><li>Free. No account and no ads.</li><li>Your resume stays in your browser.</li><li>Nothing made up on your resume.</li><li>You press Submit, never us.</li></ul>
 <p>Today it lists <strong>${jobs}</strong> open jobs at <strong>${companies}</strong> companies.</p>
 <p class="page-next"><a class="btn solid" href="${base}">Find a job</a><a class="btn ghost" href="${base}about/">How it works</a></p></article>`,
+  };
+}
+
+/** What people say about job boards, most named first, and what this site does about each. The shares are iHire's, named at the foot of the page. */
+function complaints({ base, name, withPay, maxAgeDays }: HelpContext): HelpPage {
+  const list: Array<[share: string, complaint: string, answer: string]> = [
+    ['61%', 'Won’t apply when no pay is listed', `<a href="${base}?pay=1">See only jobs that list pay</a>${withPay ? `: ${withPay} today` : ''}.`],
+    ['58%', 'Apply and never hear back', `We can’t make companies reply. We can show you <a href="${base}?posted=3">jobs from the past 3 days</a> and write your follow-up note.`],
+    ['44%', 'Have to pay to see or apply for jobs', 'Free. No paid plan and no ads.'],
+    ['43%', 'See the same job on many boards', 'Copies share one row. You can also hide jobs you applied to, under “More filters”.'],
+    ['43%', 'Can’t tell if a job is real', `Jobs come from companies’ own job boards. We leave out common scams and jobs over ${maxAgeDays} days old. <a href="${base}about/#scams">How we check</a>`],
+    ['41%', 'Quit when applying takes over 10 minutes', `<a href="${base}?short=1">See jobs with short forms</a>.`],
+    ['36%', 'Get too many emails', 'We send none. You can search without giving an email.'],
+    ['35%', 'Get results that don’t fit', `<a href="${base}resume/">Add your resume</a> and the best matches come first. It stays in your browser.`],
+  ];
+  return {
+    path: '/job-board-complaints/',
+    title: `What people hate about job boards · ${name}`,
+    description: 'No pay listed, fake jobs, the same job again and again: what job seekers complain about most, and what we do about it.',
+    body: `<article class="wrap narrow prose"><h1>What people hate about job boards</h1>
+<p class="lede">And what we do about it.</p>
+<ol class="gripes">${list.map(([n, q, a]) => `<li><b>${n}</b><div><h2>${q}</h2><p>${a}</p></div></li>`).join('')}</ol>
+<p class="page-next"><a class="btn solid" href="${base}">Find a job</a><a class="btn ghost" href="${base}feedback/">What did we miss?</a></p>
+<p class="muted small">Shares of 1,054 US job seekers asked by iHire, a job site, in July and August 2026. They could pick more than one answer. <a href="https://www.ihire.com/resourcecenter/employer/pages/the-state-of-online-recruiting-2026" rel="noopener">See the survey</a></p></article>`,
   };
 }
 
@@ -132,4 +156,4 @@ claude mcp add applypilot -- node ~/applypilot-mcp.mjs</code></pre><p>Any app th
   };
 }
 
-export const helpPages = (c: HelpContext): HelpPage[] => [why(c), questionsPage(c), whatsNew(c), extension(c), ...(c.site ? [claude({ ...c, site: c.site })] : [])];
+export const helpPages = (c: HelpContext): HelpPage[] => [why(c), complaints(c), questionsPage(c), whatsNew(c), extension(c), ...(c.site ? [claude({ ...c, site: c.site })] : [])];

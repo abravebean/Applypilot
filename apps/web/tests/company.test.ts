@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { aboutOf } from '@applypilot/core/ranking/about-company.ts';
-import { companyFacts, manyOld, manyReposted, peopleOf, similarCompanies, usualPay } from '../src/company.ts';
+import { companyFacts, manyOld, manyReposted, timesAgain, peopleOf, similarCompanies, usualPay } from '../src/company.ts';
 import { companyPackOf, FLAG, type Job } from '../src/shared.ts';
 
 let n = 0;
@@ -95,6 +95,8 @@ describe('company facts', () => {
     expect(manyOld({ old: 6, dated: 40 })).toBe(false);
     expect(manyOld({ old: 3, dated: 0 })).toBe(false);
     expect(manyReposted({ reposted: 6, jobs: 12 })).toBe(true);
+    // On a job's own page: from the second time, and never on a system where an old job looks taken down.
+    expect([timesAgain({ ats: 'lever' }), timesAgain({ reposted: 1, ats: 'lever' }), timesAgain({ reposted: 3, ats: 'lever' }), timesAgain({ reposted: 3, ats: 'oracle' })]).toEqual([0, 0, 3, 0]);
   });
   it('every name has a file', () => {
     for (const name of ['Acme', 'Señor Café 🌮', '__proto__', 'A/B & <C>']) expect(companyPackOf(name)).toMatch(/^c\/[0-9a-z]{1,2}\.gz$/);

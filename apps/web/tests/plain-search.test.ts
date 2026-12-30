@@ -10,6 +10,8 @@ describe('a sentence typed in the search box', () => {
     ['I want a part-time cashier job in Austin', { q: 'cashier', kinds: ['part'], places: ['Austin, TX'] }],
     ['software engineer in Portland, ME', { q: 'software engineer', places: ['Portland, ME'] }],
     ['software engineer in Portland', { q: 'software engineer', places: ['Portland, OR'] }],
+    ['remote nurse jobs with salary listed', { q: 'nurse', workplaces: ['remote'], payMin: 1 }],
+    ['cook jobs that list pay', { q: 'cook', payMin: 1 }],
     ['entry level data analyst paying at least $70,000', { q: 'data analyst', levels: ['entry'], payMin: 60_000 }],
     ['warehouse jobs over $25 an hour', { q: 'warehouse', payMin: 40_000 }],
     ['welder jobs in West Virginia', { q: 'welder', states: ['WV'] }],
