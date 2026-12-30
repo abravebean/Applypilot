@@ -3,6 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { helpPages, questions, storeLink, type HelpContext } from '../src/help-pages.ts';
+import { filtersFromQuery, filtersToQuery } from '../src/shared.ts';
 import { WHATS_NEW } from '../src/whats-new.ts';
 import { buildFixtureSite } from './ui/fixture.ts';
 
@@ -15,6 +16,16 @@ describe('helpful pages', () => {
     const all = questions(ctx).flatMap((g) => g.items);
     expect(new Set(all.map((i) => i.id)).size).toBe(all.length);
     for (const i of all) expect(words(i.a), i.q).toBeLessThanOrEqual(45);
+  });
+
+  it('the page of complaints is short, names its survey, and every search on it is one the list knows', () => {
+    const { body } = helpPages({ ...ctx, withPay: '777' }).find((p) => p.path === '/job-board-complaints/')!;
+    expect(words(body)).toBeLessThanOrEqual(260);
+    expect(body).toContain('777 today');
+    expect(body).toContain('https://www.ihire.com/');
+    const searches = [...body.matchAll(/href="\/(\?[^"]+)"/g)].map((m) => m[1]!);
+    expect(searches).toHaveLength(3);
+    for (const q of searches) expect(filtersToQuery(filtersFromQuery(q))).toContain(q.slice(1));
   });
 
   it("What's new runs from the newest day back, in short lines", () => {

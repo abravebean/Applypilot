@@ -40,7 +40,7 @@ const { base, day, ext, report } = boot();
 const root = document.getElementById('job')!;
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
-type Detail = Job & { locations: string[]; description: string; url: string; form?: string; /** Its job system is offline: Apply opens an error page. */ down?: true; ats: string; lastSeen?: string; typical?: TypicalPay; more?: More[] };
+type Detail = Job & { locations: string[]; description: string; url: string; form?: string; /** How often the company took it down and put it up again (company.ts timesAgain). */ again?: number; /** Its job system is offline: Apply opens an error page. */ down?: true; ats: string; lastSeen?: string; typical?: TypicalPay; more?: More[] };
 
 /** This visit's tailored resume, so saving the job doesn't throw it away. Never stored. */
 let tailored: { out: TailorOutcome; url: string; file: string; letter: Letter | null } | null = null;
@@ -594,7 +594,7 @@ ${logoBadge(d, base).replace('class="logo', 'class="logo big')}
 </header>
 <p class="job-summary">${m ? `<a class="match ${tone(m.score)}" href="#fit-h">${m.score}% match</a>` : ''}${summary.map((x, i) => `<span>${esc(x)}</span>${i === 0 && fair ? `<a class="pay-check ${fair}" href="#similar-pay">${PAY_CHECK_LABELS[fair]}</a>` : ''}`).join('')}${checked ? `<span class="checked" title="The last time ${esc(whose(d.company))} own job board still listed this job">Still listed ${esc(checked)}</span>` : ''}${applyLabel(d.flags)}</p>
 ${resumePicker('which-resume')}
-${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${d.down ? `<p class="before small" id="down" role="status"><strong>Apply may not open right now.</strong> The system ${esc(d.company)} takes applications on is offline. Save this job and try again in a few days.</p>\n` : ''}${checkHtml(d)}${asksHtml(d)}${beforeHtml(d)}
+${startsIfWon(d.title, d.description) ? '<p class="before small"><strong>This job may not start.</strong> The posting says it depends on a contract the company hasn’t won yet.</p>\n' : ''}${d.down ? `<p class="before small" id="down" role="status"><strong>Apply may not open right now.</strong> The system ${esc(d.company)} takes applications on is offline. Save this job and try again in a few days.</p>\n` : ''}${d.again ? `<p class="before small" id="again"><strong>Posted again ${d.again} times.</strong> It can be normal, but ask if they’re hiring now.</p>\n` : ''}${checkHtml(d)}${asksHtml(d)}${beforeHtml(d)}
 <div class="job-actions">
 <a class="btn solid big" id="apply" href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">Apply on ${esc(siteOf(d))} ↗</a>
 <button class="btn ghost big" type="button" id="${getResume() ? 'tailor' : 'kit-open'}">Get my apply kit</button>

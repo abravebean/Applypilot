@@ -5,6 +5,15 @@
 export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
 export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
+    day: '2026-12-30',
+    things: [
+      { title: 'Only jobs that list pay', text: 'Under Pay, pick “Any pay, if it’s listed” to leave out every job that doesn’t say.', link: '?pay=1' },
+      { title: 'Hide jobs you applied to', text: 'Turn it on once under More filters. It stays on until you turn it off.' },
+      { title: 'Posted again and again', text: 'A job’s page now says when the company took it down and posted it again two or more times.' },
+      { title: 'What people hate about job boards', text: 'The most common complaints, and what we do about each.', link: 'job-board-complaints/' },
+    ],
+  },
+  {
     day: '2026-12-29',
     things: [
       { title: 'New jobs the same day', text: 'About 12,800 companies are now read twice a day, so a job posted in the morning shows that evening.' },

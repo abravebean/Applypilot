@@ -57,6 +57,7 @@ import {
   dataUrl,
   fetchAgain,
   FEDERAL_EMPLOYERS,
+  PAY_LISTED,
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
@@ -65,7 +66,7 @@ import type { PickMode, PickPool } from './picks.ts';
 import { onSwipe } from './swipe.ts';
 import { levelsWithout, narrowers, whyNot, type Reason } from '../narrow.ts';
 import { SEND_BUTTON_SHORT, sendList } from './send-list.ts';
-import { resumePicker, useResume, boot, getHiddenCompanies, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTipsOff, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTipsOff, setTracked, stateAsked, type TrackState } from './local.ts';
+import { resumePicker, useResume, boot, getHiddenCompanies, getHideApplied, setHideApplied, getHiddenJobs, getHiddenRoles, getLastPage, getLastSearch, getSearchWords, saveSearchWords, getProfile, getSearches, getSeen, getTipsOff, getTracked, knowsSwipe, lastVisit, saveLastPage, saveLastSearch, saveProfile, setApplyList, setHiddenCompanies, setHiddenJobs, setHiddenRoles, setKnowsSwipe, setSearches, setStateAsked, setTipsOff, setTracked, stateAsked, type TrackState } from './local.ts';
 
 const { base, day, usJobs } = boot();
 const PAGE = 50;
@@ -120,6 +121,11 @@ const hiddenJobs = new Set(getHiddenJobs());
 let hiddenRoles = new Set(getHiddenRoles().map(smallWords));
 const seen = new Set(getSeen());
 let hideSeen = false;
+/** Jobs marked as applied (or further on) are left out while this is on; it stays on from visit to visit. */
+let hideApplied = getHideApplied();
+let applied: ReadonlySet<string> = new Set();
+const readApplied = () => (applied = new Set(Object.entries(getTracked()).flatMap(([id, t]) => (t.state === 'saved' ? [] : [id]))));
+readApplied();
 /** A saved search just opened, as it was before: "new" then means new in it, until the search changes. */
 let newFor: SavedSearch | null = null;
 let isNewFor: (j: Job) => boolean = () => false;
@@ -163,6 +169,7 @@ function syncControls() {
   for (const input of filtersEl.querySelectorAll<HTMLInputElement>('input')) {
     const v = input.value;
     if (input.name === 'seen') input.checked = hideSeen;
+    if (input.name === 'applied') input.checked = hideApplied;
     if (input.name === 'field') input.checked = f.fields.includes(v as never);
     if (input.name === 'workplace') input.checked = f.workplaces.includes(v as never);
     if (input.name === 'level') input.checked = f.levels.includes(v as never);
@@ -271,7 +278,7 @@ function renderChips() {
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
   if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
-  if (f.payMin) chipsEl.append(chip(`$${f.payMin / 1000}k+${f.payUnknown ? ' or not listed' : ''}`, () => (f.payMin = 0)));
+  if (f.payMin) chipsEl.append(chip(f.payMin === PAY_LISTED ? 'Lists pay' : `$${f.payMin / 1000}k+${f.payUnknown ? ' or not listed' : ''}`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noExperience) chipsEl.append(chip('No experience required', () => (f.noExperience = false)));
   if (f.willTrain) chipsEl.append(chip('Will train', () => (f.willTrain = false)));
@@ -358,7 +365,7 @@ function renderGroups(openActive: boolean) {
     degree: (f.degree ? 1 : 0) + (f.offers?.includes('experience') ? 1 : 0),
     apply: (f.quickApply ? 1 : 0) + (f.shortForm ? 1 : 0) + (f.offers?.includes('record') ? 1 : 0),
     visa: f.visa ? 1 : 0,
-    hide: hiddenCos.size,
+    hide: hiddenCos.size + (hideApplied ? 1 : 0),
   };
   // What is picked in the groups folded away under "More filters". Hidden companies say so under "For you".
   picked.more = picked.level! + picked.field! + picked.role! + picked.degree! + picked.apply! + picked.visa! + (f.exact ? 1 : 0) + (hideSeen ? 1 : 0) + (f.region === 'any' ? 1 : 0);
@@ -498,7 +505,7 @@ function readCitiesOnce(): Promise<boolean> {
  * visit starts with and what clearing the filters goes back to. Not with a resume, or with jobs hidden.
  */
 let startView: { current: Job[]; folded: typeof folded } | null = null;
-const isStartView = () => !profile && !onlyNew && !hideSeen && !hiddenCos.size && !hiddenJobs.size && !hiddenRoles.size && filtersToQuery(f) === filtersToQuery(filtersFromQuery(''));
+const isStartView = () => !profile && !onlyNew && !hideSeen && !(hideApplied && applied.size) && !hiddenCos.size && !hiddenJobs.size && !hiddenRoles.size && filtersToQuery(f) === filtersToQuery(filtersFromQuery(''));
 async function inSteps<T>(steps: Generator<undefined, T, undefined>): Promise<T> {
   for (;;) {
     const step = steps.next();
@@ -518,7 +525,7 @@ async function makeStartView() {
 }
 
 /** Not put away by the person, and new when only new ones are asked for. */
-const notHidden = (j: Job) => (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id));
+const notHidden = (j: Job) => (!onlyNew || isNew(j)) && !hiddenCos.has(j.company) && !hiddenJobs.has(j.id) && !(hiddenRoles.size && hiddenRoles.has(roleOf(j.title))) && (!hideSeen || !seen.has(j.id)) && !(hideApplied && applied.has(j.id));
 
 const pageTitle = document.title;
 function apply(pushUrl: boolean) {
@@ -539,6 +546,7 @@ function apply(pushUrl: boolean) {
   }
   if (f.within && f.places.length && !cities) void readCitiesOnce().then((ok) => ok && apply(false));
   pageNo = 0;
+  readApplied(); // it may have changed in another tab
   const list = startView && isStartView() ? [] : jobsMatching(jobs, f, day).filter(notHidden);
   if (startView && isStartView()) ({ current, folded } = startView);
   else {
@@ -577,13 +585,13 @@ const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery
 /** A short name for a saved search, from what it filters on. */
 function searchName(g = f) {
   const f = g;
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', ...(f.offers ?? []).map((x) => OFFER_LABELS[x]), f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', ...(f.offers ?? []).map((x) => OFFER_LABELS[x]), f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin === PAY_LISTED ? 'Lists pay' : f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** A minimum pay leaves out jobs that don't say what they pay, which is about half of them: say how many, and offer them. */
 const payNoteEl = $<HTMLElement>('#pay-note');
 function renderPayNote() {
-  const unsaid = f.payMin && !f.payUnknown ? jobsMatching(jobs, { ...f, payMin: 0 }, day).filter((j) => !j.pay).length : 0;
+  const unsaid = f.payMin > PAY_LISTED && !f.payUnknown ? jobsMatching(jobs, { ...f, payMin: 0 }, day).filter((j) => !j.pay).length : 0;
   payNoteEl.hidden = !unsaid;
   payNoteEl.innerHTML = unsaid ? `${fmt(unsaid)} more ${unsaid === 1 ? 'job doesn’t' : 'jobs don’t'} list pay. <button type="button" class="linkish">Show ${unsaid === 1 ? 'it' : 'them'} too</button>` : '';
 }
@@ -721,6 +729,7 @@ function renderQuick() {
   const html =
     (hiddenCos.size ? `<span>${fmt(hiddenCos.size)} ${hiddenCos.size === 1 ? 'company' : 'companies'} hidden · <button type="button" class="linkish" data-quick="unhide">Show them again</button></span>` : '') +
     (hiddenJobs.size ? `<span class="hidden-jobs">${fmt(hiddenJobs.size)} ${hiddenJobs.size === 1 ? 'job' : 'jobs'} hidden · <button type="button" class="linkish" data-quick="unhide-jobs">Show ${hiddenJobs.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
+    (applied.size ? `<span class="applied-jobs">${fmt(applied.size)} ${applied.size === 1 ? 'job' : 'jobs'} you applied to · <button type="button" class="linkish" data-quick="applied">${hideApplied ? 'Show' : 'Hide'} ${applied.size === 1 ? 'it' : 'them'}</button></span>` : '') +
     (hiddenRoles.size ? `<span>${fmt(hiddenRoles.size)} ${hiddenRoles.size === 1 ? 'kind' : 'kinds'} of job hidden · <button type="button" class="linkish" data-quick="unhide-roles">Show ${hiddenRoles.size === 1 ? 'it' : 'them'} again</button></span>` : '') +
     (isDefault() ? '' : `<button type="button" class="linkish" data-quick="save">Save this search</button>`);
   if (html === quickDrawn) return;
@@ -738,6 +747,8 @@ quickEl.addEventListener('click', (e) => {
   } else if (id === 'unhide-jobs') {
     setHiddenJobs([]);
     hiddenJobs.clear();
+  } else if (id === 'applied') {
+    setHideApplied((hideApplied = !hideApplied));
   } else if (id === 'unhide-roles') {
     setHiddenRoles([]);
     hiddenRoles = new Set();
@@ -1597,6 +1608,7 @@ filtersEl.addEventListener('change', (e) => {
   // "Also show remote jobs" sits under both State and City: one setting, so keep the two boxes alike.
   const t = e.target as HTMLInputElement;
   if (t.name === 'seen') hideSeen = t.checked;
+  if (t.name === 'applied') setHideApplied((hideApplied = t.checked));
   if (t.name === 'orRemote' || t.name === 'orRemoteState') for (const b of filtersEl.querySelectorAll<HTMLInputElement>('input[name=orRemote], input[name=orRemoteState]')) b.checked = t.checked;
   f = readControls();
   // "Remote jobs I can do from Texas" is about remote jobs: the two go on and off together.

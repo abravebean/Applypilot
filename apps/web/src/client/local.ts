@@ -15,7 +15,7 @@ import { refreshProfile, stampProfile, type StoredProfile } from '../profile-ref
 import type { Filters, Job } from '../shared.ts';
 import type { StoredResume } from '../tailor.ts';
 
-const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', five: 'ap.five.v1', theme: 'ap.theme.v1', counted: 'ap.counted.v1', goal: 'ap.goal.v1' } as const;
+const KEYS = { profile: 'ap.profile.v1', tracked: 'ap.tracked.v1', resume: 'ap.resume.v1', google: 'ap.google.v1', search: 'ap.search.v1', words: 'ap.search-words.v1', page: 'ap.page.v1', swipe: 'ap.swipe.v1', visit: 'ap.visit.v1', seen: 'ap.seen.v1', hidden: 'ap.hidden.v1', hiddenJobs: 'ap.hidden-jobs.v1', hiddenRoles: 'ap.hidden-roles.v1', hideApplied: 'ap.hide-applied.v1', searches: 'ap.searches.v1', backup: 'ap.backup.v1', stateAsked: 'ap.state-asked.v1', answers: 'ap.answers.v1', stories: 'ap.stories.v1', tipsOff: 'ap.tips-off.v1', phone: 'ap.phone.v1', resumes: 'ap.resumes.v1', askedFeedback: 'ap.asked-feedback.v1', five: 'ap.five.v1', theme: 'ap.theme.v1', counted: 'ap.counted.v1', goal: 'ap.goal.v1' } as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -289,6 +289,10 @@ export const saveFive = (k: FiveKept) => write(KEYS.five, k);
 export const getHiddenRoles = (): string[] => read<string[]>(KEYS.hiddenRoles) ?? [];
 export const setHiddenRoles = (r: string[]) => write(KEYS.hiddenRoles, [...new Set(r)].slice(-300));
 
+/** Leave jobs already applied to out of the list, on every visit until turned off. */
+export const getHideApplied = (): boolean => read(KEYS.hideApplied) === true;
+export const setHideApplied = (on: boolean) => (on ? write(KEYS.hideApplied, true) : (forget(KEYS.hideApplied), true));
+
 export const getSearches = (): SavedSearch[] => read<SavedSearch[]>(KEYS.searches) ?? [];
 export const setSearches = (s: SavedSearch[]) => write(KEYS.searches, s.slice(0, 20));
 
@@ -374,6 +378,7 @@ export function restoreBackup(data: unknown, use: { resume: boolean } = { resume
     if (others.length) writeAll({ name: resume ? theirs.name : mine.name || theirs.name, at: Math.min(mine.others.length ? mine.at : theirs.at, others.length), others });
   }
   if (Array.isArray(d['hidden'])) setHiddenCompanies((d['hidden'] as unknown[]).filter((x): x is string => typeof x === 'string'));
+  if (d['hideApplied'] === true) setHideApplied(true);
   if (Array.isArray(d['hiddenJobs'])) setHiddenJobs([...getHiddenJobs(), ...(d['hiddenJobs'] as unknown[]).filter((x): x is string => typeof x === 'string' && /^[0-9a-z]{6,20}$/.test(x))]);
   if (Array.isArray(d['hiddenRoles'])) setHiddenRoles([...getHiddenRoles(), ...(d['hiddenRoles'] as unknown[]).filter((x): x is string => typeof x === 'string' && x.length <= 60)]);
   // Answers here now win over the backup's; it only adds the ones missing.

@@ -25,6 +25,12 @@ describe('a minimum pay', () => {
     expect(ids({ ...f, payUnknown: true })).toEqual(['high', 'unsaid']);
     expect(facetCounts(jobs, { ...f, payUnknown: true }, TODAY).fields.get('hospitality')).toBe(2);
   });
+  it('“any pay, if it’s listed” keeps every job that says, by the day too, and no other', () => {
+    const f = filtersFromQuery('?pay=1&payunk=1');
+    const day = job('day', { min: 150, max: 200, period: 'day' } as Job['pay']);
+    expect([...jobs, day].filter((j) => matches(j, f, TODAY)).map((j) => j.id)).toEqual(['low', 'high', 'day']);
+    expect(filtersToQuery(f)).toMatch(/pay=1&(?!payunk)/);
+  });
   it('is kept in the link, only with a minimum', () => {
     const q = filtersToQuery({ ...DEFAULT_FILTERS, payMin: 60_000, payUnknown: true });
     expect(q).toContain('payunk=1');

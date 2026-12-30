@@ -116,6 +116,10 @@ export function usualPay(jobs: readonly Job[]): UsualPay | undefined {
 /** Pointed out on the page only when it is a fair number of jobs and a large part of them. */
 const MANY = { jobs: 5, old: 0.6, reposted: 0.3 };
 export const manyOld = (c: Pick<CompanyFacts, 'old' | 'dated'>): boolean => c.old >= MANY.jobs && c.old >= (c.old + c.dated) * MANY.old;
+/** Systems whose old jobs can look taken down when they only passed 60 days (BUG-23), so a job there can look put up again. */
+const UNSURE_AGAIN: ReadonlySet<string> = new Set(['paylocity', 'oracle', 'isolved']);
+/** How often the company took this job down and put it up again; 0 for once, which is often a correction, and where it can't be told. */
+export const timesAgain = (j: { reposted?: number; ats: string }): number => ((j.reposted ?? 0) >= 2 && !UNSURE_AGAIN.has(j.ats) ? j.reposted! : 0);
 export const manyReposted = (c: Pick<CompanyFacts, 'reposted' | 'jobs'>): boolean => c.reposted >= MANY.jobs && c.reposted >= c.jobs * MANY.reposted;
 
 // ------------------------------------------------------------------ companies that hire for the same work

@@ -325,7 +325,7 @@ export interface Filters {
   /** Internship terms named in the title ("Summer 2027 Intern"). */
   terms: Term[];
   posted: Posted;
-  /** Minimum yearly pay (hourly × 2080); 0 for any, including jobs that state none. */
+  /** Minimum yearly pay (hourly × 2080); 0 for any, including jobs that state none; PAY_LISTED for any pay a posting states. */
   payMin: number;
   company: string;
   /** 'us' hides jobs only outside the US. */
@@ -426,7 +426,7 @@ export function filtersToQuery(f: Filters): string {
   if (f.terms.length) p.set('term', f.terms.join(','));
   if (f.posted) p.set('posted', f.posted);
   if (f.payMin) p.set('pay', String(f.payMin));
-  if (f.payMin && f.payUnknown) p.set('payunk', '1');
+  if (f.payMin > PAY_LISTED && f.payUnknown) p.set('payunk', '1');
   if (f.company) p.set('company', f.company);
   if (f.region !== 'us') p.set('region', f.region);
   if (f.visa) p.set('visa', f.visa);
@@ -986,7 +986,9 @@ export const isShortForm = (j: { flags?: number }): boolean => minutesToApply(j)
 export const canWorkFrom = (j: Pick<Job, 'workplace' | 'states' | 'country'>, state: string): boolean => j.workplace === 'remote' && j.country !== 'intl' && (!j.states.length || j.states.includes(state));
 export const shiftsIn = (j: { flags?: number }): Shift[] => [...((j.flags ?? 0) & FLAG.nights ? ['night' as const] : []), ...((j.flags ?? 0) & FLAG.weekends ? ['weekend' as const] : [])];
 const shiftOk = (j: Job, f: Filters) => !f.shifts?.length || shiftsIn(j).some((s) => f.shifts!.includes(s));
-const payOk = (j: Job, f: Filters) => !f.payMin || (yearlyPay(j.pay) ? yearlyPay(j.pay) >= f.payMin : !!f.payUnknown);
+/** The smallest minimum: every job that states its pay, also by the day or visit, which no yearly minimum can judge. */
+export const PAY_LISTED = 1;
+const payOk = (j: Job, f: Filters) => !f.payMin || (f.payMin === PAY_LISTED ? !!j.pay : yearlyPay(j.pay) ? yearlyPay(j.pay) >= f.payMin : !!f.payUnknown);
 const postingOk = (j: Job, f: Filters) => {
   const fl = j.flags ?? 0;
   if (f.visa === 'ok' && fl & FLAG.noSponsor) return false;

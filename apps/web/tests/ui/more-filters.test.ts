@@ -85,6 +85,43 @@ describe('more filters', () => {
     await clean();
   });
 
+  it('“Any pay, if it’s listed” leaves only jobs with pay on them, from the menu, the complaints page and the link', async () => {
+    const { page, clean } = await open(browser, '/');
+    const total = await listReady(page);
+    await page.selectOption('select[name=pay]', '1');
+    const n = await listReady(page);
+    expect(n > 0 && n < total).toBe(true);
+    expect(await page.locator('#rows').textContent()).not.toContain('Pay not listed');
+    expect(await page.locator('#chips').textContent()).toContain('Lists pay');
+    expect(await page.locator('#pay-note').isVisible()).toBe(false);
+    await page.goto(new URL('/job-board-complaints/', page.url()).href);
+    await page.getByRole('link', { name: 'See only jobs that list pay' }).click();
+    expect(await listReady(page)).toBe(n);
+    await clean();
+  });
+
+  it('jobs applied to leave the list when asked, also on the next visit, and come back', async () => {
+    const { page, clean } = await open(browser, '/');
+    const total = await listReady(page);
+    const first = page.locator('#rows .row-link').first();
+    const id = new URL(await first.evaluate((a) => (a as HTMLAnchorElement).href)).searchParams.get('id')!;
+    await first.click();
+    await page.click('[data-track=applied]');
+    await page.goto(new URL('/', page.url()).href);
+    expect(await listReady(page)).toBe(total);
+    await page.locator('#hide-applied').check();
+    expect(await listReady(page)).toBe(total - 1);
+    await page.reload();
+    expect(await listReady(page)).toBe(total - 1);
+    expect(await page.locator('#hide-applied').isChecked()).toBe(true);
+    expect(await page.locator(`#rows a[href*="${id}"]`).count()).toBe(0);
+    expect(await page.locator('.applied-jobs').textContent()).toContain('1 job you applied to');
+    await page.locator('[data-quick=applied]').click();
+    expect(await listReady(page)).toBe(total);
+    expect(await page.locator('#hide-applied').isChecked()).toBe(false);
+    await clean();
+  });
+
   it('a company can be hidden from its own page', async () => {
     const { page, clean } = await open(browser, '/company/?name=Hope+Health');
     await page.getByRole('button', { name: 'Hide company' }).click();
