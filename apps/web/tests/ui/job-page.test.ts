@@ -37,6 +37,29 @@ describe('job page', () => {
     await clean();
   });
 
+  it('shows the whole text also when it is kept under another job of the employer', async () => {
+    const { page, clean } = await open(browser, '/?q=accountant');
+    await listReady(page);
+    const id = new URL((await page.locator('.row-link').first().getAttribute('href'))!, base()).searchParams.get('id')!;
+    const other = 'zzzzzzzz0a1b2c';
+    let whole = '';
+    const asked: string[] = [];
+    await page.route('**/d/*.gz*', async (route) => {
+      const file = new URL(route.request().url()).pathname;
+      asked.push(file);
+      if (file.endsWith('/b2c.gz')) return route.fulfill({ body: gzipSync(JSON.stringify({ [other]: { id: other, description: whole } })) });
+      const pack = JSON.parse(gunzipSync(await (await route.fetch()).body()).toString()) as Record<string, { description: string; textOf?: string }>;
+      whole = pack[id]!.description;
+      pack[id] = { ...pack[id]!, description: whole.slice(0, 10), textOf: other };
+      return route.fulfill({ body: gzipSync(JSON.stringify(pack)) });
+    });
+    await page.goto(`${base()}/job/?id=${id}`);
+    await page.waitForSelector('.job-actions');
+    expect(await page.locator('.desc').textContent()).toContain('QuickBooks');
+    expect(asked).toHaveLength(2);
+    await clean();
+  });
+
   it('a job on the employer\'s own site also links to its form', async () => {
     const { page, clean } = await open(browser, '/?q=charge+nurse');
     await listReady(page);
