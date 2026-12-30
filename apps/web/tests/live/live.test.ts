@@ -58,8 +58,20 @@ describe('live site', () => {
     await listReady(page);
     await page.locator('.row-link').first().click();
     await page.waitForSelector('.job-actions');
-    expect(await page.locator('.facts dt').count()).toBeGreaterThan(4);
+    // A posting that says little has few facts: what it leaves out stands together in one line. Its place and pay are always there.
+    expect(await page.locator('.facts dt').allTextContents()).toEqual(expect.arrayContaining(['Location', 'Pay']));
     expect(await page.locator('.job-actions a.btn.solid').getAttribute('href')).toMatch(/^https:\/\//);
+    await clean();
+  });
+
+  it('the page of complaints says how many jobs list pay, and its link shows only those', async () => {
+    const { page, clean } = await open(browser, '/job-board-complaints/');
+    const said = await page.locator('.gripes li').first().textContent();
+    console.log(said);
+    expect(Number(/([\d,]+) today/.exec(said!)![1]!.replace(/,/g, ''))).toBeGreaterThan(10_000);
+    await page.getByRole('link', { name: 'See only jobs that list pay' }).click();
+    expect(await listReady(page)).toBeGreaterThan(0);
+    expect(await page.locator('#rows').textContent()).not.toContain('Pay not listed');
     await clean();
   });
 
