@@ -3,8 +3,8 @@ import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 import { postingHtml } from '../posting-text.ts';
-import { readPack } from './asked.ts';
-import { atsScan, canUnpack, closedStates, companyUrl, dataUrl, esc, extensionFills, fetchAgain, FLAG, formatPay, fromPack, inWords, OFFER, OFFER_LABELS, offersIn, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, packOf, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
+import { readJob } from './asked.ts';
+import { atsScan, canUnpack, closedStates, companyUrl, dataUrl, esc, extensionFills, fetchAgain, FLAG, formatPay, fromPack, inWords, OFFER, OFFER_LABELS, offersIn, siteOf, payTheOtherWay, SHIFT_LABELS, shiftsIn, jobType, levelSaid, whose, minutesToApply, moreLinks, postedLabel, safeUrl, shortPlace, WORKPLACE_LABELS, wpOf, type Job, type More } from '../shared.ts';
 import { logoBadge, TIME_NOTE } from '../render.ts';
 import type { TailorOutcome } from '../tailor.ts';
 import { contactAnswers } from '../answers.ts';
@@ -847,7 +847,7 @@ async function load() {
       root.innerHTML = `<h1>This browser is too old to show jobs</h1><p>Update it, or open this page in another browser.</p>`;
       return;
     }
-    const job = await readPack<Detail>(base, packOf(id), id);
+    const job = await readJob<Detail>(base, id);
     if (!job) {
       drawStep(null);
       const left = await whatLeft();

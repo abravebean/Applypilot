@@ -4,10 +4,12 @@
  */
 import { readCities, cityOfZip, type CityFile, type Spot } from '../near.ts';
 import { decodeIndex, fetchAgain, fromPack, LIST_FILES, packOf, readColumns, type Job } from '../shared.ts';
+import { wholeJob } from '../same-text.ts';
 import type { TypicalPay } from '../typical-pay.ts';
 
 /** What a job's own file adds to its row (build.ts `jobFile`). */
 export interface FullJob extends Job {
+  textOf?: string;
   locations?: string[];
   description: string;
   url: string;
@@ -110,13 +112,14 @@ export class JobSource {
 
   /** One job with its full text, or null when it is no longer listed. Asks for a file a few dozen jobs share. */
   async job(id: string): Promise<FullJob | null> {
-    const read = async (v: string) => {
+    const read = async (id: string, v: string) => {
       const res = await fetchAgain(`${this.base}${packOf(id)}${v && `?v=${v}`}`, { signal: AbortSignal.timeout(30_000) });
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`the job's file answered ${res.status}`);
       return fromPack<FullJob>(res, id);
     };
     // A copy kept on the way can be older than the list: ask for this version before calling a job closed.
-    return (await read('')) ?? read(this.version || String(this.now()));
+    const newest = () => this.version || String(this.now());
+    return wholeJob((await read(id, '')) ?? (await read(id, newest())), (other, fresh) => read(other, fresh ? newest() : ''));
   }
 }

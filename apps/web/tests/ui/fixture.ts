@@ -76,12 +76,12 @@ export function fixtureBoards(today: string): Array<{ seed: Seed; postings: Post
   ];
 }
 
-export async function buildFixtureSite(today = new Date().toISOString().slice(0, 10), env: Record<string, string> = {}): Promise<string> {
+export async function buildFixtureSite(today = new Date().toISOString().slice(0, 10), env: Record<string, string> = {}, more: ReturnType<typeof fixtureBoards> = []): Promise<string> {
   const state = await mkdtemp(join(tmpdir(), 'ui-state-'));
   const out = await mkdtemp(join(tmpdir(), 'ui-site-'));
   const store = new FileStore(state);
   await store.init();
-  for (const { seed, postings } of fixtureBoards(today)) {
+  for (const { seed, postings } of [...fixtureBoards(today), ...more]) {
     const { company, jobs } = indexPostings(seed, { postings }, null, today);
     await store.writeBoard({ key: `${seed.ats}:${seed.slug}`, seed, company, lastRead: today, since: daysAgo(today, 60).slice(0, 10), lastError: null, jobs });
   }

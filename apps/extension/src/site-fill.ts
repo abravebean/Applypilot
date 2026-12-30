@@ -1,6 +1,7 @@
 import type { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { normalizeJob } from '@applypilot/core/discovery/normalize-job.ts';
 import { extensionFills, fromPack, packOf, SITE_JOB_ID, type Job } from '@applypilot/web/src/shared.ts';
+import { wholeJob } from '@applypilot/web/src/same-text.ts';
 import { scoredJob } from './feed.ts';
 import { samePosting } from './fill-context.ts';
 import { INDEX_KEY, rawFromDetail, SITE, type Detail } from './index-feed.ts';
@@ -32,7 +33,8 @@ export async function pickFromSite(kv: KV, http: PoliteHttp, siteId: string, now
   if (!config) return fail('setup');
   let file: Job & Detail;
   try {
-    const found = await fromPack<Job & Detail>(await http.request(`${SITE}/${packOf(siteId)}`), siteId);
+    const read = async (id: string, fresh = false) => fromPack<Job & Detail>(await http.request(`${SITE}/${packOf(id)}${fresh ? `?v=${now.getTime()}` : ''}`), id);
+    const found = await wholeJob(await read(siteId), read);
     if (!found) return fail('unavailable');
     file = found;
   } catch {

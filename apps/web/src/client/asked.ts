@@ -1,4 +1,5 @@
-import { dataUrl, fetchAgain, fromPack } from '../shared.ts';
+import { wholeJob, type MayShare } from '../same-text.ts';
+import { dataUrl, fetchAgain, fromPack, packOf } from '../shared.ts';
 
 declare global {
   interface Window {
@@ -24,3 +25,11 @@ export async function readPack<T>(base: string, file: string, key: string): Prom
   };
   return (await read(await fetchAgain(base + file, {}, askedEarly))) ?? read(await fetchAgain(dataUrl(base, file)));
 }
+
+/** A job from its file, with its whole text also when that is kept under another job. */
+export const readJob = async <T extends MayShare>(base: string, id: string): Promise<T | null> =>
+  wholeJob(await readPack<T>(base, packOf(id), id), async (other, fresh) => {
+    if (!fresh) return readPack<T>(base, packOf(other), other);
+    const res = await fetchAgain(dataUrl(base, packOf(other)));
+    return res.ok ? fromPack<T>(res, other) : null;
+  });

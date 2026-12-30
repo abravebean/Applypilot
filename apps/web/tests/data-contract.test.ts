@@ -8,11 +8,17 @@ import { gunzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isAllowed, parseRobots } from '@applypilot/core/discovery/robots.ts';
 import { decodeIndex, encodeIndex, fromPack, packIndex, packOf, type IndexFile, type Job, type PackedIndex } from '../src/shared.ts';
+import { wholeJob } from '../src/same-text.ts';
 import { buildFixtureSite } from './ui/fixture.ts';
+
+/** One posting in five cities, its text long enough to be kept once (src/same-text.ts). */
+const CITIES = ['Boise, ID', 'Tulsa, OK', 'Fargo, ND', 'Reno, NV', 'Mobile, AL'];
+const STORY = Array.from({ length: 12 }, (_, i) => `Kitchen story ${i + 1}: a small team opened its doors and wanted fewer missed meals, so we sat down with them.`).join('\n');
+const KITCHENS: Parameters<typeof buildFixtureSite>[2] = [{ seed: { ats: 'lever', slug: 'kitchens', name: 'Kitchens' }, postings: CITIES.map((city, i) => ({ sourceJobId: `c${i}`, title: 'Line Cook', locations: [city], description: STORY, url: `https://jobs.lever.co/kitchens/c${i}`, postedAt: '2026-12-18T12:00:00Z' })) }];
 
 let out: string;
 beforeAll(async () => {
-  out = await buildFixtureSite('2026-12-20');
+  out = await buildFixtureSite('2026-12-20', {}, KITCHENS);
 });
 afterAll(() => rm(out, { recursive: true, force: true }));
 const json = async (path: string) => JSON.parse(await readFile(join(out, path), 'utf8'));
@@ -78,7 +84,7 @@ describe('data other programs read', () => {
       const zipped = await readFile(join(out, packOf(id)));
       const job = await fromPack<{ id: string; url: string }>(new Response(zipped), id);
       expect(job).toMatchObject({ id, url: expect.stringMatching(/^https:/) });
-      if (own.has(`${id}.json`)) expect(job).toEqual(await json(`d/${id}.json`));
+      if (own.has(`${id}.json`)) expect(job).toEqual({ ...(await json(`d/${id}.json`)), ...((job as { textOf?: string }).textOf ? { description: expect.any(String), textOf: expect.any(String) } : {}) });
       // Unzipped on the way by a server, and a job that has closed.
       expect(await fromPack(new Response(gunzipSync(zipped)), id)).toEqual(job);
       expect(await fromPack(new Response(zipped), `zzzz${id.slice(-3)}`)).toBeNull();
@@ -86,8 +92,23 @@ describe('data other programs read', () => {
     expect(await fromPack(new Response('{}'), 'constructor')).toBeNull();
   });
 
+  it('a text many jobs of an employer share is whole under one of them; the others keep its start and say where the rest is', async () => {
+    const rows = ((await json('data/index.json')) as IndexFile).jobs.filter((r) => r[1] === 'Line Cook');
+    type File = { id: string; description: string; textOf?: string };
+    const read = async (id: string) => fromPack<File>(new Response(await readFile(join(out, packOf(id)))), id);
+    const jobs = await Promise.all(rows.map(async ([id]) => (await read(id))!));
+    const kept = jobs.filter((j) => !j.textOf);
+    expect([jobs.length, kept.length, kept[0]!.description]).toEqual([5, 1, STORY]);
+    for (const j of jobs) {
+      if (j !== kept[0]) expect([j.textOf, j.description.length < 700, j.description.length > 300]).toEqual([kept[0]!.id, true, true]);
+      expect((await wholeJob(j, read))!.description).toBe(kept[0]!.description);
+      // The extension in the store reads no other job's file.
+      expect((await json(`d/${j.id}.json`)).description).toBe(kept[0]!.description);
+    }
+  });
+
   it('when the job files outgrow what GitHub Pages takes, the old extension’s oldest files give way, never the packs', async () => {
-    const small = await buildFixtureSite('2026-12-20', { JOB_FILES_MB: '0.06' });
+    const small = await buildFixtureSite('2026-12-20', { JOB_FILES_MB: '0.06' }, KITCHENS);
     try {
       const [all, kept] = await Promise.all([out, small].map(async (dir) => (await readdir(join(dir, 'd'))).sort()));
       const packs = (files: string[]) => files.filter((f) => f.endsWith('.gz'));

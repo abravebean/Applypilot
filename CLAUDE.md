@@ -23,7 +23,7 @@ the symbol and read that range, never the whole file.
 |---|---|---|
 | `packages/core` | Pure rules, no fs/db/env. Import as `@applypilot/core/<dir>/<file>.ts` | `ranking/` score, skills, blockers · `tailoring/` select, fit, validator, resume-pdf, tone · `discovery/` sources (greenhouse/lever/ashby), pay, catalog · `onboard/` parse-resume (+ headings, dates, entries), setup · `apply/` questions, approval, ledger, run-log, application-id |
 | `apps/crawler` | Nightly crawl into per-board JSON state | `crawl.ts`, `classify.ts` (field/level rules; place rules are in `core/config/places.ts`), `robots.ts`, `seeds.ts`, `store.ts`, `cli.ts` |
-| `apps/web` | Static site built from crawler state; resume match runs only in the browser | `mcp/` (the add-on for Claude, an MCP server people install from `/claude/`), `phone/` (the Fill bookmark for phones: the extension's filler with the answers inside, made on `/phone/`), `build.ts` (pages + legal text + esbuild of `client/*.ts`), `to-job.ts` (posting → listed job, in worker threads), `near.ts` (miles around a city), `company.ts` (company page facts), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
+| `apps/web` | Static site built from crawler state; resume match runs only in the browser | `mcp/` (the add-on for Claude, an MCP server people install from `/claude/`), `phone/` (the Fill bookmark for phones: the extension's filler with the answers inside, made on `/phone/`), `build.ts` (pages + legal text + esbuild of `client/*.ts`), `to-job.ts` (posting → listed job, in worker threads), `same-text.ts` (a text many jobs share, kept once), `near.ts` (miles around a city), `company.ts` (company page facts), `shared.ts`, `fit.ts`, `tailor.ts`, `export.ts`, `client/job.ts` |
 | `apps/extension` | Chrome MV3 (resume scan popup + form filler only; its page is just Fill setup; finding jobs is the website's job) | `src/popup/popup.ts`, `src/app/app.ts` (setup), `content/filler.ts` + `filler/`, `site-fill.ts` |
 | `apps/runner` | Local form filler: dry runs with evidence; submits only approved values | `engine.ts`, `batch.ts`, `cli.ts`; skill `verify-dry-run` |
 
@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- The job files outgrew their room three times and words were cut, though a fifth were copies. Weigh the whole site (`site-room`) and look for doubles before cutting. (#562)
 - The live check failed on a good site: it wanted more than 4 facts on whichever job came first, and that posting said little. A test on live data may only ask what is true of every job. (#561)
 - New tests printed PDFs with Chromium, which the Firefox and Safari runs don't install, and those run only after a merge. Start `site-ui.yml` on the branch when a test opens a browser itself. (#552)
 - 137 of 840 made-up resumes lost a fact, though 24 designs had tests: each design was tried with one person. Mix people, layouts and files (`resume-bank/sweep.ts`), and compare every box. (#550)
@@ -112,7 +113,6 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - A bachelor's was matched to "Bachelors" by the rule, yet the page stayed empty: lists you type in go another way. Draw 462 real forms as pages, run Fill, and read what the page holds. (#512)
 - Testers called the site "built with AI": pale blue, white cards, pills, emoji, Inter. Before adding a box, pill or emoji, ask if plain words on the page do the same. (#489)
 - "Finance" was fixed, yet "cybersecurity" and 10 more broad words kept the same gap. When one word is wrong, count every word like it, and read 100 of the jobs a fix adds. (#547)
-- "Costumer service" found 0 jobs with no "Did you mean": the nearest word was "costume". Type real slips and plurals ("nurses") on the live list, not only in tests. (#480)
 - 5 of 114 refusals to sponsor a visa were read as nothing said ("will not be sponsored for work authorization"). For a rule that looks for a "no", read the lines it left unread too. (#459)
 - 47 of 1,182 postings were said to need a degree though a lower line took experience instead: only one sentence was read. Read the whole posting for what undoes a demand. (#457)
 - Fill said "Yes" in a license number box, and "No" to "May you work here? We do not sponsor." Try rules on bare labels, and read every No they give on 462 real forms. (#499)

@@ -113,7 +113,7 @@ describe('live site', () => {
     expect(await result.first().textContent()).toMatch(/Ready: one page/);
     expect(await page.locator('#resume-pdf').count()).toBe(1);
     expect(await page.locator('#letter-pdf').count()).toBe(1); // the cover letter beside it
-    expect(requests.filter((u) => u.includes('/d/')).length).toBe(1); // only the opened job's file
+    expect([1, 2]).toContain(requests.filter((u) => u.includes('/d/')).length); // only the opened job's file, and the one its text is in
     await clean();
   });
 
