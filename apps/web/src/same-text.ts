@@ -1,5 +1,5 @@
 /**
- * An employer often lists one posting many times: a city each, a shift each. A fifth of all jobs carry another job's text
+ * An employer often lists one posting many times: a city each, a shift each. One in eight jobs carries another job's text
  * word for word, and the texts are most of what GitHub Pages is given (a site of about 1 GB). So the text is kept whole
  * under one of them, and the others hold its start and that job's id (`textOf`). `wholeJob` puts it back.
  */
