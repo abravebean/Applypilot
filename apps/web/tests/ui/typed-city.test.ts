@@ -103,6 +103,22 @@ describe('a city typed with the job', () => {
       await clean();
     });
 
+  it('"new york" is the city, though its words find the whole state', async () => {
+    const { page, clean } = await open(browser, '/about/');
+    await page.route('**/data/list.js?*', async (r) => {
+      const list = await (await r.fetch()).json();
+      const jobs = decodeIndex(list);
+      await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...like(jobs[0]!, 9, 'Dock Worker', 'Rochester, NY'), ...like(jobs[0]!, 6, 'Dock Worker', 'New York, NY')], list.day)) });
+    });
+    await page.goto(new URL('/', page.url()).href);
+    await listReady(page);
+    await page.fill('#q', 'dock worker new york');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => count(page), { timeout: 10_000 }).toBe(6);
+    expect(new URL(page.url()).searchParams.get('place')).toBe('New York, NY');
+    await clean();
+  });
+
   it('a search of nothing but filters doesn’t hide the next one', async () => {
     const { page, clean } = await open(browser, '/about/');
     await withGuards(page);

@@ -1229,7 +1229,9 @@ async function plainIfBetter() {
   if (p.within && !cities) await readCitiesOnce();
   if (f.q !== q) return;
   const n = countOf({ ...f, ...p });
-  if (n > current.length || (p.states?.length && n >= current.length * 0.9)) return usePlain();
+  // As words "new york" is found in the whole state's jobs, Rochester's first: more, but not what was asked.
+  const asCity = p.places?.includes('New York, NY') && n >= FEW;
+  if (n > current.length || asCity || (p.states?.length && n >= current.length * 0.9)) return usePlain();
   renderPlain();
 }
 /** A search sent before every job was in, or before any was: read again once the rest are, since its filters may find more only then. */
