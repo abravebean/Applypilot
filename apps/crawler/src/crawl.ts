@@ -540,11 +540,15 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
       });
       const save = async (indexed: ReturnType<typeof indexPostings>) =>
         opts.store.writeBoard({ ...base, company: indexed.company, lastRead: today, readAt: new Date(opts.now.getTime() + clock() - start).toISOString(), since: prev?.since ?? today, ...(read.siteId ? { siteId: read.siteId } : {}), lastError: null, jobs: indexed.jobs, closed: indexed.closed });
+      // Two workers can be at this board at once, one reading job pages and one asking what closed: their saves take turns.
+      let saving: Promise<unknown> = Promise.resolve();
       /** More job pages of a board whose list is already read: the same postings, now with more of their text. */
       const readMore = async (more: () => Promise<number>, what?: 'closed') => {
         const got = await more();
         if (!got) return;
-        await save(indexPostings(seed, read, await opts.store.readBoard(key), today));
+        const turn = saving.then(async () => save(indexPostings(seed, read, await opts.store.readBoard(key), today)));
+        saving = turn.catch(() => {});
+        await turn;
         const c = count(seed.ats);
         if (what !== 'closed') {
           c.pagesRead = (c.pagesRead ?? 0) + got;
@@ -612,7 +616,12 @@ export async function crawl(opts: CrawlOptions): Promise<CrawlReport> {
             queue.length = 0;
             return;
           }
-          await (next.more ? next.more() : readOne(next.seed));
+          try {
+            await (next.more ? next.more() : readOne(next.seed));
+          } catch (err) {
+            // One board's trouble never ends the crawl of all the others.
+            log(`  ${seedKey(next.seed)}: stopped (${networkErrorText(err)})`);
+          }
         }
       });
     }),

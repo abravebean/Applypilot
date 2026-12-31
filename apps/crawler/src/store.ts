@@ -14,8 +14,10 @@ import type { BoardState, Exclusions, IndexedJob, WasJob } from './types.ts';
 
 const safe = (key: string) => key.replace(/[^a-z0-9._-]/gi, '_');
 
+let writes = 0;
 async function writeAtomic(path: string, data: string) {
-  const tmp = `${path}.tmp`;
+  // A name of its own: two writes of one file at the same moment would rename each other's half away (Dec 30, 2026).
+  const tmp = `${path}.${++writes}.tmp`;
   await writeFile(tmp, data);
   await rename(tmp, path);
 }
