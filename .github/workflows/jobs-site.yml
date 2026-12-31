@@ -25,6 +25,8 @@ permissions:
 env:
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
   STATE: ${{ github.workspace }}/.crawl-state
+  # Where the job files live: r2 for Cloudflare R2 (DEPLOY.md), empty for GitHub Pages with everything else.
+  JOB_FILES_HOME: ''
 
 jobs:
   # Pushes that waited together: only the newest one builds. A crawl's build always runs.
@@ -216,6 +218,20 @@ jobs:
             exit 1
           fi
 
+      # With JOB_FILES_HOME set to r2 (top of this file), the job files go to Cloudflare R2 and not to GitHub Pages,
+      # which takes a site of 1 GB (apps/web/r2, DEPLOY.md).
+      - name: Set the job files apart for Cloudflare R2
+        if: env.JOB_FILES_HOME == 'r2'
+        run: |
+          node apps/web/r2/bundle.ts --from apps/web/dist/d --out "$RUNNER_TEMP/r2/bundles"
+          npx esbuild apps/web/r2/worker.ts --bundle --format=esm --outfile="$RUNNER_TEMP/r2/worker.js"
+          find apps/web/dist/d -name '*.gz' | head -1 | xargs -I{} basename {} .gz > "$RUNNER_TEMP/r2/sample"
+          find apps/web/dist/d -name '*.gz' -delete
+          du -sh apps/web/dist
+      - if: env.JOB_FILES_HOME == 'r2'
+        uses: actions/upload-artifact@v4
+        with: { name: job-files, path: '${{ runner.temp }}/r2', compression-level: 0, retention-days: 1, overwrite: true }
+
       - uses: actions/upload-pages-artifact@v3
         with: { path: apps/web/dist }
       - if: steps.build.outputs.reread == 'true'
@@ -248,13 +264,29 @@ jobs:
       url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: scripts }
+        with:
+          sparse-checkout: |
+            scripts
+            apps/web/r2
       - name: Is a newer version live, or ready to be?
         id: turn
         env:
           GH_TOKEN: ${{ github.token }}
           LIVE: ${{ vars.SITE_URL }}
         run: echo "go=$(bash scripts/publish-turn.sh)" >> "$GITHUB_OUTPUT"
+      # The job files first: if they can't go up, the pages that count on them don't either.
+      - if: steps.turn.outputs.go == 'true' && env.JOB_FILES_HOME == 'r2'
+        uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - if: steps.turn.outputs.go == 'true' && env.JOB_FILES_HOME == 'r2'
+        uses: actions/download-artifact@v4
+        with: { name: job-files, path: '${{ runner.temp }}/r2' }
+      - name: Put the job files in Cloudflare R2
+        if: steps.turn.outputs.go == 'true' && env.JOB_FILES_HOME == 'r2'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node apps/web/r2/publish.ts --bundles "$RUNNER_TEMP/r2/bundles" --worker "$RUNNER_TEMP/r2/worker.js" --site "$SITE_URL" --sample "$(cat "$RUNNER_TEMP/r2/sample")"
       # Pages sometimes answers "Deployment failed, try again later" (Dec 24 2026): try once more before giving up on the night.
       - id: first
         if: steps.turn.outputs.go == 'true'
