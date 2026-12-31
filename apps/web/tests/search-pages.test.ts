@@ -83,10 +83,12 @@ describe('the built site, as a search engine reads it', () => {
   it('every address in the sitemap is a page that exists, says it is itself, and may be indexed', () => {
     const index = read('sitemap.xml');
     const files = [...index.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!.replace(`${SITE}/`, ''));
-    expect(files).toEqual(['sitemap-pages.xml', 'sitemap-companies.xml', 'sitemap-jobs.xml']);
+    // Job pages are not in it: Google hears of those another way, and reads the rest sooner (tell-google.ts).
+    expect(files).toEqual(['sitemap-pages.xml', 'sitemap-companies.xml']);
+    expect(read('sitemap-companies.xml')).toContain('/companies/hope-health/');
     expect(read('robots.txt')).toContain(`Sitemap: ${SITE}/sitemap.xml`);
     let n = 0;
-    for (const f of files) {
+    for (const f of [...files, 'sitemap-jobs.xml']) {
       for (const [, loc] of read(f).matchAll(/<loc>([^<]+)<\/loc>/g)) {
         n++;
         expect(loc).not.toContain('?');

@@ -25,7 +25,7 @@ function world(pages: Record<string, string>, google: () => Response = () => new
 }
 
 describe('telling Google about job pages', () => {
-  it('says closed jobs first, then the newest, and leaves old postings to the sitemap', () => {
+  it('says closed jobs first, then the newest, and leaves old postings out', () => {
     const listed = [{ url: url('a'), posted: '2026-12-20' }, { url: url('b'), posted: '2026-12-26' }, { url: url('old'), posted: '2026-10-01' }, { url: url('known'), posted: '2026-12-26' }];
     expect(toTell(listed, { [url('known')]: '2026-12-25', [url('gone')]: '2026-12-25' }, '2026-12-26')).toEqual([
       { url: url('gone'), type: 'URL_DELETED' },
@@ -73,7 +73,7 @@ describe('telling Google about job pages', () => {
     expect(await stop(500)).toMatchObject({ broken: true });
   });
 
-  it("reads the job pages from the site's own sitemap", async () => {
+  it("reads the job pages from the site's own list of them", async () => {
     const files = sitemapFiles(SITE, { pages: [{ path: '/' }], jobs: [{ path: '/j/a/', lastmod: '2026-12-26' }, { path: "/j/b&c'/", lastmod: '2026-12-25' }] }, '2026-12-26');
     const get = async (u: string) => new Response(files.get(new URL(u).pathname.slice(1)) ?? '', { status: files.has(new URL(u).pathname.slice(1)) ? 200 : 404 });
     expect(await liveJobs(SITE, get)).toEqual([{ url: url('a'), posted: '2026-12-26' }, { url: url("b&c'"), posted: '2026-12-25' }]);

@@ -1,6 +1,6 @@
 /**
  * Tells Google which job pages are new and which are gone, right after the site is published (jobs-site.yml), through
- * its Indexing API, which is meant for job pages. The sitemap still lists every page; this only gets the newest read sooner.
+ * its Indexing API, which is meant for job pages. The sitemap leaves job pages out (build.ts says why); they are in sitemap-jobs.xml, which this reads.
  *
  * Google takes 200 addresses a day, fewer than the job pages that come and go, so: jobs Google was told about and that
  * have closed go first (people shouldn't land on them), then the newest jobs. What is sent is read from the live site,
@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 
 /** Google's daily limit for a project. More accounts to get around it would lose us the API. */
 export const A_DAY = 200;
-/** Older postings are left to the sitemap. */
+/** Older postings aren't told. */
 const NEWEST_DAYS = 14;
 const PUBLISH_URL = 'https://indexing.googleapis.com/v3/urlNotifications:publish';
 
@@ -185,9 +185,8 @@ export async function liveJobs(site: string, get: Fetch, at = Date.now()): Promi
     if (!res.ok) throw new Error(`${url} answered ${res.status}`);
     return res.text();
   };
-  const files = [...(await read(`${site}/sitemap.xml`)).matchAll(/<loc>([^<]*\/sitemap-jobs[^<]*\.xml)<\/loc>/g)].map((m) => unxml(m[1]!));
-  const listed = (await Promise.all(files.map(read))).flatMap(readSitemap).filter((l) => l.url.startsWith(`${site}/j/`));
-  if (!listed.length) throw new Error('The live sitemap lists no job pages.');
+  const listed = readSitemap(await read(`${site}/sitemap-jobs.xml`)).filter((l) => l.url.startsWith(`${site}/j/`));
+  if (!listed.length) throw new Error('The live list of job pages is empty: no job pages.');
   return listed;
 }
 
@@ -207,7 +206,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const at = process.argv.indexOf('--state');
   const dir = at > 0 ? process.argv[at + 1]! : '.told-google';
   if (!provider || !account || !askUrl || !askToken || !site) {
-    console.log('Not set up here: Google finds new jobs through the sitemap only. Set-up: DEPLOY.md.');
+    console.log('Not set up here: Google hears of no new jobs. Set-up: DEPLOY.md.');
   } else {
     try {
       const file = join(dir, 'told.json');

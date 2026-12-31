@@ -659,7 +659,7 @@ write(
 // not indexed). Google's job listings read the JobPosting data; nothing here is invented: no date, no page.
 const searchTypes = (j: Job) => (jobType(j) ? kindsOf(j).map((k) => ({ full: 'FULL_TIME', part: 'PART_TIME', contract: 'CONTRACTOR', intern: 'INTERN' })[k]) : []);
 /** Companies with a page search engines can read: those with a few jobs here, the biggest first. The rest keep the page built in the browser. */
-const COMPANY_PAGES = { most: 8000, jobs: 3 };
+const COMPANY_PAGES = { most: 8000, jobs: 3, /** Fewer jobs than this: a page, but not in the sitemap. */ listed: 10 };
 const companyPages = companySlugs(
   allFacts
     .filter((c) => c.jobs >= COMPANY_PAGES.jobs && c.name !== NO_NAME)
@@ -727,9 +727,9 @@ for (const l of pages) {
   const title = landingTitle(l);
   const rows = rowsHtml(sortJobs(l.jobs, { ...f, sort: 'new' }, today));
   const parent = l.place ? pages.find((x) => x.role === l.role && x.theme === l.theme && !x.place) : undefined;
-  const cities = l.place ? [] : pages.filter((x) => x.role === l.role && x.theme === l.theme && x.place).slice(0, 30);
+  const cities = l.place ? [] : pages.filter((x) => x.role === l.role && x.theme === l.theme && x.place).slice(0, 100);
   // In a city: its other pages, so "Jobs in Dallas" leads to its nurse jobs and its part-time ones.
-  const here = l.place ? (pagesIn.get(l.place) ?? []).filter((x) => x !== l).slice(0, 20) : [];
+  const here = l.place ? (pagesIn.get(l.place) ?? []).filter((x) => x !== l).slice(0, 40) : [];
   const companiesHere = new Set(l.jobs.map((j) => j.company)).size;
   write(
     l.path.slice(1, -1),
@@ -1312,15 +1312,20 @@ writeFileSync(
 if (SITE_URL) {
   // A job's page last changed the day it was posted; the lists and counts on every other page are from today.
   const now = (paths: string[]) => paths.map((path) => ({ path, lastmod: today }));
+  const jobCount = new Map(allFacts.map((c) => [c.name, c.jobs]));
+  // Asked for fewer pages, Google reads the useful ones sooner: in its first week it left 18,000 of ours unread, and none of
+  // the 9,000 job pages was shown once. So the list names searches ("Teacher jobs in Kansas City") and the bigger companies.
+  // Job pages have a list of their own, which Google hears of through tell-google.ts.
   const files = sitemapFiles(
     SITE_URL,
     {
       pages: now(['/', '/companies/', '/about/', '/privacy/', '/feedback/', '/terms/', '/bot/', '/resume/', '/lab/', '/phone/', '/browse/', '/states/', '/es/', '/jobs/', '/app/', ...[...starters].filter(([, list]) => list.length).map(([key]) => `/${key}/`), ...help.map((h) => h.path), ...statePgs.map((x) => x.path), ...pages.map((l) => l.path)]),
-      companies: now([...companyPages.keys()].map(companyPath)),
-      jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: jobOf.get(j.id)!.posted || today })),
+      companies: now([...companyPages.keys()].filter((name) => jobCount.get(name)! >= COMPANY_PAGES.listed).map(companyPath)),
     },
     today,
   );
+  const jobList = sitemapFiles(SITE_URL, { jobs: staticJobs.map((j) => ({ path: `/j/${j.id}/`, lastmod: jobOf.get(j.id)!.posted || today })) }, today);
+  for (const [file, text] of jobList) if (file !== 'sitemap.xml') files.set(file, text);
   for (const [file, text] of files) writeFileSync(join(out, file), text);
 }
 // The daily reminder for saved searches: a real file, because an iPhone offers to add one to its calendar only then.

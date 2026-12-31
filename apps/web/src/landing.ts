@@ -138,7 +138,7 @@ const oneChain = (jobs: Job[]) => jobs.length >= 100 && new Set(jobs.map((j) => 
  * and each such role's cities with at least `minPlace` jobs, at most `maxPages` pages in all.
  */
 export function landings(all: Job[], opts: { minRole?: number; minPlace?: number; maxRoles?: number; maxPages?: number; reserved?: string[] } = {}): Landing[] {
-  const { minRole = 10, minPlace = 5, maxRoles = 200, maxPages = 800 } = opts;
+  const { minRole = 10, minPlace = 5, maxRoles = 200, maxPages = 3000 } = opts;
   const byRole = new Map<string, Job[]>();
   for (const j of all) {
     if (j.country === 'intl') continue;
