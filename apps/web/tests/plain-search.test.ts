@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSure, readPlain, isAnyJob } from '../src/plain-search.ts';
+import { bareTown, isSure, readPlain, isAnyJob, withoutFiller } from '../src/plain-search.ts';
 
 const PLACES = ['New York, NY', 'Austin, TX', 'Portland, OR', 'Portland, ME', 'San Francisco, CA', 'Kansas City, MO'];
 const read = (t: string) => readPlain(t, PLACES);
@@ -7,16 +7,16 @@ const read = (t: string) => readPlain(t, PLACES);
 describe('a sentence typed in the search box', () => {
   it.each([
     ['remote nurse jobs in Texas over $80k', { q: 'nurse', workplaces: ['remote'], states: ['TX'], payMin: 80_000 }],
-    ['I want a part-time cashier job in Austin', { q: 'cashier', kinds: ['part'], places: ['Austin, TX'] }],
-    ['software engineer in Portland, ME', { q: 'software engineer', places: ['Portland, ME'] }],
-    ['software engineer in Portland', { q: 'software engineer', places: ['Portland, OR'] }],
+    ['I want a part-time cashier job in Austin', { q: 'cashier', kinds: ['part'], places: ['Austin, TX'], within: 25 }],
+    ['software engineer in Portland, ME', { q: 'software engineer', places: ['Portland, ME'], within: 25 }],
+    ['software engineer in Portland', { q: 'software engineer', places: ['Portland, OR'], within: 25 }],
     ['remote nurse jobs with salary listed', { q: 'nurse', workplaces: ['remote'], payMin: 1 }],
     ['cook jobs that list pay', { q: 'cook', payMin: 1 }],
     ['entry level data analyst paying at least $70,000', { q: 'data analyst', levels: ['entry'], payMin: 60_000 }],
     ['warehouse jobs over $25 an hour', { q: 'warehouse', payMin: 40_000 }],
     ['welder jobs in West Virginia', { q: 'welder', states: ['WV'] }],
     ['teacher jobs in TX posted this week', { q: 'teacher', states: ['TX'], posted: '7' }],
-    ['accountant in NYC', { q: 'accountant', places: ['New York, NY'] }],
+    ['accountant in NYC', { q: 'accountant', places: ['New York, NY'], within: 25 }],
     ['work from home customer service', { q: 'customer service', workplaces: ['remote'] }],
     ['analyst in Washington DC', { q: 'analyst', states: ['DC'] }],
     ['jobs with no degree in Ohio', { q: '', noDegree: true, states: ['OH'] }],
@@ -89,4 +89,39 @@ it('what someone does not want is never what they get', () => {
 it('“anything” is every job, and a job that starts with the word is a job', () => {
   for (const t of ['anything', 'Any job', 'any', 'idk', 'I don’t know', 'not sure', 'whatever', 'all jobs', 'cualquier trabajo']) expect([t, isAnyJob(t)]).toEqual([t, true]);
   for (const t of ['nurse', 'work from home', 'allergy nurse', 'job coach', 'anesthesiologist', 'any nurse job']) expect([t, isAnyJob(t)]).toEqual([t, false]);
+});
+
+describe('a city typed with no "in" or "near"', () => {
+  const places = ['Atlanta, GA', 'Houston, TX', 'Phoenix, AZ', 'Mobile, AL', 'Boston, MA', 'West Palm Beach, FL', 'Palm Beach, FL', 'New York, NY', 'Dallas, TX', 'Aurora, CO', 'Aurora, IL', 'St. Louis, MO', 'Cook, MN'];
+  const read = (t: string) => readPlain(t, places, ({ place, coded }) => coded || !/^(?:Mobile|Cook)/.test(place));
+  it.each([
+    ['security guard atlanta', { q: 'security guard', places: ['Atlanta, GA'], within: 25 }],
+    ['Cashier Houston TX', { q: 'Cashier', places: ['Houston, TX'], within: 25 }],
+    ['nurse phoenix, az', { q: 'nurse', places: ['Phoenix, AZ'], within: 25 }],
+    ['nurse aurora il', { q: 'nurse', places: ['Aurora, IL'], within: 25 }],
+    ['nurse mobile al', { q: 'nurse', places: ['Mobile, AL'], within: 25 }],
+    ['server west palm beach', { q: 'server', places: ['West Palm Beach, FL'], within: 25 }],
+    ['welder st. louis', { q: 'welder', places: ['St. Louis, MO'], within: 25 }],
+    ['part time jobs dallas', { q: '', kinds: ['part'], places: ['Dallas, TX'], within: 25 }],
+    ['nurse dallas full time', { q: 'nurse', kinds: ['full'], places: ['Dallas, TX'], within: 25 }],
+    ['atlanta warehouse jobs', { q: 'warehouse', places: ['Atlanta, GA'], within: 25 }],
+    ['dallas jobs', { q: '', places: ['Dallas, TX'], within: 25 }],
+    ['barista nyc', { q: 'barista', places: ['New York, NY'], within: 25 }],
+  ])('%s', (t, want) => expect(read(t)).toEqual(want));
+  it.each(['react native mobile', 'line cook', 'mobile developer', 'University of Phoenix', 'City of Dallas', 'nurse', ''])('leaves "%s" as typed', (t) => expect(read(t)).toBeNull());
+  it('a state is not taken for its city, and nothing is read without a way to tell', () => {
+    expect(read('accountant new york')).toEqual({ q: 'accountant', states: ['NY'] });
+    expect(readPlain('security guard atlanta', places)).toBeNull();
+    expect(bareTown('🚀', places)).toBeNull();
+  });
+  it('a city before other words may be a company: offered, not used', () => {
+    expect(isSure('Boston Scientific', read('Boston Scientific')!)).toBe(false);
+    expect(isSure('security guard atlanta', read('security guard atlanta')!)).toBe(true);
+    expect(isSure('dallas', read('dallas')!)).toBe(true);
+  });
+});
+
+it('the words of a sentence that say what is wanted', () => {
+  const cases = [['jobs that pay weekly', 'pay weekly'], ['jobs where you can bring your dog', 'bring your dog'], ['I want a job with animals', 'animals'], ['nurse', 'nurse'], ['jobs for me', '']];
+  for (const [t, want] of cases) expect([t, withoutFiller(t!)]).toEqual([t, want]);
 });

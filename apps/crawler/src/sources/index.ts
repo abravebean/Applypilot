@@ -810,14 +810,17 @@ export function parseHireology(data: HireologyPage): BoardRead {
   return { company: names.size === 1 ? postings[0]!.company : undefined, postings };
 }
 
+const HIREOLOGY_MAX_PAGES = 20;
 async function hireology(seed: Seed, { http }: ReadContext): Promise<BoardRead> {
   const all: NonNullable<HireologyPage['data']> = [];
-  for (let page = 1; page <= 5; page++) {
+  let more = true;
+  for (let page = 1; more && page <= HIREOLOGY_MAX_PAGES; page++) {
     const d = await http.json<HireologyPage>(`https://api.hireology.com/v2/public/careers/${encodeURIComponent(seed.slug)}?page_size=100&page=${page}`);
     all.push(...(d.data ?? []));
-    if (!d.data?.length || all.length >= (d.count ?? 0)) break;
+    more = Boolean(d.data?.length) && all.length < (d.count ?? 0);
   }
-  return parseHireology({ data: all });
+  // Jobs past the last page read are not closed ones.
+  return { ...parseHireology({ data: all }), ...(more ? { truncated: true } : {}) };
 }
 
 interface PaylocityList {
@@ -874,6 +877,9 @@ export function parsePaylocityJob(html: string): Partial<Posting> {
   return parseJobPage(html, htmlToText(shown).trim());
 }
 
+/** What a board still lists but is too old to show. */
+const agedOut = (all: Posting[], cutoff: string) => all.filter((p) => p.postedAt && p.postedAt < cutoff).map((p) => p.sourceJobId);
+
 async function paylocity(seed: Seed, context: ReadContext): Promise<BoardRead> {
   const url = `https://recruiting.paylocity.com/recruiting/jobs/All/${encodeURIComponent(seed.slug)}`;
   let html: string;
@@ -888,9 +894,10 @@ async function paylocity(seed: Seed, context: ReadContext): Promise<BoardRead> {
   if (!read) throw new HttpError(404, url, 'not a Paylocity careers page');
   const cutoff = new Date(context.now.getTime() - MAX_AGE_DAYS * 86_400_000).toISOString();
   // Newest first, and none for listings too old to show, which are not kept either.
+  const tooOld = agedOut(read.postings, cutoff);
   read.postings = read.postings.filter((p) => !p.postedAt || p.postedAt >= cutoff).sort((a, b) => (b.postedAt ?? '').localeCompare(a.postedAt ?? ''));
   await readJobPages(seed, read.postings, context, parsePaylocityJob);
-  return read;
+  return { ...read, tooOld };
 }
 
 const ORACLE_PAGE = 200;
@@ -1085,7 +1092,8 @@ async function oracle(seed: Seed, context: ReadContext): Promise<BoardRead> {
     postings.push(...page.postings);
   }
   const recent = postings.filter((p) => !p.postedAt || p.postedAt >= cutoff);
-  if (!recent.length) return { postings: [] };
+  const tooOld = agedOut(postings, cutoff);
+  if (!recent.length) return { postings: [], tooOld };
 
   // A board saved before its employer was known carries the address's code as its name ("Abcd.Fa.Us2").
   const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1104,7 +1112,7 @@ async function oracle(seed: Seed, context: ReadContext): Promise<BoardRead> {
   }
   const api = (p: Posting) => oracleDetail(seed.slug, site, p.sourceJobId);
   await readPages(seed, recent, context, api, async (url) => parseOracleJob(await http.json<OracleDetail>(url)));
-  if (!truncated) return { company, postings: recent };
+  if (!truncated) return { company, postings: recent, tooOld };
 
   // Past the last page read, a job may still be open or be filled: in December 2026 over half of 143 asked about were
   // filled, and would have stayed on the site for ten days.
@@ -1131,7 +1139,7 @@ async function oracle(seed: Seed, context: ReadContext): Promise<BoardRead> {
     return some.length;
   };
   if (missing.length && (await context.allowed?.(pageOf(missing[0]!))) !== false) context.later?.(ask, 'closed');
-  return { company, postings: recent, truncated, gone };
+  return { company, postings: recent, truncated, gone, tooOld };
 }
 
 interface IsolvedList {
@@ -1259,7 +1267,7 @@ async function isolved(seed: Seed, context: ReadContext): Promise<BoardRead> {
   // Job numbers count up, so the highest is the newest.
   await readJobPages(seed, [...postings].sort((a, b) => Number(b.sourceJobId) - Number(a.sourceJobId)), context);
   // The list stops at 300 jobs.
-  return { ...(company ? { company } : {}), siteId, postings, ...(Number(data.data?.jobCount) > all.length ? { truncated: true } : {}) };
+  return { ...(company ? { company } : {}), siteId, postings, tooOld: agedOut(all, cutoff), ...(Number(data.data?.jobCount) > all.length ? { truncated: true } : {}) };
 }
 
 /** Codes are written out: as the last part of a place, "CA" would read as California, "DE" as Delaware and "IN" as Indiana. */

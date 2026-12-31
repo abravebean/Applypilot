@@ -133,7 +133,8 @@ export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): P
   if (applied) return { ...base, appliedAt: applied.appliedAt, resume: null, coverLetter: null };
   let resume: PayloadFile | null = null;
   let coverLetter: Extract<FillPayload, { ok: true }>['coverLetter'] = null;
-  if (job) {
+  // A job picked long ago has lost its text: no resume can be fitted to it until it is opened from the site again.
+  if (job?.descriptionText) {
     const r = await tailorJob(kv, config, job.id);
     if (r.ok && r.pdf) {
       const name = config.profile.display_name;

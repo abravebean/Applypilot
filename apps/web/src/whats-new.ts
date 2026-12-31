@@ -5,6 +5,13 @@
 export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
 export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
+    day: '2026-12-31',
+    things: [
+      { title: 'Type a job and a city', text: '“Security guard Atlanta” now finds jobs in the towns around it too, not only in Atlanta.', link: '?q=security+guard&place=Atlanta%2C+GA&within=25' },
+      { title: 'Shorter list on phones', text: 'More jobs fit on the screen.' },
+    ],
+  },
+  {
     day: '2026-12-30',
     things: [
       { title: 'Only jobs that list pay', text: 'Under Pay, pick “Any pay, if it’s listed” to leave out every job that doesn’t say.', link: '?pay=1' },

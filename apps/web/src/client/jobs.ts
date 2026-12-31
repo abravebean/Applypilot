@@ -5,7 +5,7 @@ import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
 import { cityKey, cityOfZip, MILES, NEARBY, readCities, spotOf, zipIn, type CityFile } from '../near.ts';
-import { isAnyJob, isSure, readNearMe, readPlain } from '../plain-search.ts';
+import { type BareTown, withoutFiller, isAnyJob, isSure, readNearMe, readPlain } from '../plain-search.ts';
 import { bigEmployer, FEDERAL_GOVERNMENT } from '../elsewhere.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
@@ -263,6 +263,7 @@ function chip(label: string, clear: () => void) {
   return b;
 }
 
+const POSTED_LABELS = { '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' };
 function renderChips() {
   chipsEl.replaceChildren();
   active = [];
@@ -277,7 +278,7 @@ function renderChips() {
   if (f.orRemote && (f.places.length || f.states.length)) chipsEl.append(chip('Or remote', () => (f.orRemote = false)));
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
-  if (f.posted) chipsEl.append(chip({ '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[f.posted], () => (f.posted = '')));
+  if (f.posted) chipsEl.append(chip(POSTED_LABELS[f.posted], () => (f.posted = '')));
   if (f.payMin) chipsEl.append(chip(f.payMin === PAY_LISTED ? 'Lists pay' : `$${f.payMin / 1000}k+${f.payUnknown ? ' or not listed' : ''}`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noExperience) chipsEl.append(chip('No experience required', () => (f.noExperience = false)));
@@ -398,6 +399,8 @@ let folded = foldRepeats([]);
 const opened = new Set<string>();
 let lastCounts: ReturnType<typeof facetCounts> | null = null;
 let knownPlaces: string[] = [];
+/** How many jobs each of them has. */
+let jobsIn: ReadonlyMap<string, number> = new Map();
 
 /** Nothing found: the filters that hide the most jobs, each a button that takes that one off, with what it would show. */
 function waysOut(): Array<{ i: number; label: string; n: number }> {
@@ -585,8 +588,15 @@ const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery
 /** A short name for a saved search, from what it filters on. */
 function searchName(g = f) {
   const f = g;
-  const parts = [f.q && `“${f.q}”`, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', ...(f.offers ?? []).map((x) => OFFER_LABELS[x]), f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin === PAY_LISTED ? 'Lists pay' : f.payMin ? `$${f.payMin / 1000}k+` : ''].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, f.company, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', ...(f.offers ?? []).map((x) => OFFER_LABELS[x]), f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin === PAY_LISTED ? 'Lists pay' : f.payMin ? `$${f.payMin / 1000}k+` : '', ...f.kinds.map((x) => KIND_LABELS[x]), ...f.terms.map((x) => TERM_LABELS[x]), f.posted && POSTED_LABELS[f.posted], f.visa === 'ok' ? 'Hide “won’t sponsor”' : f.visa && 'Sponsors visas', f.degree && DEGREE_LABELS[f.degree], f.orRemote && 'Or remote'].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
+}
+/** The name for one more saved search: long ones can be cut to the same words, so a second gets a number. */
+function newSearchName(taken: string[]): string {
+  const name = searchName();
+  let x = name;
+  for (let n = 2; taken.includes(x); n++) x = `${name} (${n})`;
+  return x;
 }
 /** A minimum pay leaves out jobs that don't say what they pay, which is about half of them: say how many, and offer them. */
 const payNoteEl = $<HTMLElement>('#pay-note');
@@ -754,7 +764,7 @@ quickEl.addEventListener('click', (e) => {
     hiddenRoles = new Set();
   } else if (id === 'save') {
     const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
-    setSearches([asOpened({ name: searchName(), query: filtersToQuery(f) }), ...all]);
+    setSearches([asOpened({ name: newSearchName(all.map((s) => s.name)), query: filtersToQuery(f) }), ...all]);
     renderSearches();
     return;
   }
@@ -988,11 +998,12 @@ let readFrom: { typed: string; list: string; before: Filters } | null = null;
 /** The filters the last search's own words set. They belong to that search: "entry level analyst", then "nurse", is not asking for entry-level nurses. */
 let fromWords = resumed || location.search === getLastSearch() ? getSearchWords() : null;
 /** `g` without what an earlier search's words set, unless the person has changed it since. */
-function withoutLastWords(g: Filters): Filters {
+function withoutLastWords(g: Filters, forget = true): Filters {
   if (!fromWords) return g;
   const out: Record<string, unknown> = { ...g };
   const before = fromWords.before as Record<string, unknown>;
   for (const [k, v] of Object.entries(fromWords.set)) if (k !== 'q' && JSON.stringify(out[k]) === JSON.stringify(v)) out[k] = before[k];
+  if (!forget) return out as unknown as Filters;
   fromWords = null;
   saveSearchWords(null);
   return out as unknown as Filters;
@@ -1019,7 +1030,33 @@ async function offerRespell(q: string) {
 }
 /** A search someone asked to keep as its words, after its filters were used. */
 let asWords = '';
-const plainNow = () => (f.q && !f.exact ? readPlain(f.q, knownPlaces) : null);
+const plainNow = () => (f.q && !f.exact ? readPlain(f.q, knownPlaces, isTown) : null);
+/** For a city typed in a search: how many titles use its name, and how many jobs are at companies whose name starts with it. */
+const townWords = new Map<string, { titles: number; companies: number }>();
+/** "Nurse mobile", "line cook" and "enterprise" name a city too, but far more titles use the word for the work. With its state typed there is less doubt. */
+function isTown({ place, coded, rest }: BareTown): boolean {
+  const said = townWords.get(place);
+  // "Corning" alone is the company as much as the city: the words find both.
+  return Boolean(said) && (jobsIn.get(place) ?? 0) * (coded ? 10 : 1) > said!.titles + (rest ? 0 : said!.companies);
+}
+/** Counts what `isTown` needs for the city in a search, if there is one. In steps: it looks at every title. */
+async function learnTown(q: string) {
+  let place = '';
+  readPlain(q, knownPlaces, (t) => ((place = t.place), false));
+  if (!place || townWords.has(place)) return;
+  const name = place.slice(0, -4).toLowerCase();
+  const word = new RegExp(`\\b${name.replace(/[^a-z0-9 ]/g, '.')}\\b`, 'i');
+  const list = jobs;
+  const said = { titles: 0, companies: 0 };
+  for (let from = 0; from < list.length; from += STEP) {
+    await breatheIfDue();
+    for (const j of list.slice(from, from + STEP)) {
+      if (word.test(j.title)) said.titles++;
+      if (j.company.toLowerCase().startsWith(name)) said.companies++;
+    }
+  }
+  if (list === jobs) townWords.set(place, said);
+}
 /** "Warehouse jobs near me", with no place chosen: the words don't say where, and the page never asks the browser. */
 const nearMe = () => (f.q && !f.exact && !f.places.length && !f.states.length ? readNearMe(f.q, knownPlaces) : null);
 function renderPlain() {
@@ -1048,7 +1085,7 @@ function renderPlain() {
     ...(p.places ?? []).map((x) => (p.within ? `Within ${p.within} miles of ${x}` : x)),
     ...(p.states ?? []).map((x) => STATE_NAMES[x] ?? x),
     p.payMin && `$${p.payMin / 1000}k+`,
-    p.posted && { '1': 'Past 24h', '3': 'Past 3 days', '7': 'Past week', '30': 'Past month' }[p.posted],
+    p.posted && POSTED_LABELS[p.posted],
     p.visa && 'Sponsors visas',
     p.noDegree && 'No degree needed',
     p.noExperience && 'No experience required',
@@ -1106,12 +1143,30 @@ async function plainIfBetter() {
     } else plainEl.querySelector<HTMLInputElement>('#near-me-in')?.focus();
     return;
   }
+  await learnTown(q);
+  if (f.q !== q) return;
   const p = plainNow();
-  if (!p || q === asWords) return;
+  if (!p || q === asWords) {
+    // "Jobs that pay weekly" is in no title; "pay weekly" is.
+    const bare = !current.length && !f.exact ? withoutFiller(q) : '';
+    if (bare && bare !== q && countOf({ ...f, q: bare })) {
+      f = { ...f, q: bare };
+      apply(true);
+    } else renderPlain();
+    return;
+  }
   if (!current.length) return usePlain();
   if (!isSure(q, p)) return;
   if (p.within && !cities) await readCitiesOnce();
-  if (f.q === q && countOf({ ...f, ...p }) > current.length) usePlain();
+  if (f.q === q && countOf({ ...f, ...p }) > current.length) return usePlain();
+  renderPlain();
+}
+/** A search sent while only the newest jobs were in: read again once the rest are, since its filters may find more only then. */
+let sentEarly = '';
+async function readAgain() {
+  if (!sentEarly || f.q !== sentEarly || pageNo) return;
+  sentEarly = '';
+  await plainIfBetter();
 }
 plainEl.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1285,6 +1340,8 @@ async function learnJobs() {
       perField.set(j.field, (perField.get(j.field) ?? 0) + 1);
     }
   }
+  jobsIn = n;
+  townWords.clear();
   knownPlaces = [...n.keys()].sort((a, b) => n.get(b)! - n.get(a)! || (a < b ? -1 : 1));
   // The 300 busiest cities are suggested; any other city still works when typed.
   document.getElementById('city-list')!.innerHTML = knownPlaces.slice(0, 300).map((p) => `<option value="${esc(p)}"></option>`).join('');
@@ -1322,6 +1379,7 @@ async function addOlder() {
     if (isStartView()) await makeStartView();
   }
   apply(false);
+  await readAgain();
   if (all) void readyAll();
   if (page) {
     pageNo = page;
@@ -1401,7 +1459,11 @@ async function load() {
   startNear = false;
   apply(!touched && Boolean(resumed));
   // A link with a sentence in it ("?q=warehouse near Dallas") does what Enter does with the same words.
-  if (!touched && !resumed && !current.length) usePlain(false);
+  if (!touched && !resumed && !current.length) {
+    await learnTown(f.q);
+    usePlain(false);
+  }
+  if (touched) await readAgain();
   renderSearches();
   if (fromReminder && !touched) openReminder();
   if (page || (!touched && startPage)) {
@@ -1589,11 +1651,16 @@ form.addEventListener('submit', (e) => {
   f = readSearch();
   if (isAnyJob(f.q)) f = { ...f, q: '' };
   apply(true);
-  if (!current.length && fromWords && f.q !== fromWords.q) {
-    f = withoutLastWords(f);
-    apply(true);
+  // "Full time", then "internship": what the last search left on hides nearly all of this one.
+  if (fromWords && f.q !== fromWords.q && current.length <= FEW * 2) {
+    const free = withoutLastWords(f, false);
+    if (!current.length || countOf(free) > current.length * 20) {
+      f = withoutLastWords(f);
+      apply(true);
+    }
   }
   // A sentence whose words find nothing, or less than the filters it plainly names, is read as filters.
+  sentEarly = allIn() ? '' : f.q;
   if (loaded && !newestIn) void plainIfBetter().then(() => f.q && askState());
 });
 qEl.addEventListener('input', () => {

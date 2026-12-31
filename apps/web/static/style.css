@@ -984,6 +984,8 @@ details.report[open] { display: block; flex: 1 1 100%; }
   /* A long title takes a second line rather than losing its end. */
   /* The job page says the date isn't listed; here the title needs the room. */
   .c-posted.undated:not(:has(.mark)) { display: none; }
+  /* The title says what kind of work it is: a line less on every row. */
+  .row .sub .cat { display: none; }
   .row .title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 }
 

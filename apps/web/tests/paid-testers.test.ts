@@ -30,9 +30,9 @@ describe('a search for a kind of work', () => {
 describe('a city with its state in full', () => {
   const places = ['Columbus, OH', 'Columbus, GA', 'New York, NY', 'Kansas City, MO'];
   it.each([
-    ['Finance Jobs in Columbus, Ohio', { q: 'Finance', places: ['Columbus, OH'] }],
-    ['finance columbus ohio', { q: 'finance', places: ['Columbus, OH'] }],
-    ['New York, New York nurse', { q: 'nurse', places: ['New York, NY'] }],
+    ['Finance Jobs in Columbus, Ohio', { q: 'Finance', places: ['Columbus, OH'], within: 25 }],
+    ['finance columbus ohio', { q: 'finance', places: ['Columbus, OH'], within: 25 }],
+    ['New York, New York nurse', { q: 'nurse', places: ['New York, NY'], within: 25 }],
     ['jobs near Kansas City, Missouri', { q: '', places: ['Kansas City, MO'], within: 25 }],
     ['warehouse Ohio', { q: 'warehouse', states: ['OH'] }],
   ])('%s', (q, want) => expect(readPlain(q, places)).toEqual(want));

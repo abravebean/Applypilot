@@ -138,5 +138,7 @@ export async function applitrack(seed: Seed, { http, now, knownCompany, siteId }
       if (!district.place && !(err instanceof HttpError && err.status < 500 && err.status !== 429)) throw err;
     }
   }
-  return { ...(district.name ? { company: district.name } : {}), ...(district.place ? { siteId: district.place } : {}), postings: recent(parseAppliTrack(js, seed.slug, district, today)) };
+  const all = parseAppliTrack(js, seed.slug, district, today);
+  const postings = recent(all);
+  return { ...(district.name ? { company: district.name } : {}), ...(district.place ? { siteId: district.place } : {}), postings, tooOld: all.filter((p) => !postings.includes(p)).map((p) => p.sourceJobId) };
 }

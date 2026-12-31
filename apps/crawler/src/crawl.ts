@@ -278,7 +278,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
   // A capped read (Workday and SmartRecruiters stop after a set number of pages) didn't reach every job:
   // jobs it didn't cover stay as they were, aging out after STALE_DAYS if the board really dropped them, unless their own page says so.
   if (read.truncated) for (const old of prev?.jobs ?? []) if (!seen.has(old.id) && !read.gone?.has(old.id)) jobs.push(old);
-  return { company, jobs, newCount, filtered, closed: noteReposts(jobs, prev, today, read.truncated ? (read.gone ?? new Set()) : null) };
+  return { company, jobs, newCount, filtered, closed: noteReposts(jobs, prev, today, read.truncated ? (read.gone ?? new Set()) : null, new Set((read.tooOld ?? []).map((x) => jobId(key, x)))) };
 }
 
 /** A job put up again within this many days of coming down is the same opening again. */
@@ -297,9 +297,10 @@ const wasJob = (j: IndexedJob): WasJob => ({ company: j.company, title: j.title,
  * Marks the jobs that are an earlier one put up again (same title and places, a new posting), and returns the jobs
  * that left the board lately, to compare the next reads with. A second opening next to one still listed is no repost.
  */
-function noteReposts(jobs: IndexedJob[], prev: BoardState | null, today: string, onlyGone: ReadonlySet<string> | null): ClosedJob[] {
+function noteReposts(jobs: IndexedJob[], prev: BoardState | null, today: string, onlyGone: ReadonlySet<string> | null, tooOld: ReadonlySet<string>): ClosedJob[] {
   const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
-  const now = new Set(jobs.map((j) => j.id));
+  // Too old to show, but still on the board: not closed, so a second opening like it is no repost.
+  const now = new Set([...jobs.map((j) => j.id), ...tooOld]);
   for (const j of jobs) {
     const times = before.get(j.id)?.reposted;
     if (times) j.reposted = times;
