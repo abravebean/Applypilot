@@ -63,12 +63,19 @@ describe('Kinds of work', () => {
       expect(says).toBeGreaterThan(0);
       expect(requests.filter((u) => !/icon|\/logos\//.test(u) && /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]); // the pictures are drawn in the page; company logos are files
       await tile.click();
+      if (size === 'phone') {
+        // The last three weeks first, and the count says so.
+        await expect.poll(() => page.locator('#count').textContent()).toContain('from the last 3 weeks');
+        await page.click('#all-jobs');
+      }
       await expect.poll(() => count(page)).toBe(says);
       expect(page.url()).toContain('field=healthcare');
       expect(await shown(page, '.kinds')).toBe(false);
       expect(await page.locator('#count').evaluate((el) => el === document.activeElement)).toBe(true);
       await page.goto(new URL(link, `${base()}/`).href); // before any script, the link does the same
-      expect(await listReady(page)).toBe(says);
+      await listReady(page);
+      if (size === 'phone') await page.click('#all-jobs');
+      await expect.poll(() => count(page)).toBe(says);
       await clean();
     });
 

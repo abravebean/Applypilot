@@ -4,6 +4,7 @@
  */
 import type { Browser } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { decodeIndex, encodeIndex, packIndex } from '../../src/shared.ts';
 import { a11y, base, engine, launch, listReady, open } from './browser.ts';
 
 let browser: Browser;
@@ -12,7 +13,9 @@ beforeAll(async () => {
 });
 afterAll(() => browser?.close());
 
-const older = (requests: string[]) => requests.filter((u) => u.includes('list-older.js')).length;
+/** The older jobs come in one file, or on a phone in two: the last three weeks, and the rest when those hold few. */
+const older = (requests: string[]) => requests.filter((u) => /list-(older|weeks)\.js/.test(u)).length;
+const rest = (requests: string[]) => requests.filter((u) => u.includes('list-months.js')).length;
 const count = async (page: import('playwright').Page) => Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
 const smallPhone = () => Object.defineProperty(navigator, 'deviceMemory', { get: () => 2 });
 
@@ -37,9 +40,10 @@ describe('an iPhone, which says nothing about itself', () => {
     await listReady(page);
     let go = () => {};
     const held = new Promise<void>((r) => (go = r));
-    await page.route('**/data/list-older.js?*', async (r) => (await held, r.continue()));
-    const [asked] = await Promise.all([page.waitForRequest('**/data/list-older.js?*'), page.tap('#q')]);
-    expect(asked.url()).toContain('list-older');
+    await page.route('**/data/list-weeks.js?*', async (r) => (await held, r.continue()));
+    const [asked] = await Promise.all([page.waitForRequest('**/data/list-weeks.js?*'), page.tap('#q')]);
+    expect(asked.url()).toContain('list-weeks');
+    expect(rest(requests)).toBe(0);
     expect(await page.locator('#count').textContent()).toContain('newest only');
     await page.fill('#q', 'engineer');
     await page.press('#q', 'Enter');
@@ -52,11 +56,12 @@ describe('an iPhone, which says nothing about itself', () => {
     await listReady(full.page);
     expect(await count(page)).toBe(await count(full.page));
     expect(await rows(page)).toEqual(await rows(full.page));
-    // Clearing it goes back to every job, the older ones too.
+    // Clearing it goes back to every job, the older ones too, once asked for.
     await page.fill('#q', '');
     await page.press('#q', 'Enter');
     await full.page.goto(`${base()}/`);
     await listReady(full.page);
+    if (await page.locator('#all-jobs').count()) await page.click('#all-jobs');
     await expect.poll(() => count(page)).toBe(await count(full.page));
     expect(await rows(page)).toEqual(await rows(full.page));
     await full.clean();
@@ -102,6 +107,45 @@ describe('an iPhone, which says nothing about itself', () => {
     });
     await page.click('#app-add');
     await expect.poll(() => page.locator('#app-said').textContent()).toContain('Added');
+    await clean();
+  });
+});
+
+describe('a search the last three weeks answer', () => {
+  it.skipIf(engine === 'firefox')('leaves the months before them until asked, and says so', async () => {
+    const { page, requests, clean } = await open(browser, '/about/', 'phone');
+    const add = (file: string, n: number) =>
+      page.route(`**/data/${file}?*`, async (r) => {
+        const list = await (await r.fetch()).json();
+        const jobs = decodeIndex(list);
+        const like = Array.from({ length: n }, (_, i) => ({ ...jobs[0]!, id: `${file.slice(5, 9)}${String(i).padStart(6, '0')}`, title: 'Welder', company: `Welds ${file} ${i}` }));
+        await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...like], list.day)) });
+      });
+    await add('list-weeks.js', 30);
+    await add('list-months.js', 7);
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    await page.fill('#q', 'welder');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => page.locator('#count').textContent()).toContain('from the last 3 weeks. Add older ones');
+    const recent = await count(page);
+    expect(recent).toBeGreaterThanOrEqual(30);
+    expect([older(requests), rest(requests)]).toEqual([1, 0]);
+    expect(await a11y(page)).toEqual([]);
+    await page.click('#all-jobs');
+    await expect.poll(() => count(page)).toBeGreaterThanOrEqual(recent + 7);
+    await expect.poll(() => page.locator('#count').textContent()).not.toMatch(/weeks|loading/);
+    expect(rest(requests)).toBe(1);
+    await clean();
+  });
+
+  it.skipIf(engine === 'firefox')('says it when the months before can’t load', async () => {
+    const { page, clean } = await open(browser, '/about/', 'phone');
+    await page.route('**/data/list-months.js?*', (r) => r.fulfill({ status: 404, body: '' }));
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    await page.click('#all-jobs');
+    await expect.poll(() => page.locator('#count').textContent(), { timeout: 15_000 }).toContain('Refresh to load older ones');
     await clean();
   });
 });

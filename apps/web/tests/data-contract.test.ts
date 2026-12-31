@@ -137,6 +137,11 @@ describe('data other programs read', () => {
     expect(newest.every((j) => j.posted >= '2026-12-06')).toBe(true);
     expect(older.every((j) => !j.posted || j.posted < '2026-12-06')).toBe(true);
     expect(decodeIndex(packIndex(encodeIndex([], '2026-12-20')))).toEqual([]);
+    // A phone's two parts: the last three weeks, then the rest. Together they are the older jobs.
+    const [weeks, months] = [decodeIndex((await json('data/list-weeks.js')) as PackedIndex), decodeIndex((await json('data/list-months.js')) as PackedIndex)];
+    const byId = (all: Job[]) => [...all].sort((a, b) => (a.id < b.id ? -1 : 1));
+    expect(byId([...weeks, ...months])).toEqual(byId(older));
+    expect(weeks.every((j) => j.posted >= '2026-11-29')).toBe(true);
   });
 
   it('every page names the data’s version, and no page asks for a file Cloudflare keeps no copy of', async () => {

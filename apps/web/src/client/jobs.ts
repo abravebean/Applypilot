@@ -60,6 +60,9 @@ import {
   FEDERAL_EMPLOYERS,
   PAY_LISTED,
   payLabel,
+  LIST_FILES,
+  OLDER_PARTS,
+  PART_DAYS,
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
@@ -565,6 +568,8 @@ function apply(pushUrl: boolean) {
     current = sortJobs(list, f, day, profile ? matchOf : undefined);
     folded = foldRepeats(current);
   }
+  // Few from the last weeks: the rest are fetched, and the count says so meanwhile.
+  if (pushUrl && bringRest && wantsRest()) bringRest();
   countEl.innerHTML = `<strong>${fmt(current.length)}</strong> ${current.length === 1 ? 'job' : 'jobs'}${olderNote}`;
   document.title = f.q ? `${f.q} · Jobs · ApplyPilot` : pageTitle;
   for (const b of doneBtns) b.textContent = `Show ${fmt(current.length)} ${current.length === 1 ? 'job' : 'jobs'}`;
@@ -765,6 +770,16 @@ let quickDrawn = '';
 function saveThisSearch() {
   const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
   setSearches([asOpened({ name: newSearchName(all.map((s) => s.name)), query: filtersToQuery(f) }), ...all]);
+  renderSearches();
+  if (!allIn() || bringRest) void markWhole(filtersToQuery(f));
+}
+/** Saved before every job was in: the older ones are fetched, so none of them counts as new the next time. */
+async function markWhole(query: string) {
+  for (let bring = bringRest; bring || !allIn(); bring = bringRest) {
+    bring?.();
+    if (!allIn()) await new Promise<void>((go) => waiting.push(go));
+  }
+  setSearches(getSearches().map((s) => (s.query === query ? asOpened(s) : s)));
   renderSearches();
 }
 function renderQuick() {
@@ -1219,10 +1234,14 @@ async function plainIfBetter() {
 }
 /** A search sent before every job was in, or before any was: read again once the rest are, since its filters may find more only then. */
 let sentEarly = '';
+/** The state is asked for once every job is in: until then a city typed may not be known as one. */
+let askLater = false;
 async function readAgain() {
   if (olderComing || !sentEarly || f.q !== sentEarly || pageNo) return;
   sentEarly = '';
   await plainIfBetter();
+  if (askLater && f.q) askState();
+  askLater = false;
 }
 plainEl.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1429,16 +1448,35 @@ const REFRESH_NOTE = `<span class="where"> among the newest jobs. Refresh to loa
 let newestJobs: Job[] = [];
 /** The older jobs, asked for once; again only after a failure. */
 let olderJobs: Promise<Job[] | null> | null = null;
-const readOlder = () => (olderJobs ??= readList(base, 'data/list-older.js').then(decodeInSteps).catch(() => ((olderJobs = null), null)));
+/** A phone gets the older jobs in two parts (OLDER_PARTS); this is the first, or all of them elsewhere. */
+let inParts = false;
+const olderFile = () => (inParts ? OLDER_PARTS[0] : LIST_FILES[1]);
+const readOlder = () => (olderJobs ??= readList(base, olderFile()).then(decodeInSteps).catch(() => ((olderJobs = null), null)));
+/** What brings in the second part, while it is still out. */
+let bringRest: (() => void) | null = null;
+const PART_NOTE = `<span class="older-note"> from the last ${PART_DAYS / 7} weeks. <button type="button" class="linkish" id="all-jobs">Add older ones</button></span>`;
+/** The first part is in: the second waits until a search finds few without it. */
+function restWaits(have: readonly Job[]) {
+  olderNote = PART_NOTE;
+  bringRest = () => {
+    bringRest = null;
+    void addOlder(have, () => readList(base, OLDER_PARTS[1]).then(decodeInSteps).catch(() => null));
+  };
+}
+/** Fewer than this from the last weeks: older ones are worth the download. */
+const FEW_RECENT = 20;
+const wantsRest = () => !isDefault() && (current.length < FEW_RECENT || f.posted === '30' || f.region === 'any');
 
 /** Adds the older jobs to a list that started with only the newest, keeping the visitor's page. The caller shows the newest meanwhile. */
-async function addOlder() {
+async function addOlder(have: readonly Job[] = newestJobs, read: () => Promise<Job[] | null> = readOlder) {
+  const first = inParts && read === readOlder;
   olderNote = '<span class="older-note"> so far, loading older ones…</span>';
   olderComing = true;
-  const more = await readOlder();
-  const all = more && (await oneList(newestJobs, more));
+  const more = await read();
+  const all = more && (await oneList(have, more));
   olderNote = all ? '' : REFRESH_NOTE;
   olderComing = false;
+  if (all && first) restWaits([...have, ...more]);
   if (all) jobs = all;
   await learnJobs();
   await breathe();
@@ -1451,6 +1489,7 @@ async function addOlder() {
     if (isStartView()) await makeStartView();
   }
   apply(false);
+  if (bringRest && (wantAll || wantsRest())) return void (bringRest(), apply(false));
   await readAgain();
   if (all) void readyAll();
   if (page) {
@@ -1460,6 +1499,8 @@ async function addOlder() {
   }
 }
 
+/** "Show all" was tapped: both parts, one after the other. */
+let wantAll = false;
 async function load() {
   if (!isDefault() || startNear || startPage) document.body.classList.remove('home', 'simple');
   syncControls();
@@ -1468,10 +1509,11 @@ async function load() {
   // any device that saves data, gets them at the first search or filter, or when asked, not just for opening the page.
   // Anyone who arrives with a search, a page number, a saved search or a resume gets the whole list, so counts are never short.
   const touchOnly = matchMedia(TOUCH_ONLY).matches;
-  const later = savesData(navigator as DeviceHints, touchOnly) && !getSearches().length && isDefault() && !resumed && !startNear && !startPage && !profile;
+  inParts = savesData(navigator as DeviceHints, touchOnly) && !getSearches().length && !startPage && !profile;
+  const later = inParts && isDefault() && !resumed && !startNear;
   // Asked for at once, after the newest: a failure is dealt with when its turn comes.
   // On a phone only once the newest are on screen: the two downloads would share a slow connection.
-  const askOlder = () => readList(base, 'data/list-older.js', { priority: 'low' }).catch(() => null);
+  const askOlder = () => readList(base, olderFile(), { priority: 'low' }).catch(() => null);
   const early = later || touchOnly ? null : askOlder();
   try {
     const newest = await decodeInSteps(await readList(base, 'data/list.js', {}, askedEarly));
@@ -1494,17 +1536,22 @@ async function load() {
     const rest = later ? null : await (early ?? askOlder());
     const more = rest && (await decodeInSteps(rest));
     olderNote = more ? '' : later ? `<span class="older-note"> · newest only. <button type="button" class="linkish" id="all-jobs">Show all${usJobs ? ` ${fmt(usJobs)}` : ''}</button></span>` : REFRESH_NOTE;
+    if (more && inParts) restWaits([...newest, ...more]);
+    if (inParts)
+      countEl.addEventListener('click', (e) => {
+        const bring = bringOlder ?? bringRest;
+        if (!(e.target as Element).closest('#all-jobs') || !bring) return;
+        wantAll = true;
+        bring();
+        apply(false);
+        countEl.focus({ preventScroll: true }); // the button is gone
+      });
     if (later && !more) {
       bringOlder = () => {
         if (!bringOlder) return;
         bringOlder = null;
         void addOlder();
       };
-      countEl.addEventListener('click', (e) => {
-        if (!(e.target as Element).closest('#all-jobs') || !bringOlder) return;
-        bringOlder();
-        apply(false);
-      });
       // A tap on the search box says a search is coming: the download runs while it is typed. Not for someone who saves data.
       if (!savesData(navigator as DeviceHints)) qEl.addEventListener('focus', () => bringOlder && void readOlder(), { once: true });
     }
@@ -1530,6 +1577,11 @@ async function load() {
   if (startNear && !touched) f = { ...f, ...(await placeFilters()) };
   startNear = false;
   apply(!touched && Boolean(resumed));
+  if (bringRest && wantsRest()) {
+    if (f.q) sentEarly = f.q;
+    bringRest();
+    apply(false);
+  }
   // A link with a sentence in it ("?q=warehouse near Dallas") does what Enter does with the same words.
   if (!touched && !resumed && !sentEarly && !current.length) {
     await learnTown(f.q);
@@ -1748,7 +1800,7 @@ form.addEventListener('submit', (e) => {
   }
   // A sentence whose words find nothing, or less than the filters it plainly names, is read as filters.
   sentEarly = allIn() ? '' : f.q;
-  if (loaded && !newestIn) void plainIfBetter().then(() => f.q && askState());
+  if (loaded && !newestIn) void plainIfBetter().then(() => (olderComing ? (askLater = true) : f.q && askState()));
 });
 qEl.addEventListener('input', () => {
   clearTimeout(typing);

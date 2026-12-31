@@ -87,6 +87,8 @@ import {
   isNewest,
   newestDays,
   LIST_FILES,
+  OLDER_PARTS,
+  PART_DAYS,
   companyPackOf,
   companyUrl,
   PAY_LISTED,
@@ -234,6 +236,7 @@ const writeData = (file: string, text: string | Buffer) => {
   writeFileSync(join(out, file), text);
 };
 for (const [i, file] of LIST_FILES.entries()) writeData(file, packedText(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && isNewest(j, today, newest) === (i === 0)), today))));
+for (const [i, file] of OLDER_PARTS.entries()) writeData(file, packedText(packIndex(encodeIndex(jobs.filter((j) => j.country !== 'intl' && !isNewest(j, today, newest) && isNewest(j, today, PART_DAYS) === (i === 0)), today))));
 writeData('data/zips.js', readFileSync(join(here, '../data/us-zips.json'))); // read when someone types a ZIP code
 writeData('data/cities.js', readFileSync(join(here, '../data/us-cities.json'))); // read when someone asks for a distance around a city
 writeData('data/index-intl.js', JSON.stringify(encodeIndex(jobs.filter((j) => j.country === 'intl'), today)));
