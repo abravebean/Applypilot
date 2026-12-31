@@ -137,6 +137,28 @@ describe('easier to use', () => {
     await clean();
   });
 
+  for (const device of ['phone', 'desktop'] as const)
+    it(`a search is saved, and a reminder set, from under the job count (${device})`, async () => {
+      const { page, clean } = await open(browser, '/', device);
+      await listReady(page);
+      expect(await page.locator('#keep').isVisible()).toBe(false); // nothing searched yet
+      await page.fill('#q', 'nurse');
+      await page.press('#q', 'Enter');
+      const save = page.locator('[data-keep=save]');
+      await save.waitFor();
+      const at = (await save.boundingBox())!;
+      expect(at.x + at.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+      await save.click();
+      await expect.poll(() => page.locator('#keep').textContent()).toBe('Search saved. Remind me daily');
+      await page.click('[data-keep=remind]');
+      expect(await page.locator('#keep .remind a').count()).toBe(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.fill('#q', 'driver'); // another search isn't saved yet
+      await page.press('#q', 'Enter');
+      await save.waitFor();
+      await clean();
+    });
+
   it('a saved search opens on its new jobs, from the row or from a reminder', async () => {
     for (const device of ['desktop', 'phone'] as const) {
       const { page, clean } = await open(browser, '/?q=nurse', device);
@@ -169,8 +191,8 @@ describe('easier to use', () => {
       expect(await page.locator('.step-bar').first().textContent()).toContain('No new jobs');
       // The reminder: two calendars to pick from, and a real file for the phone's own.
       await page.click('[data-remind]');
-      expect(await page.locator('#remind a').count()).toBe(2);
-      const ics = await page.request.get(new URL((await page.locator('#remind a[href$=".ics"]').getAttribute('href'))!, page.url()).href);
+      expect(await page.locator('#searches .remind a').count()).toBe(2);
+      const ics = await page.request.get(new URL((await page.locator('#searches .remind a[href$=".ics"]').getAttribute('href'))!, page.url()).href);
       expect(await ics.text()).toContain('RRULE:FREQ=DAILY');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       await page.screenshot({ path: `/tmp/remind-${device}.png` });

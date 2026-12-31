@@ -615,7 +615,7 @@ ${group('hide', 'Hide jobs', `<label class="opt"><input type="checkbox" id="hide
 <div class="results">
 <h2 class="sr">Jobs</h2>
 <div class="results-head"><p id="count" aria-live="polite" tabindex="-1"><strong>${fmt(usJobs)}</strong> jobs</p>
-<span class="also"><span id="new-jobs" hidden></span><button type="button" class="linkish" id="clear-all" hidden>Clear all</button></span>
+<span class="also"><span id="new-jobs" hidden></span><span id="keep" hidden></span><button type="button" class="linkish" id="clear-all" hidden>Clear all</button></span>
 <label class="sort">Sort <select id="sort" name="sort"><option value="rel">Relevant</option><option value="new">Newest</option><option value="pay">Highest pay</option><option value="fast">Quickest to apply</option></select></label></div>
 <div class="table-head" aria-hidden="true"><span>Role</span><span>Company</span><span>Location</span><span>Type</span><span>Pay</span><span>Posted</span></div>
 <p class="swipe-tip small" id="swipe-tip" hidden>Swipe a job right to save it, left to hide it. <button type="button" class="linkish">Got it</button></p>
