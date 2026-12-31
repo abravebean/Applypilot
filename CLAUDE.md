@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- The Dec 30 crawl died in its first hour: two workers saved one board at once, and that one error ended all the others. Let saves of one thing take turns, and catch errors per item. (#566)
 - "Relatives here? If yes, give their full name" got the person's own name, on a lender's form. Try long questions that hold a familiar word at the end, not only short labels. (#565)
 - The job files outgrew their room three times and words were cut, though 72,000 were copies. Weigh the whole site (`site-room`) and look for doubles before cutting. (#562)
 - The live check failed on a good site: it wanted more than 4 facts on whichever job came first, and that posting said little. A test on live data may only ask what is true of every job. (#561)
@@ -116,4 +117,3 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - 5 of 114 refusals to sponsor a visa were read as nothing said ("will not be sponsored for work authorization"). For a rule that looks for a "no", read the lines it left unread too. (#459)
 - 47 of 1,182 postings were said to need a degree though a lower line took experience instead: only one sentence was read. Read the whole posting for what undoes a demand. (#457)
 - Fill said "Yes" in a license number box, and "No" to "May you work here? We do not sponsor." Try rules on bare labels, and read every No they give on 462 real forms. (#499)
-- "❖ Experience" and "Client: Northwind Bank" lost a resume's jobs and school: our tests used one tidy layout. Try every way headings and jobs are written. (#440)

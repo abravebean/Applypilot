@@ -113,3 +113,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - "Maya L. Torres (she/her)" put "L. Torres (she/her)" in every last name box. Try a reader on twenty ways people write one line, and look at what each form box gets. (#434)
 - "Costumer service" found 0 jobs with no "Did you mean": the nearest word was "costume". Type real slips and plurals ("nurses") on the live list, not only in tests. (#480)
 - Testers called the site "built with AI": pale blue, white cards, pills, emoji, Inter. Before adding a box, pill or emoji, ask if plain words on the page do the same. (#489)
+- "❖ Experience" and "Client: Northwind Bank" lost a resume's jobs and school: our tests used one tidy layout. Try every way headings and jobs are written. (#440)
