@@ -256,18 +256,21 @@ describe('jobs list', () => {
     expect(await listReady(page)).toBeGreaterThan(1);
   });
 
-  it('a misspelled search is offered put right, typed or from a link, and only when that finds something', async () => {
+  // Until Dec 31, 2026 the right word was only offered, under "0 jobs".
+  it('a misspelled search shows what was meant at once, typed or from a link, with the way back', async () => {
     const { page, clean } = await open(browser, '/?q=softwear+enginer');
+    await expect.poll(() => page.inputValue('#q')).toBe('software engineer');
+    expect(await listReady(page)).toBeGreaterThan(20);
+    const back = page.locator('[data-typed]');
+    expect(await back.textContent()).toBe('Search “softwear enginer” instead');
+    await back.click();
+    await expect.poll(() => page.inputValue('#q')).toBe('softwear enginer');
     expect(await listReady(page)).toBe(0);
     const offer = page.locator('[data-respell]');
-    expect(await offer.textContent()).toBe('software engineer');
-    await offer.click();
-    expect(await listReady(page)).toBeGreaterThan(20);
-    expect(await page.locator('#q').inputValue()).toBe('software engineer');
-    expect(await offer.count()).toBe(0);
+    await expect.poll(() => offer.textContent()).toBe('software engineer');
     await page.fill('#q', 'regsitered nurse');
     await page.press('#q', 'Enter');
-    await expect.poll(() => offer.textContent()).toBe('registered nurse');
+    await expect.poll(() => page.inputValue('#q')).toBe('registered nurse');
     await page.fill('#q', 'zzzzqqq');
     await page.press('#q', 'Enter');
     await expect.poll(() => offer.count()).toBe(0);
@@ -277,11 +280,6 @@ describe('jobs list', () => {
 
   it('a slip beside a filter word is put right too, and the filter is used', async () => {
     const { page, clean } = await open(browser, '/?q=softwear+enginer+remote');
-    expect(await listReady(page)).toBe(0);
-    const offer = page.locator('[data-respell]');
-    await expect.poll(() => offer.count()).toBe(1);
-    expect(await offer.textContent()).toContain('software engineer');
-    await offer.click();
     await expect.poll(() => listReady(page)).toBeGreaterThan(5);
     expect(await page.locator('#chips').textContent()).toContain('Remote');
     await clean();

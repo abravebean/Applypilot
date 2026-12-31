@@ -939,6 +939,7 @@ details.report[open] { display: block; flex: 1 1 100%; }
 .state-find { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; padding: 0 10px; margin-bottom: 4px; border: 1px solid var(--line-2, #bbb); border-radius: 10px; background: var(--surface, #fff); color: var(--ink, inherit); }
 .state-find:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 .state-pick[hidden] { display: none; }
+[data-asks-where] :is(#rows, #pager, #showing, .results-head, #chips) { display: none; }
 .state-msg:empty { display: none; }
 /* Phone: the question is one input row plus one small row, so the first job still shows on the first screen. */
 @media (max-width: 560px) {

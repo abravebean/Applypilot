@@ -194,6 +194,13 @@ describe('a search that says its filters plainly', () => {
       await page.press('#q', 'Enter');
       await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('near-me-in');
       expect(await page.locator('#state-pick').isVisible()).toBe(false); // one question, not two
+      expect(await page.locator('#rows').isVisible()).toBe(false); // jobs from all over come only when asked for
+      await page.click('[data-everywhere]');
+      await expect.poll(() => page.locator('#rows').isVisible()).toBe(true);
+      expect(await page.inputValue('#q')).toBe('warehouse');
+      await page.fill('#q', 'warehouse jobs near me');
+      await page.press('#q', 'Enter');
+      await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('near-me-in');
       expect(await overflowsX(page)).toBe(false);
       expect(await a11y(page)).toEqual([]);
       await page.fill('#near-me-in', 'Nowhereville');

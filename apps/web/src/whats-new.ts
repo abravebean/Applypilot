@@ -7,6 +7,8 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2026-12-31',
     things: [
+      { title: 'Searches read better', text: '“Near me” asks where, “New York” means the city, and a typo is put right for you.' },
+      { title: 'Teens', text: '“Jobs for 16 year olds” now opens the jobs that hire at that age.', link: 'teens/?age=16' },
       { title: 'Closer jobs first', text: 'A search with a city now lists jobs near it first, and the work itself before jobs running the place.', link: '?q=cashier&place=Memphis%2C+TN&within=25' },
       { title: 'Insurance sales, said plainly', text: 'Work-from-home ads that are really insurance sales now say so, and come after other jobs.', link: '?workplace=remote&noexp=1' },
       { title: 'Type a job and a city', text: '“Security guard Atlanta” now finds jobs in the towns around it too, not only in Atlanta.', link: '?q=security+guard&place=Atlanta%2C+GA&within=25' },
