@@ -26,6 +26,33 @@ async function withGuards(page: Page) {
 }
 const count = async (page: Page) => Number((await page.locator('#count strong').first().textContent())!.replace(/,/g, ''));
 
+describe('pay by the hour', () => {
+  const paid = (j: Job, max: number): Job[] => like(j, 1, 'Forklift Driver', 'Austin, TX').map((x) => ({ ...x, id: `${x.id.slice(0, -2)}${max}`, company: `Forks ${max}`, pay: { min: max, max, period: 'hour' as const } }));
+
+  it('keeps the amount someone typed, and shows only jobs that pay it', async () => {
+    const { page, clean } = await open(browser, '/about/', 'phone');
+    await page.route('**/data/list.js?*', async (r) => {
+      const list = await (await r.fetch()).json();
+      const jobs = decodeIndex(list);
+      await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...[17, 20, 23, 26].flatMap((n) => paid(jobs[0]!, n))], list.day)) });
+    });
+    await page.goto(new URL('/', page.url()).href);
+    await listReady(page);
+    await page.fill('#q', 'forklift driver $23 an hour');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => count(page), { timeout: 10_000 }).toBe(2);
+    expect(await page.locator('#chips').textContent()).toContain('$23/hr+');
+    // Another filter reads them all back from the menus: the amount has to survive that.
+    await page.locator('input[name=workplace][value=unstated]').evaluate((x) => (x as HTMLInputElement).click());
+    expect(new URL(page.url()).searchParams.get('pay')).toBe('47840');
+    expect(await count(page)).toBe(2);
+    await page.locator('select[name=pay]').evaluate((x) => { (x as HTMLSelectElement).value = String(18 * 2080); x.dispatchEvent(new Event('change', { bubbles: true })); });
+    await expect.poll(() => count(page)).toBe(3);
+    expect(await page.locator('select[name=pay] [data-own]').count()).toBe(0);
+    await clean();
+  });
+});
+
 describe('a city typed with the job', () => {
   for (const kind of ['phone', 'desktop'] as const)
     it(`finds the towns around it too, on a first visit (${kind})`, async () => {

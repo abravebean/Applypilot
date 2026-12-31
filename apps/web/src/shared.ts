@@ -359,7 +359,16 @@ export interface Filters {
   payUnknown?: boolean;
 }
 
-/** The choices of the minimum pay filter, in dollars a year. */
+/** Hours in a full-time year: how hourly pay is compared with yearly pay. */
+export const YEAR_HOURS = 2080;
+/** "$25/hr" for a minimum chosen or typed by the hour, "$60k" for one by the year. */
+export function payLabel(yearly: number): string {
+  const hour = Math.round((yearly / YEAR_HOURS) * 100) / 100;
+  const byHour = yearly % 5000 !== 0 && hour < 100 && Math.abs(hour * YEAR_HOURS - yearly) < 0.5 && Number.isInteger(hour * 4);
+  return byHour ? `$${Number.isInteger(hour) ? hour : hour.toFixed(2)}/hr` : `$${Math.round(yearly / 100) / 10}k`;
+}
+/** The choices of the minimum pay filter, in dollars an hour and a year. Any other amount typed in a search works too. */
+export const HOUR_STEPS = [15, 18, 20, 22, 25, 30, 40] as const;
 export const PAY_STEPS = [40_000, 60_000, 80_000, 100_000, 150_000, 200_000, 300_000] as const;
 
 export type Shift = 'night' | 'weekend';
@@ -449,7 +458,7 @@ export function filtersToQuery(f: Filters): string {
 
 /** By the year, for sorting and the pay filter; 0 when it can't be known: a day's or a visit's pay doesn't say how many there are. */
 export const yearlyPay = (p: Job['pay']) => (p ? p.max * (PER_YEAR[p.period] ?? 0) : 0);
-const PER_YEAR: Partial<Record<NonNullable<Job['pay']>['period'], number>> = { year: 1, hour: 2080, week: 52, month: 12 };
+const PER_YEAR: Partial<Record<NonNullable<Job['pay']>['period'], number>> = { year: 1, hour: YEAR_HOURS, week: 52, month: 12 };
 /** Pay by the year or the hour; the odds report and older readers know no other. */
 export const byYearOrHour = (p: Job['pay']): { min: number; max: number; period: 'year' | 'hour' } | null => (p && (p.period === 'year' || p.period === 'hour') ? { ...p, period: p.period } : null);
 /** A job as readers from before weekly and daily pay know it. */

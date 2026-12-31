@@ -3,7 +3,7 @@
  * this page's memory while the dialog is open; nothing is saved or sent. The result is ordinary filters in the URL.
  */
 import { isAnyJob } from '../plain-search.ts';
-import { esc, FIELD_LABELS, type Filters } from '../shared.ts';
+import { esc, FIELD_LABELS, YEAR_HOURS, type Filters } from '../shared.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 
 export interface GuideHost {
@@ -27,7 +27,9 @@ const JOBS = ['Warehouse', 'Customer service', 'Driver', 'Retail', 'Nurse', 'Car
 /** Yearly steps with the same pay by the hour. */
 const PAY: Array<[yearly: number, label: string, hint: string]> = [
   [0, 'Any pay', 'Shows every job'],
-  [40_000, '$40k+ a year', 'About $19 an hour'],
+  [15 * YEAR_HOURS, '$15+ an hour', 'About $31k a year'],
+  [20 * YEAR_HOURS, '$20+ an hour', 'About $42k a year'],
+  [25 * YEAR_HOURS, '$25+ an hour', 'About $52k a year'],
   [60_000, '$60k+ a year', 'About $29 an hour'],
   [80_000, '$80k+ a year', 'About $38 an hour'],
   [100_000, '$100k+ a year', 'About $48 an hour'],

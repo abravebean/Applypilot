@@ -6,7 +6,7 @@
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { MILES, NEARBY } from './near.ts';
 import { readSpanish } from './spanish.ts';
-import { NEAR_ME, PAY_LISTED, PAY_STEPS, LEVEL_LABELS, type Filters, type Kind, type Shift } from './shared.ts';
+import { NEAR_ME, PAY_LISTED, YEAR_HOURS, LEVEL_LABELS, type Filters, type Kind, type Shift } from './shared.ts';
 import type { Level } from '@applypilot/crawler/src/types.ts';
 
 export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 'states' | 'places' | 'within' | 'posted' | 'payMin' | 'visa' | 'noDegree' | 'noExperience' | 'quickApply' | 'willTrain' | 'shifts' | 'hiringNow' | 'offers'>> & { q: string };
@@ -117,10 +117,9 @@ export function readPlain(text: string, places: readonly string[], isTown?: (tow
   const pay = take(/ (?:(?:that |which )?(?:pay(?:s|ing)?|making|earning) )?(?:(?:over|above|at least|more than|minimum(?: of)?|min|from|starting at) )?(\$ ?\d[\d,]*(?:\.\d+)?k?|(?!40[13]k)\d{2,3}k)(?: ?\+| or more| and up)?(?: ?(?:\/|per |an? )(hour|hr|year|yr))?(?= )/i);
   if (pay && !/\b(under|below|less than|up to|max)\s*$/i.test(t.slice(0, pay.index))) {
     let n = Number(pay[1]!.replace(/[$,k ]/gi, '')) * (/k$/i.test(pay[1]!) ? 1000 : 1);
-    if (/^h/i.test(pay[2] ?? '') || (!pay[2] && n < 500)) n *= 2080;
-    // The filter has fixed steps: the step at or below the ask, so no job that fits is lost.
-    const step = [...PAY_STEPS].reverse().find((s) => s <= n);
-    if (step) out.payMin = step;
+    if (/^h/i.test(pay[2] ?? '') || (!pay[2] && n < 500)) n *= YEAR_HOURS;
+    // Less than any full-time wage is about something else ("$1,000 sign-on bonus").
+    if (n >= 15_000) out.payMin = Math.round(n);
   } else if (pay) return null; // "under $50k" has no filter: leave the whole search as typed
 
   // "High paying jobs" with no number: $100k and up, shown as a filter the person can change.
