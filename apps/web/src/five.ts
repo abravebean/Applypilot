@@ -1,4 +1,5 @@
 /** "My 5 best jobs today": which five, and keeping them the same all day. Pure; the browser keeps what `FiveKept` holds. */
+import { sellsInsurance } from './insurance-sales.ts';
 import { FLAG, type Job } from './shared.ts';
 
 export const FIVE = 5;
@@ -34,7 +35,7 @@ export function pickFive(rows: readonly Job[], opts: { today: string; shown: rea
   const { today, score, n = FIVE, not = [] } = opts;
   const shown = new Set(opts.shown);
   const had = new Set(not.map((j) => j.id));
-  const good = rows.filter((j) => !had.has(j.id) && !((j.flags ?? 0) & (FLAG.checkFirst | FLAG.ifWon)) && (!score || (score(j) ?? 0) >= GOOD_MATCH));
+  const good = rows.filter((j) => !had.has(j.id) && !sellsInsurance(j) && !((j.flags ?? 0) & (FLAG.checkFirst | FLAG.ifWon)) && (!score || (score(j) ?? 0) >= GOOD_MATCH));
   const recent = (j: Job) => Boolean(j.posted) && Date.parse(today) - Date.parse(j.posted) <= RECENT_DAYS * DAY;
   const fresh = good.filter((j) => !shown.has(j.id)).slice(0, TOP);
   const again = good.filter((j) => shown.has(j.id));

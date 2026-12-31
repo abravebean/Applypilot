@@ -1,4 +1,5 @@
 /** The two short ways through the list: "My 5 best jobs today", and one job at a time, yes or no. Loaded when first opened. */
+import { INSURANCE_LABEL, sellsInsurance } from '../insurance-sales.ts';
 import { fiveOn, pickFive, withFive, FIVE } from '../five.ts';
 import { esc, FIELD_LABELS, FLAG, formatPay, jobType, locationLabel, postedLabel, type Job } from '../shared.ts';
 import { logoBadge } from '../render.ts';
@@ -38,7 +39,7 @@ function cardHtml(j: Job, host: PickHost, more = 0): string {
   const pay = formatPay(j.pay, j.flags);
   const facts = [locationLabel(j), j.workplace === 'remote' && !/remote/i.test(j.location) ? 'Remote' : j.workplace === 'hybrid' && !/hybrid/i.test(j.location) ? 'Hybrid' : '', jobType(j)].filter(Boolean);
   const fl = j.flags ?? 0;
-  const notes = [fl & FLAG.checkFirst ? 'Worth checking first' : '', fl & FLAG.commission ? 'Commission only' : '', fl & FLAG.ifWon ? 'Starts if a contract is won' : '', fl & FLAG.unnamed ? 'Employer not named' : ''].filter(Boolean);
+  const notes = [fl & FLAG.checkFirst ? 'Worth checking first' : '', fl & FLAG.commission ? 'Commission only' : '', fl & FLAG.ifWon ? 'Starts if a contract is won' : '', fl & FLAG.unnamed ? 'Employer not named' : '', sellsInsurance(j) ? INSURANCE_LABEL : ''].filter(Boolean);
   const why = host.why(j);
   // The logo is only named: which images a page asks for would tell the host how a resume matched (logos.ts).
   return `<div class="p-top">${logoBadge(j, host.base, false)}<div><h3><a href="${host.base}job/?id=${esc(j.id)}">${esc(j.title)}</a></h3><p>${esc(j.company)}</p></div>${score === undefined ? '' : `<span class="match ${score >= 70 ? 'hi' : score >= 50 ? 'mid' : 'lo'}">${score}%<span class="sr"> match</span></span>`}</div>
