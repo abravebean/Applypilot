@@ -10,6 +10,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'Type a job and a city', text: '“Security guard Atlanta” now finds jobs in the towns around it too, not only in Atlanta.', link: '?q=security+guard&place=Atlanta%2C+GA&within=25' },
       { title: 'Pay by the hour', text: 'The Pay filter now has hourly pay, and “warehouse $18 an hour” finds jobs that pay it.', link: '?q=warehouse&pay=37440' },
       { title: 'The right Memphis', text: 'Type a city without its state and you get the big one, not every town with that name.' },
+      { title: 'Save a search', text: 'The button is now right under the number of jobs, with a daily reminder one tap after.' },
       { title: 'Shorter list on phones', text: 'More jobs fit on the screen.' },
     ],
   },

@@ -650,9 +650,10 @@ let remindOpen = false;
 function reminderHtml() {
   const google = `<a class="btn ghost sm" href="${esc(googleReminder(`${location.origin}${base}`, day))}" target="_blank" rel="noopener">Google Calendar</a>`;
   const other = `<a class="btn ghost sm" href="${base}new-jobs.ics">Apple or other calendar</a>`;
-  return `<div class="remind" id="remind"><span class="small">Every day at 9 AM, your calendar brings you to your new jobs.</span> ${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? other + google : google + other}<span class="muted small">Change or delete it in your calendar.</span></div>`;
+  return `<div class="remind"><span class="small">Every day at 9 AM, your calendar brings you to your new jobs.</span> ${/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? other + google : google + other}<span class="muted small">Change or delete it in your calendar.</span></div>`;
 }
 function renderSearches() {
+  renderKeep();
   const list = getSearches();
   // Folded away with the rest of "For you", so its button says when one of them has new jobs.
   const fresh = loaded ? list.reduce((n, s) => n + newIn(s), 0) : 0;
@@ -728,6 +729,27 @@ newEl.addEventListener('click', (e) => {
   onlyNew = !onlyNew;
   apply(true);
 });
+/** Under the count, where a phone shows it too ("For you" is past the edge of its screen): keep this search, then the daily reminder. */
+const keepEl = $<HTMLElement>('#keep');
+let keepRemind = false;
+let keepDrawn = '';
+function renderKeep() {
+  const kept = getSearches().some((s) => s.query === filtersToQuery(f));
+  if (!kept) keepRemind = false;
+  keepEl.hidden = isDefault() || !(loaded || newestIn);
+  const html = keepEl.hidden ? '' : kept ? `Search saved. <button type="button" class="linkish" data-keep="remind" aria-expanded="${keepRemind}">Remind me daily</button>${keepRemind ? reminderHtml() : ''}` : `<button type="button" class="linkish" data-keep="save">Save this search</button>`;
+  if (html === keepDrawn) return;
+  const had = keepEl.contains(document.activeElement);
+  keepEl.innerHTML = keepDrawn = html;
+  if (had) keepEl.querySelector<HTMLElement>('[data-keep]')?.focus({ preventScroll: true });
+}
+keepEl.addEventListener('click', (e) => {
+  const what = (e.target as HTMLElement).closest<HTMLElement>('[data-keep]')?.dataset.keep;
+  if (!what || !(loaded || newestIn)) return;
+  if (what === 'save') return saveThisSearch();
+  keepRemind = !keepRemind;
+  renderKeep();
+});
 const clearAll = $<HTMLButtonElement>('#clear-all');
 clearAll.addEventListener('click', () => {
   onlyNew = hideSeen = false;
@@ -739,9 +761,15 @@ const quickEl = $<HTMLElement>('#quick');
 /** On the home page "For you" shows only once it holds something of the person's: a resume, a search, or a job opened or hidden. */
 const showYou = () => document.body.classList.toggle('for-you', Boolean(profile || quickEl.firstChild || !searchesEl.hidden || !$('#left-off').hidden));
 let quickDrawn = '';
+function saveThisSearch() {
+  const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
+  setSearches([asOpened({ name: newSearchName(all.map((s) => s.name)), query: filtersToQuery(f) }), ...all]);
+  renderSearches();
+}
 function renderQuick() {
   drawHidden();
   renderNew();
+  renderKeep();
   // Drawn afresh on every change: keep the keyboard on the button just pressed.
   const focused = quickEl.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.quick : undefined;
   const html =
@@ -771,10 +799,7 @@ quickEl.addEventListener('click', (e) => {
     setHiddenRoles([]);
     hiddenRoles = new Set();
   } else if (id === 'save') {
-    const all = getSearches().filter((s) => s.query !== filtersToQuery(f));
-    setSearches([asOpened({ name: newSearchName(all.map((s) => s.name)), query: filtersToQuery(f) }), ...all]);
-    renderSearches();
-    return;
+    return saveThisSearch();
   }
   apply(true);
 });
