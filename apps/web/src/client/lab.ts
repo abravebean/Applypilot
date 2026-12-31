@@ -145,12 +145,15 @@ async function basePerson(choice: string): Promise<LabPerson | null> {
   return { master: config.master, titles: persona.setup.targets.titles, years: persona.setup.experienceYears, config, fictional: true, states: [persona.setup.location.state] };
 }
 
-async function jobFile(id: string): Promise<Detail | null> {
+const OFFLINE = 'offline';
+const NO_ANSWER = 'Couldn’t load that job. Check your connection and try again.';
+/** The job, null when it isn't listed, or OFFLINE when nobody could say. */
+async function jobFile(id: string): Promise<Detail | null | typeof OFFLINE> {
   if (!/^[a-z0-9]{1,32}$/i.test(id)) return null;
   try {
     return await readJob<Detail>(base, id);
   } catch {
-    return null;
+    return OFFLINE;
   }
 }
 
@@ -192,12 +195,14 @@ async function resolveJob(personaChoice: string): Promise<LabJob | string> {
       return 'The live job list could not be loaded. Try a sample job, or paste a posting.';
     }
     const d = pick && (await jobFile(pick.id));
+    if (d === OFFLINE) return NO_ANSWER;
     return d ? fromDetail(d) : 'That job could not be opened. Press Check my match again for another.';
   }
   if (mode === 'saved') {
     const id = $<HTMLSelectElement>('#lab-saved-job').value;
     if (!id) return 'No saved jobs yet. Save a few on the jobs list, then come back to compare them.';
     const d = await jobFile(id);
+    if (d === OFFLINE) return NO_ANSWER;
     return d ? fromDetail(d) : 'That saved job is no longer listed (it may have closed). Pick another one.';
   }
   if (mode === 'url') {
@@ -207,6 +212,7 @@ async function resolveJob(personaChoice: string): Promise<LabJob | string> {
     const id = own?.[1] ?? (ref ? idForRef(ref) : null);
     if (!id) return 'Paste a Greenhouse, Lever or Ashby job link, or a job link from this site.';
     const d = await jobFile(id);
+    if (d === OFFLINE) return NO_ANSWER;
     return d ? fromDetail(d) : 'That job isn’t in today’s index (it may be closed, or its company isn’t crawled yet). Paste its text instead; nothing is fetched from the employer.';
   }
   const text = $<HTMLTextAreaElement>('#lab-text').value.trim();
@@ -939,25 +945,25 @@ async function compareSaved() {
   }
   btn.disabled = true;
   const list = savedJobs().slice(0, COMPARE_MAX);
-  const rows: Array<{ id: string; title: string; company: string; m: Mission | null }> = [];
+  const rows: Array<{ id: string; title: string; company: string; m: Mission | null; offline: boolean }> = [];
   for (const [k, j] of list.entries()) {
     out.innerHTML = `<p class="muted small">Comparing ${k + 1} of ${list.length}…</p>`;
     const d = await jobFile(j.id);
     let m: Mission | null = null;
-    if (d) {
+    if (d && d !== OFFLINE) {
       try {
         m = (await compute(fromDetail(d), person, null, () => undefined)).mission;
       } catch {
         m = null;
       }
     }
-    rows.push({ id: j.id, title: j.title, company: j.company, m });
+    rows.push({ id: j.id, title: j.title, company: j.company, m, offline: d === OFFLINE });
   }
   rows.sort((a, b) => (b.m?.fit.score ?? -1) - (a.m?.fit.score ?? -1));
   const odds = (m: Mission) => (m.odds?.kind === 'ranked' ? `${m.odds.odds.toFixed(1)}×` : '—');
   out.innerHTML = `<table class="cmp"><caption class="sr">Saved jobs compared</caption><thead><tr><th scope="col">Job</th><th scope="col">Call</th><th scope="col">Skill match</th><th scope="col">Missing</th><th scope="col">Odds</th><th scope="col"><span class="sr">Run</span></th></tr></thead><tbody>${rows.map((r) => (r.m
     ? `<tr><th scope="row">${esc(r.title)}<span class="muted small"> · ${esc(r.company)}</span></th><td><span class="call c-${r.m.verdict.call}">${CALL[r.m.verdict.call]}</span></td><td><span class="sbar"><i style="width:${r.m.fit.score}%"></i></span>${r.m.fit.score}</td><td>${r.m.asked.filter((x) => !x.have).length} keywords</td><td>${odds(r.m)}</td><td><button type="button" class="btn ghost small" data-run="${esc(r.id)}">Run</button></td></tr>`
-    : `<tr><th scope="row">${esc(r.title)}<span class="muted small"> · ${esc(r.company)}</span></th><td colspan="5" class="muted small">No longer listed</td></tr>`)).join('')}</tbody></table><p class="muted small">Best skill match first. Quick check without the AI model; press Run for the full mission.</p>`;
+    : `<tr><th scope="row">${esc(r.title)}<span class="muted small"> · ${esc(r.company)}</span></th><td colspan="5" class="muted small">${r.offline ? 'Couldn’t load it. Try again.' : 'No longer listed'}</td></tr>`)).join('')}</tbody></table><p class="muted small">Best skill match first. Quick check without the AI model; press Run for the full mission.</p>`;
   btn.disabled = false;
 }
 

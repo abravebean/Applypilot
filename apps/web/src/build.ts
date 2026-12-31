@@ -569,7 +569,7 @@ const jobsBody = `
 <section class="wrap board">
 <form class="search" role="search" id="search" action="${BASE}" method="get">
 <label class="sr" for="q">Search jobs</label>
-<input id="q" name="q" type="search" placeholder="Job, skill, company or city" autocomplete="off" list="title-list"><datalist id="title-list"></datalist>
+<input id="q" name="q" type="search" placeholder="Job, company or city" autocomplete="off" list="title-list"><datalist id="title-list"></datalist>
 <button class="btn solid" type="submit">Search</button>
 </form>
 <a class="to-jobs" id="to-jobs" href="#count">Skip to the jobs</a>

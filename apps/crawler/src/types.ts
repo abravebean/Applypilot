@@ -76,6 +76,8 @@ export interface BoardRead {
   siteId?: string;
   /** True when the board has more jobs than one night's page cap reads. */
   truncated?: boolean;
+  /** The board's own ids of jobs left out because they are too old to show: still listed, so not closed. */
+  tooOld?: string[];
   /** On such a board: the ids of saved jobs that weren't on the pages read, and whose own page says they are closed. */
   gone?: Set<string>;
   /** Many of its jobs are read for the first time today, so "posted today" on their pages is not believed (crawl.ts). */

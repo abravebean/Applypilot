@@ -31,12 +31,12 @@ Checks at that commit: install, type-check and extension build pass; 5,402 tests
 | BUG-18 | Low | "Do you have a record?" is remembered as an ordinary answer | CONFIRMED | fixed | `610044b` |
 | BUG-19 | Low | Adding the same job by hand twice makes two entries | CONFIRMED | fixed | `5ad7354` |
 | BUG-20 | Low | Short job numbers count as the same application | CONFIRMED | fixed | `32e2438` |
-| BUG-21 | Medium | Extension storage fills up and is never cleaned | SUSPECTED | open | |
-| BUG-22 | Medium | The longest crawl can hit GitHub's limit before it saves | SUSPECTED | open | |
-| BUG-23 | Low | False "reposted" note on some job systems | SUSPECTED | open | |
-| BUG-24 | Low | Hireology boards stop at 500 jobs without saying so | SUSPECTED | open | |
-| BUG-25 | Low | The lab says a job is gone when the connection failed | SUSPECTED | open | |
-| BUG-26 | Low | Two saved searches can get the same name | SUSPECTED | open | |
+| BUG-21 | Medium | Extension storage fills up and is never cleaned | CONFIRMED | fixed | #570 |
+| BUG-22 | Medium | The longest crawl can hit GitHub's limit before it saves | SUSPECTED | fixed | before #570: `crawl.yml` takes the time already used off the crawl's and saves right after it |
+| BUG-23 | Low | False "reposted" note on some job systems | CONFIRMED | fixed | #570 |
+| BUG-24 | Low | Hireology boards stop at 500 jobs without saying so | CONFIRMED | fixed | #570 |
+| BUG-25 | Low | The lab says a job is gone when the connection failed | CONFIRMED | fixed | #570 |
+| BUG-26 | Low | Two saved searches can get the same name | CONFIRMED | fixed | #570 |
 | BUG-27 | Low | Unused code | CONFIRMED | fixed | `70ce045` |
 | BUG-28 | High | Two visa questions get the "Yes" of "authorized to work" | CONFIRMED | fixed | #371 |
 | BUG-29 | Medium | An employee's email box gets the person's own, and "phone and email" gets half | CONFIRMED | fixed | #371 |

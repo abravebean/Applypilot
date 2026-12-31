@@ -28,6 +28,9 @@ const searchWords = (t: string): string =>
     .replace(/ (?:(?:i(?:'m| am)?|want|need|looking|find|show|search|me|for|a|an|the|any|some|jobs?|roles?|positions?|openings?|work|in|near|at|with|that|which|and|or|please|pay|paying|posted)(?= ))+/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+/** "Jobs that pay weekly" → "pay weekly", for a search whose every word had to be in one title and wasn't. */
+export const withoutFiller = (t: string): string =>
+  ` ${t.trim()} `.replace(/[,.;!?]+(?= )/g, ' ').replace(/ (?:(?:i(?:['’]m| am)?|want|need|looking|find|show|search|me|for|a|an|the|any|some|jobs?|roles?|positions?|openings?|that|which|where|who|you|can|do|is|are|to|of|and|or|with|my|please)(?= ))+/gi, ' ').replace(/\s+/g, ' ').trim();
 /** "Part time jobs near me" asks for a place without naming it: the filters and words it holds besides. Null when it doesn't ask. */
 export function readNearMe(text: string, places: readonly string[]): Plain | null {
   if (!NEAR_ME.test(text)) return null;
@@ -60,8 +63,46 @@ const NOT_THERE = / (?:no|not|non|isn't|aren't)[- ](?:fully |a |in )?(remote|wor
 /** "No nights", "not part time": no filter leaves those out, and the one for them would show just what the person doesn't want. */
 const REFUSED = /(?:^| )(?:no|not|non|never|without|except|isn't|don't want)(?: (?:a|an|any|the))?$/i;
 
-/** What a sentence asks for, or null when it holds nothing but search words. `places` are the site's cities, busiest first. */
-export function readPlain(text: string, places: readonly string[]): Plain | null {
+/** A city typed with no "in" or "near": "security guard atlanta", "cashier houston tx", "chicago warehouse jobs", "plano". */
+export interface BareTown { place: string; /** Its state was typed too. */ coded: boolean; /** The words around it. */ rest: string; /** It came before the job: "Boston Scientific" does too. */ first: boolean }
+export function bareTown(text: string, places: readonly string[]): BareTown | null {
+  const words = text.replace(/[’]/g, "'").replace(/,/g, ' ').replace(/\s+/g, ' ').trim().replace(/ jobs?$/i, '').split(' ');
+  const code = (w: string | undefined) => (w && w.length === 2 && w.toUpperCase() in STATE_NAMES ? w.toUpperCase() : '');
+  const known = (name: string, st: string) => {
+    const start = `${/^(?:nyc|new york city)$/.test(name) ? 'new york' : name}, `;
+    return places.find((p) => (st ? p.toLowerCase() === `${start}${st.toLowerCase()}` : p.toLowerCase().startsWith(start)));
+  };
+  const isState = (name: string) => NAMES.some(([, n]) => n.toLowerCase() === name);
+  const last = code(words.at(-1));
+  const at = (from: number, to: number, st: string): string | undefined => {
+    const name = words.slice(from, to).join(' ').toLowerCase();
+    return name.length < 3 || (!st && isState(name)) ? undefined : known(name, st);
+  };
+  // The longest name first: "West Palm Beach", not "Palm Beach".
+  for (let n = 3; n > 0; n--) {
+    for (const st of last ? [last, ''] : ['']) {
+      const to = words.length - (st ? 1 : 0);
+      if (to < n) continue;
+      const place = at(to - n, to, st);
+      // "University of Phoenix", "City of Dallas" and "Bank of New York" are names.
+      if (place) return /^(?:of|the|for|at)$/i.test(words[to - n - 1] ?? '') ? null : { place, coded: Boolean(st), rest: words.slice(0, to - n).join(' '), first: false };
+    }
+  }
+  for (let n = 3; n > 0; n--) {
+    const st = code(words[n]);
+    for (const [s, end] of st ? ([[st, n + 1], ['', n]] as const) : ([['', n]] as const)) {
+      const place = words.length > end ? at(0, n, s) : undefined;
+      if (place) return { place, coded: Boolean(s), rest: words.slice(end).join(' '), first: true };
+    }
+  }
+  return null;
+}
+
+/**
+ * What a sentence asks for, or null when it holds nothing but search words. `places` are the site's cities, busiest first.
+ * `isTown` says whether a city typed on its own is meant as one: "mobile", "cook" and "enterprise" are cities too.
+ */
+export function readPlain(text: string, places: readonly string[], isTown?: (town: BareTown) => boolean): Plain | null {
   let t = ` ${(readSpanish(text) ?? text).replace(/[’]/g, "'").replace(/\s+/g, ' ').trim()} `;
   const out: Plain = { q: '' };
   let refused = false;
@@ -140,12 +181,19 @@ export function readPlain(text: string, places: readonly string[]): Plain | null
   const cityOf = (name: string, st?: string) => places.find((p) => (st ? p.toLowerCase() === `${name}, ${st}`.toLowerCase() : p.toLowerCase().startsWith(`${name.toLowerCase()}, `)));
   const typed = near && (near[3] || !NAMES.some(([, n]) => n.toLowerCase() === near[2]!.toLowerCase())) ? near[2]!.replace(/^(?:nyc|new york city)$/i, 'New York') : null;
   const city = typed ? (cityOf(typed, near![3]) ?? (/^washington,? d\.?c\.?$/i.test(typed) ? undefined : near![3] ? undefined : cityOf(typed))) : undefined;
+  const bare = !city && isTown ? bareTown(t, places) : null;
+  const town = bare && isTown!(bare) ? bare : null;
   if (city) {
     out.places = [city];
     // "near Dallas" and "within 30 miles of Dallas": the filter's step at or above the ask.
-    const miles = Number(/\d+/.exec(near![1]!)?.[0]) || (/^in$/i.test(near![1]!) ? 0 : NEARBY);
-    if (miles) out.within = MILES.find((m) => m >= miles) ?? MILES.at(-1)!;
+    // "In Dallas" too: 10 medical assistant jobs name Dallas and 43 are within a drive, and the filter shows which was used.
+    const miles = Number(/\d+/.exec(near![1]!)?.[0]) || NEARBY;
+    out.within = MILES.find((m) => m >= miles) ?? MILES.at(-1)!;
     t = t.replace(near![0], ' ');
+  } else if (town) {
+    out.places = [town.place];
+    out.within = NEARBY;
+    t = ` ${town.rest} `;
   } else {
     if (take(/ (?:in |near )?washington,? d\.?c\.?(?= )/i)) out.states = ['DC'];
     for (const [code, name] of NAMES) if (take(new RegExp(` (?:in |near )?(?:the state of )?${escRe(name)}(?= |,)`, 'i'))) out.states = [...(out.states ?? []), code];
@@ -174,6 +222,8 @@ export function isSure(text: string, p: Plain): boolean {
   if (p.workplaces?.includes('hybrid') || p.kinds?.includes('contract')) return false;
   if (/\bremote(?:ly)?[- ](?:sens|pilot|patient|site|access|operat|start|control)|\busa today\b/i.test(text)) return false;
   if (p.q && TEENS.test(` ${text} `)) return false; // "tutor for high school students"
+  // "Boston Scientific", "Cleveland Clinic": a city before the other words may be the start of a company's name.
+  if (p.q && p.places?.some((x) => text.trim().toLowerCase().startsWith(`${x.slice(0, -4).toLowerCase()} `))) return false;
   // A state's name with no "in" or "near" may be part of a company's or a school's name.
   return (p.states ?? []).every((s) => p.q === '' || new RegExp(`\\b(?:in|near|en|cerca de) (?:the state of )?(?:${s === 'DC' ? 'washington' : escRe(STATE_NAMES[s] ?? s)}|${s})\\b`, 'i').test(text));
 }

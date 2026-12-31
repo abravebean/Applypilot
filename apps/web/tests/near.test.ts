@@ -68,10 +68,10 @@ describe('jobs within a distance of a city', () => {
     expect(filtersToQuery({ ...f, places: [] })).not.toContain('within');
     expect(filtersFromQuery('?place=Dallas%2C+TX&within=9999').within).toBe(0);
   });
-  it('plain search: "near" and "within 30 miles of" set the distance, "in" doesn’t', () => {
+  it('plain search: "near" and "within 30 miles of" set the distance, and "in" means the usual one', () => {
     const places = ['Dallas, TX', 'Austin, TX'];
     expect(readPlain('nurse near dallas', places)).toEqual({ q: 'nurse', places: ['Dallas, TX'], within: 25 });
-    expect(readPlain('nurse in dallas', places)).toEqual({ q: 'nurse', places: ['Dallas, TX'] });
+    expect(readPlain('nurse in dallas', places)).toEqual({ q: 'nurse', places: ['Dallas, TX'], within: 25 });
     expect(readPlain('cook jobs within 30 miles of austin tx', places)).toEqual({ q: 'cook', places: ['Austin, TX'], within: 50 });
   });
 });

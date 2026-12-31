@@ -168,7 +168,7 @@ describe('search words', () => {
   it('Spanish sentences become filters', () => {
     expect(readPlain('trabajo en casa', [])).toEqual({ q: '', workplaces: ['remote'] });
     const at = ['Dallas, TX', 'Houston, TX'];
-    expect(readPlain('trabajo de limpieza medio tiempo en Dallas', at)).toEqual({ q: 'limpieza', kinds: ['part'], places: ['Dallas, TX'] });
+    expect(readPlain('trabajo de limpieza medio tiempo en Dallas', at)).toEqual({ q: 'limpieza', kinds: ['part'], places: ['Dallas, TX'], within: 25 });
     expect(readPlain('cajero sin experiencia', at)).toEqual({ q: 'cajero', noExperience: true });
     expect(readPlain('chofer cerca de Houston', at)).toEqual({ q: 'chofer', places: ['Houston, TX'], within: 25 });
     expect(readPlain('empleos desde casa', at)).toEqual({ q: '', workplaces: ['remote'] });
