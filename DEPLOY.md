@@ -47,6 +47,17 @@ privacy page says; if you turn on Cloudflare features that add scripts or cookie
 Loader, bot challenges), update the privacy page in the same change, and the live check will fail on any
 request to another host.
 
+## Job files in Cloudflare R2
+
+GitHub Pages takes a site of 1 GB, and by Dec 30 2026 the job files alone were 725 MB. With `JOB_FILES_HOME` set to
+`r2` at the top of `jobs-site.yml`, that workflow puts them in the R2 bucket `applypilot-jobs`, bundled 36 to a file, and a small
+Worker (`apps/web/r2/worker.ts`) answers for them at the address they always had, `/d/*`. Free up to 10 GB, a million saves and ten million reads a month, and
+100,000 Worker requests a day. One publish saves at most 1,296 files.
+
+Setup: turn on R2 in Cloudflare, then make a token with *Account › Workers R2 Storage*, *Account › Workers Scripts* and
+*Zone › Workers Routes* (kevinvtran.dev), all *Edit*, and save it as the repository secret `CLOUDFLARE_API_TOKEN`.
+To go back: empty `JOB_FILES_HOME`, push, and once it is live delete the route `/d/*` in Cloudflare.
+
 ## Telling Google about new jobs
 
 After each publish, `apps/web/src/tell-google.ts` tells Google which job pages are new and which are gone, through its free
