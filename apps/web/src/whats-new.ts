@@ -11,7 +11,6 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
       { title: 'Pay by the hour', text: 'The Pay filter now has hourly pay, and “warehouse $18 an hour” finds jobs that pay it.', link: '?q=warehouse&pay=37440' },
       { title: 'The right Memphis', text: 'Type a city without its state and you get the big one, not every town with that name.' },
       { title: 'Save a search', text: 'The button is now right under the number of jobs, with a daily reminder one tap after.' },
-      { title: 'Ascension hospitals', text: 'Nurse, tech and office jobs at one of the biggest hospital groups, coming in over the next days.' },
       { title: 'Shorter list on phones', text: 'More jobs fit on the screen.' },
     ],
   },
