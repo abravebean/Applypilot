@@ -16,6 +16,8 @@ for (const q of searches) {
   const context = await browser.newContext({ ...devices['Pixel 7'] });
   try {
     const page = await context.newPage();
+    // The site counts no robots. Here it may try to: the requests are only written down, never sent.
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
     const counted: string[] = [];
     await page.route('**/count/*', (r) => (counted.push(new URL(r.request().url()).pathname), r.abort()));
     const errors: string[] = [];

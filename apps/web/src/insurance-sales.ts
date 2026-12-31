@@ -1,10 +1,11 @@
 /**
  * Agencies that sell life insurance for Globe Life post hundreds of "Work From Home | Entry Level | No Experience" jobs
- * whose titles, and often texts, never say that the work is selling insurance. The list says it for them.
+ * whose titles, and often texts, never say that the work is selling insurance. The list says it for them. Spieldenner posts the
+ * same job as "Insurance Sales Representative" and as "Sales Consultant".
  */
 
 /** The agencies by name. Not "Globe Life" alone: that is the insurer itself, with office jobs on a salary. */
-const AGENCY = /\bglobe life\b.*\b(?:AO|AIL)\b|\b(?:AO|AIL)\b.*\bglobe life\b|\bamerican income life\b|^AIL$|^AO platinum\b/i;
+const AGENCY = /\bglobe life\b.*\b(?:AO|AIL)\b|\b(?:AO|AIL)\b.*\bglobe life\b|\bamerican income life\b|^AIL$|^AO platinum\b|^spieldenner financial\b/i;
 /** Someone who types this wants such a job, or knows whose it is. */
 const ASKED = /\b(?:insurance|sales?|selling|agents?|benefits?|globe|ail|ao|american income)\b/i;
 
