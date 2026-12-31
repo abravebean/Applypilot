@@ -106,7 +106,7 @@ here: move the one least likely to bite again to `decisions/lessons.md`, and sea
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
 - "Security guard atlanta" sent before any job had loaded kept its bare words. Test a search at each stage of loading: before the first jobs, between the two lists, and after. (#572)
-- "Security guard atlanta" found 1 job, "security guard near atlanta" 41. Try the searches people really type on the live list, each in several wordings, and compare the counts. (#570)
+- "Security guard atlanta" found 1 job, "security guard near atlanta" 41. Then "Memphis" in the city box, right under it, still meant three Memphises and gave Louisville's jobs. Try real searches in several wordings, in every box that takes them, and read the first ten towns. (#570, #573)
 - The Dec 30 crawl died in its first hour: two workers saved one board at once, and that one error ended all the others. Let saves of one thing take turns, and catch errors per item. (#566)
 - "Relatives here? If yes, give their full name" got the person's own name, on a lender's form. Try long questions that hold a familiar word at the end, not only short labels. (#565)
 - The job files outgrew their room three times and words were cut, though 72,000 were copies. Weigh the whole site (`site-room`) and look for doubles before cutting. (#562)
