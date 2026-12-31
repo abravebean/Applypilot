@@ -1294,6 +1294,8 @@ export function parseSiteJob(html: string, site: EmployerSite, today: string): O
 
 /** Pages read on one turn of an employer's own site; it takes turns until all are read, and is saved after each. */
 const SITE_PAGES_A_TURN = 150;
+/** A turn is not stopped halfway, so on a slow site it is shorter: a long one would run past the end of the crawl, unsaved. */
+const SITE_TURN_MS = 5 * 60_000;
 /** One page that fails is passed over; this many in a row mean the site is down, and the rest waits for the next run. */
 const SITE_FAILURES = 3;
 /** A page shorter than this, without a word on it, is empty: real ones run to thousands of characters. */
@@ -1354,12 +1356,15 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
     unread = unread.map((id) => [at(id), id] as const).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, Math.max(0, from.most - listed)).map(([, id]) => id);
   }
   const queue = [...unread, ...again];
+  const turn = Math.max(1, Math.min(SITE_PAGES_A_TURN, Math.floor(SITE_TURN_MS / (from.everyMs ?? 1000))));
+  // More than a site puts up in a day: most of these have been there a while, whatever day their pages say.
+  const filling = unread.length > Math.max(SITE_PAGES_A_TURN, jobs.size / 10);
   const some = async (): Promise<number> => {
     // What the last turn read is saved by now.
     for (const p of postings) p.listOnly = true;
     let got = 0;
     let failed = 0;
-    for (const id of queue.splice(0, SITE_PAGES_A_TURN)) {
+    for (const id of queue.splice(0, turn)) {
       const url = jobs.get(id)!;
       if ((await allowed?.(url)) === false) continue;
       let job: ReturnType<typeof parseSiteJob> = null;
@@ -1388,7 +1393,7 @@ async function site(seed: Seed, { http, now, saved, allowed, later }: ReadContex
     return got;
   };
   if ((await some()) && queue.length) later?.(some);
-  return { company: from.name, postings, ...(from.newestOnly ? { truncated: true } : {}) };
+  return { company: from.name, postings, ...(filling ? { filling } : {}), ...(from.newestOnly ? { truncated: true } : {}) };
 }
 
 /** All federal announcements, one board of many employers. Read only with a key (cli.ts). */

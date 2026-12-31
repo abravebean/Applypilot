@@ -176,6 +176,30 @@ describe('employers’ own careers sites', () => {
     expect(saved.get(`site:${HOST}`)!.jobs.some((j) => j.firstSeenIsNew)).toBe(false);
   });
 
+  it('gives no day to "posted today" while many of a site\'s jobs are read for the first time, weeks on', async () => {
+    const saved = new Map<string, BoardState>();
+    await run(careers({ 1: page() }), saved);
+    const day = '2027-01-10';
+    const many = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [i + 1, page({ datePosted: i % 2 ? day : '2027-01-02' })]));
+    await run(careers(many), saved, new Date(`${day}T12:00:00Z`));
+    const days = saved.get(`site:${HOST}`)!.jobs.map((j) => j.postedAt);
+    expect(days).toHaveLength(200);
+    expect(days).not.toContain(day);
+    expect(days.filter((d) => d === '2027-01-02')).toHaveLength(99);
+  });
+
+  it('takes short turns on a site read slowly, so the crawl can end on time', async () => {
+    const site = EMPLOYER_SITES[HOST]! as { everyMs?: number };
+    site.everyMs = 15_000;
+    try {
+      const s = careers(Object.fromEntries(Array.from({ length: 45 }, (_, i) => [i + 1, page()])));
+      const read = await s.read();
+      expect(read.postings.filter((p) => !p.listOnly)).toHaveLength(20);
+    } finally {
+      delete site.everyMs;
+    }
+  });
+
   it('keeps jobs a sitemap of only the newest ones no longer names', async () => {
     const site = EMPLOYER_SITES[HOST]! as { newestOnly?: true };
     site.newestOnly = true;

@@ -188,17 +188,18 @@ const SITE_FILLS = 7;
 /**
  * The posting day an employer's own site gives. Some put today's date on whatever changed that day: on Dec 25, 2026 a
  * third of Lowe's and Merck's jobs, and most of Honda's, were "posted" on Christmas Day. So a day never moves later, and
- * while the site is first read, "today" and "yesterday" say nothing.
+ * while many of its jobs are read for the first time, "today" and "yesterday" say nothing.
  */
-function sitePostedAt(day: string | null, old: IndexedJob | undefined, since: string | null | undefined, today: string): string | null {
+function sitePostedAt(day: string | null, old: IndexedJob | undefined, since: string | null | undefined, today: string, filling: boolean): string | null {
   const recent = (from: string | null | undefined, days: number) => from !== undefined && from !== null && Date.parse(today) - Date.parse(from.slice(0, 10)) <= days * DAY;
   if (old) return old.postedAt && (!day || old.postedAt < day) ? old.postedAt : recent(day, 1) ? old.postedAt : day;
-  return recent(day, 1) && (!since || recent(since, SITE_FILLS)) ? null : day;
+  return recent(day, 1) && (filling || !since || recent(since, SITE_FILLS)) ? null : day;
 }
 
 /** Turns one board's postings into index records, keeping first-seen dates from the last run. */
 export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | null, today: string): { company: string; jobs: IndexedJob[]; newCount: number; filtered: number; closed: ClosedJob[] } {
   const key = seedKey(seed);
+  const filling = read.filling === true;
   const company = (read.company || seed.name || prev?.company || nameFromSlug(seed.slug.split('/')[0]!)).trim();
   const before = new Map((prev?.jobs ?? []).map((j) => [j.id, j]));
   const seen = new Set<string>();
@@ -257,7 +258,7 @@ export function indexPostings(seed: Seed, read: BoardRead, prev: BoardState | nu
       skills: postingSkills(title, description, p.company?.trim() || company),
       description,
       url: trustedUrl(seed, p)!,
-      postedAt: seed.ats === 'site' ? sitePostedAt(p.postedAt, old, prev?.since, today) : earlier(p.postedAt, old?.postedAt),
+      postedAt: seed.ats === 'site' ? sitePostedAt(p.postedAt, old, prev?.since, today, filling) : earlier(p.postedAt, old?.postedAt),
       firstSeen: old?.firstSeen ?? today,
       firstSeenIsNew: old ? Boolean(old.firstSeenIsNew) : reallyNew,
       lastSeen: today,
