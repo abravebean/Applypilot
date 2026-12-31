@@ -9,6 +9,7 @@ assistant dallas" 10 and 43; "warehouse chicago" 105 and 305. Most people type t
   it has more jobs than there are titles with its name in them (ten times less strict with the state typed). Alone in the
   box, companies whose name starts with it count against it: "corning".
 - **A city before the job is offered, not used**: "Boston Scientific" starts with one.
-- **A search sent while only the newest jobs are in is read again** once the older ones are. On a phone that is every first search.
+- **A search sent while only the newest jobs are in is read again** once the older ones are. On a phone that is every first search. So is
+  one sent before any job is in, and it asks for the older ones itself (#572).
 - **Filters the last search left on are dropped when they hide nearly all of the next one**: "full time", then
   "internship", showed 6 jobs. Otherwise they stay, since "remote", then "customer service", often means both.

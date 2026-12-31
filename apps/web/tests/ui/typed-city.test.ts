@@ -70,6 +70,26 @@ describe('a city typed with the job', () => {
       await clean();
     });
 
+  for (const kind of ['phone', 'desktop'] as const)
+    it(`does so for a search sent before any job has arrived (${kind})`, async () => {
+      const { page, clean } = await open(browser, '/about/', kind);
+      await withGuards(page);
+      let arrive = () => {};
+      const sent = new Promise<void>((go) => (arrive = go));
+      await page.route('**/data/list.js?*', async (r) => {
+        await sent;
+        await r.fallback();
+      });
+      await page.goto(new URL('/', page.url()).href, { waitUntil: 'commit' });
+      await page.fill('#q', 'security guard atlanta');
+      await page.press('#q', 'Enter');
+      await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('security guard atlanta');
+      arrive();
+      await expect.poll(() => count(page), { timeout: 10_000 }).toBe(11);
+      expect(new URL(page.url()).searchParams.get('place')).toBe('Atlanta, GA');
+      await clean();
+    });
+
   it('a search of nothing but filters doesn’t hide the next one', async () => {
     const { page, clean } = await open(browser, '/about/');
     await withGuards(page);
