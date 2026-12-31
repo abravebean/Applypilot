@@ -7,7 +7,7 @@ const job = (id: string, company: string, title = 'Data Entry Clerk', posted = t
   ({ id, title, company, posted, flags: 0, skills: [], otherPlaces: [], states: [], location: 'Remote', workplace: 'remote', field: 'admin', level: 'entry', yearsMin: null, pay: null, country: 'us' }) as unknown as Job;
 
 describe('agencies that sell insurance', () => {
-  it.each(['Globe Life AO', 'AIL', 'AO Platinum Agency', 'AO Globe Life', 'Globe Life AIL - Smith Organization', 'American Income Life: AO - Jane Doe', 'American Income Life Insurance Company'])('yes: %s', (company) => expect(sellsInsurance({ company })).toBe(true));
+  it.each(['Globe Life AO', 'AIL', 'AO Platinum Agency', 'AO Globe Life', 'Globe Life AIL - Smith Organization', 'American Income Life: AO - Jane Doe', 'American Income Life Insurance Company', 'Spieldenner Financial Group'])('yes: %s', (company) => expect(sellsInsurance({ company })).toBe(true));
   // The insurer's own offices, and names that only hold the letters.
   it.each(['Globe Life', 'AIL Technologies of Globe', 'Mailchimp', 'Kaiser AO', 'Globe Telecom', 'Vail Health'])('no: %s', (company) => expect(sellsInsurance({ company })).toBe(false));
 

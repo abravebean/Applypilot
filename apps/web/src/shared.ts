@@ -1255,6 +1255,10 @@ export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: 
   return c;
 }
 
+/** "Cashier" and "warehouse" ask for the work, not for running the place. In an office a manager may run only a product. */
+const HANDS_ON: ReadonlySet<Field> = new Set(['trades', 'hospitality', 'healthcare', 'support', 'admin', 'security', 'education', 'operations', 'sales']);
+const RUNS_IT = /\b(?:managers?|management|mgr|supervisors?|directors?|superintendents?|foreman|chief|vice president|vp|(?:shift|team) lead(?:er)?s?)\b/i;
+
 /**
  * "Relevant" with no resume: fresh postings first, a little credit for stating pay and for
  * matching the search in the title. With a resume, the match score leads and freshness breaks ties.
@@ -1270,9 +1274,12 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   // those however new it is and whatever its title (they earn up to 1.55), and so does one that names no employer.
   const everywhere = notOnlyHere(j, f) ? (match === undefined ? -1.6 : -0.6) : 0;
   const nobody = (j.flags ?? 0) & FLAG.unnamed ? -0.4 : 0;
+  // Two weeks newer is worth as much as 15 miles: near ones first, among jobs about as new.
+  const far = f.within && f.places.length ? -0.8 * Math.min(1, (foundNear(j, f)?.miles ?? 0) / 25) : 0;
+  const boss = f.q && HANDS_ON.has(j.field) && RUNS_IT.test(j.title) && !RUNS_IT.test(f.q) && !f.levels.length ? -0.8 : 0;
   // Below everything else that fits (jobs earn up to 1.55), unless the search asks for such work.
   const selling = !f.company && goesLast(j, f.q) ? -4 : 0;
-  const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill + everywhere + nobody;
+  const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill + everywhere + nobody + far + boss;
   return (match === undefined ? base : match / 100 * 3 + base * 0.5) + selling;
 }
 
