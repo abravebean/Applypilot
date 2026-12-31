@@ -1,3 +1,4 @@
+import { countStep } from './count.ts';
 import type { Field } from '@applypilot/crawler/src/types.ts';
 import { googleReminder, isNewIn, newestDay, openedNow, REMINDER_PATH, type SavedSearch } from '../alerts.ts';
 import { savesData, TOUCH_ONLY, type DeviceHints } from '../saves-data.ts';
@@ -1686,6 +1687,7 @@ enterSubmits(form, qEl);
 let typing: number | undefined;
 form.addEventListener('submit', (e) => {
   e.preventDefault();
+  countStep('search');
   clearTimeout(typing);
   showTools();
   f = readSearch();

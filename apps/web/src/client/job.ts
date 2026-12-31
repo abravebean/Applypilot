@@ -1,3 +1,4 @@
+import { countStep } from './count.ts';
 import { INSURANCE_LABEL, INSURANCE_NOTE, sellsInsurance } from '../insurance-sales.ts';
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
@@ -761,7 +762,10 @@ ${extensionBox(d)}
 let left: Detail | null = null;
 function askApplied(d: Detail) {
   const box = root.querySelector<HTMLElement>('#asked')!;
-  root.querySelector('#apply')!.addEventListener('click', () => (left = d));
+  root.querySelector('#apply')!.addEventListener('click', () => {
+    left = d;
+    countStep('apply');
+  });
   box.addEventListener('click', (e) => {
     const answer = (e.target as HTMLElement).closest<HTMLElement>('[data-asked]')?.dataset.asked;
     if (!answer) return;
