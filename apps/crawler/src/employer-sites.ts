@@ -26,10 +26,10 @@ export interface EmployerSite {
   read?: (html: string) => JobPostingData | undefined;
 }
 
-/** Jobs of one big employer at most, and a page every two seconds: about 40 minutes for the first read, a few new pages a day after it. */
-const BIG = { most: 1200, everyMs: 2000 } as const;
-/** Sites that answered 403 after some 40 pages at one a second. */
-const SLOWER = { most: 1200, everyMs: 4000 } as const;
+/** Jobs of one big employer at most, and a page every two seconds: about three hours for the first read, a few new pages a day after it. */
+const BIG = { most: 5000, everyMs: 2000 } as const;
+/** Sites that answered 403 after some 50 pages a visit at two seconds a page, and after 10 at four: they get four pages a minute. */
+const SLOWER = { most: 5000, everyMs: 15_000 } as const;
 /** Careers sites built on the same three systems, whose sitemaps and addresses look alike. */
 const phenom = (host: string, name: string, at: 'us' | 'global' = 'us', index = 'sitemap_index.xml', pace: typeof BIG | typeof SLOWER = BIG): [string, EmployerSite] => [
   host,
@@ -58,7 +58,7 @@ const WELL_KNOWN: ReadonlyArray<[string, EmployerSite]> = [
   phenom('careers.dollartree.com', 'Dollar Tree', 'us', 'sitemap_index.xml', SLOWER),
   // Its shops go by other names, which people search for.
   phenom('jobs.tjx.com', 'TJX: TJ Maxx, Marshalls, HomeGoods', 'global', 'sitemap_index.xml', SLOWER),
-  ['careers.kohls.com', { name: "Kohl's", sitemap: 'https://careers.kohls.com/stores/sitemap_index.xml', job: /\/job\/([^/]+)\//, ...BIG }],
+  ['careers.kohls.com', { name: "Kohl's", sitemap: 'https://careers.kohls.com/stores/sitemap_index.xml', job: /\/job\/([^/]+)\//, ...SLOWER }],
   phenom('careers.michaels.com', 'Michaels'),
   ['jobs.walgreens.com', { ...radancy('jobs.walgreens.com', 'Walgreens', 'en/')[1], newestOnly: true }],
   radancy('careers.aldi.us', 'ALDI'),
@@ -68,14 +68,14 @@ const WELL_KNOWN: ReadonlyArray<[string, EmployerSite]> = [
   paradox('careers.nike.com', 'Nike'),
   paradox('careers.7-eleven.com', '7-Eleven'),
   paradox('jobs.loves.com', "Love's Travel Stops"),
-  phenom('careers.wawa.com', 'Wawa'),
+  phenom('careers.wawa.com', 'Wawa', 'us', 'sitemap_index.xml', SLOWER),
   // Food.
   eightfold('apply.starbucks.com', 'Starbucks', 'starbucks.com'),
   radancy('jobs.chipotle.com', 'Chipotle'),
   phenom('careers.panerabread.com', 'Panera Bread', 'global'),
   paradox('careers.compass-usa.com', 'Compass Group'),
   radancy('careers.sysco.com', 'Sysco', 'en/'),
-  phenom('careers.usfoods.com', 'US Foods'),
+  phenom('careers.usfoods.com', 'US Foods', 'us', 'sitemap_index.xml', SLOWER),
   // Parcels, security and fun.
   paradox('careers.fedex.com', 'FedEx'),
   phenom('www.jobs-ups.com', 'UPS', 'us', 'sitemap.xml'),
@@ -86,20 +86,20 @@ const WELL_KNOWN: ReadonlyArray<[string, EmployerSite]> = [
   // Banks and cards.
   radancy('www.capitalonecareers.com', 'Capital One'),
   radancy('jobs.citi.com', 'Citi'),
-  phenom('careers.pnc.com', 'PNC', 'global'),
+  phenom('careers.pnc.com', 'PNC', 'global', 'sitemap_index.xml', SLOWER),
   phenom('careers.truist.com', 'Truist'),
-  phenom('careers.usbank.com', 'U.S. Bank', 'global'),
+  phenom('careers.usbank.com', 'U.S. Bank', 'global', 'sitemap_index.xml', SLOWER),
   radancy('www.schwabjobs.com', 'Charles Schwab'),
   phenom('careers.mastercard.com', 'Mastercard', 'us', 'sitemap.xml'),
   // Health.
   radancy('www.kaiserpermanentejobs.org', 'Kaiser Permanente'),
   radancy('www.commonspirit.careers', 'CommonSpirit Health'),
   ['careers.unitedhealthgroup.com', { ...radancy('careers.unitedhealthgroup.com', 'UnitedHealth Group')[1], brands: ['Optum', 'UnitedHealthcare'] }],
-  phenom('careers.humana.com', 'Humana'),
+  phenom('careers.humana.com', 'Humana', 'us', 'sitemap_index.xml', SLOWER),
   phenom('jobs.thecignagroup.com', 'The Cigna Group', 'us', 'sitemap.xml'),
-  phenom('jobs.sutterhealth.org', 'Sutter Health'),
+  phenom('jobs.sutterhealth.org', 'Sutter Health', 'us', 'sitemap_index.xml', SLOWER),
   phenom('jobs.bswhealth.com', 'Baylor Scott & White Health'),
-  phenom('www.jobs.abbott', 'Abbott'),
+  phenom('www.jobs.abbott', 'Abbott', 'us', 'sitemap_index.xml', SLOWER),
   phenom('careers.lilly.com', 'Eli Lilly'),
   phenom('jobs.merck.com', 'Merck', 'us', 'sitemap.xml'),
   // Making things.
@@ -107,8 +107,8 @@ const WELL_KNOWN: ReadonlyArray<[string, EmployerSite]> = [
   phenom('careers.rtx.com', 'RTX', 'global'),
   eightfold('jobs.northropgrumman.com', 'Northrop Grumman', 'ngc.com'),
   radancy('careers.l3harris.com', 'L3Harris', 'en/'),
-  phenom('jobs.baesystems.com', 'BAE Systems', 'global'),
-  phenom('careers.geaerospace.com', 'GE Aerospace', 'global'),
+  phenom('jobs.baesystems.com', 'BAE Systems', 'global', 'sitemap_index.xml', SLOWER),
+  phenom('careers.geaerospace.com', 'GE Aerospace', 'global', 'sitemap_index.xml', SLOWER),
   paradox('careers.gevernova.com', 'GE Vernova'),
   eightfold('careers.deere.com', 'John Deere', 'johndeere.com'),
   phenom('careers.toyota.com', 'Toyota', 'us', 'sitemap.xml'),

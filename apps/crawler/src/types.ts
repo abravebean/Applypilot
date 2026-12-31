@@ -78,6 +78,8 @@ export interface BoardRead {
   truncated?: boolean;
   /** On such a board: the ids of saved jobs that weren't on the pages read, and whose own page says they are closed. */
   gone?: Set<string>;
+  /** Many of its jobs are read for the first time today, so "posted today" on their pages is not believed (crawl.ts). */
+  filling?: boolean;
 }
 
 export type Field =

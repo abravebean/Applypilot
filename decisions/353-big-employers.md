@@ -5,7 +5,7 @@ limit or refuse robots, and the site doesn't work around that. Their own careers
 allow their job pages in robots.txt, list them in a sitemap, and give each job's text, places and posting day in the page for
 search engines to read. They are in `WELL_KNOWN` (`apps/crawler/src/employer-sites.ts`), with the reasons the others are left out.
 
-- **At most 1,200 US jobs each** (`most`), a steady pick by the hash of the job's number, so all towns get some and the same jobs
+- **At most 1,200 US jobs each** (`most`; 5,000 since decision 569), a steady pick by the hash of the job's number, so all towns get some and the same jobs
   stay from day to day. All of Compass Group's 14,700 or CVS's 13,800 would crowd out the rest, and the site has a size limit.
 - **A page every two seconds**, four where the site answered 403 after some 40 pages. A 403 or 429 ends the visit, as before.
 - **"Posted today" is not believed at first** (`sitePostedAt`): many sites put today's date on every job that changed. In the first
