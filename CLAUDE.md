@@ -105,6 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- Phones now get the older jobs in two parts, and saved searches, the tiles' counts and the state question broke. When a list may be partial, walk every reader of "all jobs are in". (#583)
 - "Security guard atlanta" sent before any job had loaded kept its bare words. Test a search at each stage of loading: before the first jobs, between the two lists, and after. (#572)
 - "Security guard atlanta" found 1 job, with "near" 41; then "Memphis" in the city box gave Louisville's jobs. Try real searches in every box that takes them, and read the first ten towns. (#573)
 - The Dec 30 crawl died in its first hour: two workers saved one board at once, and that one error ended all the others. Let saves of one thing take turns, and catch errors per item. (#566)
@@ -115,5 +116,4 @@ The same mistake twice becomes a test, and its line goes. This repo is public: n
 - 137 of 840 made-up resumes lost a fact, though 24 designs had tests: each design was tried with one person. Mix people, layouts and files (`resume-bank/sweep.ts`), and compare every box. (#550)
 - Around New Year two date rules went wrong: May 2026 graduates read as not done yet, new jobs saying "January 6, 2026" as a year old. Test date rules as if it were December and January. (#519)
 - A bachelor's was matched to "Bachelors" by the rule, yet the page stayed empty: lists you type in go another way. Draw 462 real forms as pages, run Fill, and read what the page holds. (#512)
-- "Finance" was fixed, yet "cybersecurity" and 10 more broad words kept the same gap. When one word is wrong, count every word like it, and read 100 of the jobs a fix adds. (#547)
 - 47 of 1,182 postings were said to need a degree though a lower line took experience instead: only one sentence was read. Read the whole posting for what undoes a demand. (#457)

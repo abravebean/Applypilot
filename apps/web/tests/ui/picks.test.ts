@@ -206,7 +206,7 @@ describe('swipe yes or no', () => {
     await clean();
   });
 
-  it('a phone saving data gets the whole list before the first card', async () => {
+  it('a phone saving data has the last three weeks in before the first card', async () => {
     const { page, clean } = await open(browser, null as unknown as string, 'phone', plain);
     await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
     await page.goto(`${base()}/#swipe`);
@@ -216,7 +216,7 @@ describe('swipe yes or no', () => {
     await page.fill('#q', 'nurse');
     await page.keyboard.press('Enter');
     await openMode(page, 'swipe');
-    expect(await page.locator('.older-note').count()).toBe(0);
+    expect(await page.locator('#count').textContent()).toContain('from the last 3 weeks');
     await clean();
   });
 });

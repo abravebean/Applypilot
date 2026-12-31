@@ -22,7 +22,8 @@ async function withGuards(page: Page) {
       await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...more(jobs[0]!)], list.day)) });
     });
   await add('list.js', (j) => [...like(j, 2, 'Security Guard', 'Atlanta, GA'), ...like(j, 3, 'Mobile Developer', 'Austin, TX'), ...like(j, 1, 'Security Guard', 'Mobile, AL'), ...like(j, 1, 'Registered Nurse', 'Boise, ID').map((x) => ({ ...x, flags: FLAG.weekends }))]);
-  await add('list-older.js', (j) => like(j, 9, 'Security Guard', 'Marietta, GA'));
+  // A phone gets the older jobs in two parts; these are in the last one.
+  for (const file of ['list-older.js', 'list-months.js']) await add(file, (j) => like(j, 9, 'Security Guard', 'Marietta, GA'));
 }
 const count = async (page: Page) => Number((await page.locator('#count strong').first().textContent())!.replace(/,/g, ''));
 
@@ -49,6 +50,18 @@ describe('pay by the hour', () => {
     await page.locator('select[name=pay]').evaluate((x) => { (x as HTMLSelectElement).value = String(18 * 2080); x.dispatchEvent(new Event('change', { bubbles: true })); });
     await expect.poll(() => count(page)).toBe(3);
     expect(await page.locator('select[name=pay] [data-own]').count()).toBe(0);
+    await clean();
+  });
+});
+
+describe('a teenager’s search', () => {
+  it('goes to the page of jobs that hire at that age', async () => {
+    const { page, clean } = await open(browser, '/', 'phone');
+    await listReady(page);
+    await page.fill('#q', 'jobs for 16 year olds');
+    await page.press('#q', 'Enter');
+    await page.waitForURL(/\/teens\/\?age=16/);
+    expect(await page.locator('h1').textContent()).toMatch(/teen/i);
     await clean();
   });
 });
@@ -89,6 +102,22 @@ describe('a city typed with the job', () => {
       expect(new URL(page.url()).searchParams.get('place')).toBe('Atlanta, GA');
       await clean();
     });
+
+  it('"new york" is the city, though its words find the whole state', async () => {
+    const { page, clean } = await open(browser, '/about/');
+    await page.route('**/data/list.js?*', async (r) => {
+      const list = await (await r.fetch()).json();
+      const jobs = decodeIndex(list);
+      await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...like(jobs[0]!, 9, 'Dock Worker', 'Rochester, NY'), ...like(jobs[0]!, 6, 'Dock Worker', 'New York, NY')], list.day)) });
+    });
+    await page.goto(new URL('/', page.url()).href);
+    await listReady(page);
+    await page.fill('#q', 'dock worker new york');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => count(page), { timeout: 10_000 }).toBe(6);
+    expect(new URL(page.url()).searchParams.get('place')).toBe('New York, NY');
+    await clean();
+  });
 
   it('a search of nothing but filters doesn’t hide the next one', async () => {
     const { page, clean } = await open(browser, '/about/');

@@ -162,11 +162,14 @@ describe('easier to use', () => {
   it('a saved search opens on its new jobs, from the row or from a reminder', async () => {
     for (const device of ['desktop', 'phone'] as const) {
       const { page, clean } = await open(browser, '/?q=nurse', device);
-      const all = await listReady(page);
+      await listReady(page);
       await page.click('[data-quick=save]');
       const chip = page.locator('#searches [data-search]');
       await chip.waitFor();
       expect(await chip.textContent()).not.toContain('new');
+      // On a phone the months before come in now, so that none of them counts as new later.
+      await expect.poll(() => page.locator('.older-note').count()).toBe(0);
+      const all = Number((await page.locator('#count strong').textContent())!.replace(/\D/g, ''));
       // As if three of them were listed since it was last opened, later the same day.
       const back = () => page.evaluate(() => {
         for (const k of Object.keys(localStorage)) {

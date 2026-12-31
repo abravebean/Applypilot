@@ -1257,7 +1257,7 @@ export function facetCounts(jobs: readonly Job[], f: Filters, today: string, c: 
 
 /** "Cashier" and "warehouse" ask for the work, not for running the place. In an office a manager may run only a product. */
 const HANDS_ON: ReadonlySet<Field> = new Set(['trades', 'hospitality', 'healthcare', 'support', 'admin', 'security', 'education', 'operations', 'sales']);
-const RUNS_IT = /\b(?:managers?|management|mgr|supervisors?|directors?|superintendents?|foreman|chief|vice president|vp|(?:shift|team) lead(?:er)?s?)\b/i;
+const RUNS_IT = /\b(?:managers?|management|mgr|supervisors?|directors?|superintendents?|foreman|chief|vice president|vp|gm|(?:shift|team) lead(?:er)?s?)\b/i;
 
 /**
  * "Relevant" with no resume: fresh postings first, a little credit for stating pay and for
@@ -1562,6 +1562,12 @@ export function locationLabel(j: Job, here = ''): string {
  * job, read right after. Together they are the whole list, in its order.
  */
 export const LIST_FILES = ['data/list.js', 'data/list-older.js'] as const;
+/**
+ * The older jobs once more, in two parts, for phones: those from the last three weeks are a third of the download, and
+ * answer most searches. The rest come when a search finds few, or when asked for.
+ */
+export const OLDER_PARTS = ['data/list-weeks.js', 'data/list-months.js'] as const;
+export const PART_DAYS = 21;
 /** The first file goes back two weeks, or fewer whole days when that is more jobs than a phone reads quickly. */
 export const NEWEST_DAYS = 14;
 export const NEWEST_MOST = 40_000;
@@ -1624,7 +1630,7 @@ export async function readColumns(res: Response): Promise<PackedIndex> {
 }
 
 /** One of the list's files; throws when it can't be read. */
-export async function readList(base: string, file: (typeof LIST_FILES)[number], init: RequestInit = {}, ask?: (url: string) => Promise<Response>): Promise<PackedIndex> {
+export async function readList(base: string, file: (typeof LIST_FILES | typeof OLDER_PARTS)[number], init: RequestInit = {}, ask?: (url: string) => Promise<Response>): Promise<PackedIndex> {
   const res = await fetchAgain(dataUrl(base, file), init, ask);
   if (!res.ok) throw new Error(`${file} ${res.status}`);
   return readColumns(res);
