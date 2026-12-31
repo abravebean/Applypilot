@@ -1,7 +1,7 @@
 /** The home page for someone new: the kinds of work, one-tap starts, and dark mode everywhere. */
 import type { Browser, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { a11y, addResume, base, launch, listReady, open, overflowsX } from './browser.ts';
+import { a11y, addResume, base, engine, launch, listReady, open, overflowsX } from './browser.ts';
 
 let browser: Browser;
 beforeAll(async () => {
@@ -52,6 +52,7 @@ describe('one-tap starts', () => {
 describe('Kinds of work', () => {
   for (const size of ['desktop', 'phone'] as const)
     it(`one tap on a kind lists its jobs, the same as its link, and the counts are true (${size})`, async () => {
+      const inParts = size === 'phone' && engine !== 'firefox'; // Playwright's Firefox can't be a touch screen
       const { page, clean, requests } = await open(browser, '/', size, plain);
       await listReady(page);
       expect(await page.locator('h1').textContent()).toBe('What kind of work do you want?');
@@ -63,7 +64,7 @@ describe('Kinds of work', () => {
       expect(says).toBeGreaterThan(0);
       expect(requests.filter((u) => !/icon|\/logos\//.test(u) && /\.(gif|mp4|webm|png|jpe?g)(\?|$)/.test(u))).toEqual([]); // the pictures are drawn in the page; company logos are files
       await tile.click();
-      if (size === 'phone') {
+      if (inParts) {
         // The last three weeks first, and the count says so.
         await expect.poll(() => page.locator('#count').textContent()).toContain('from the last 3 weeks');
         await page.click('#all-jobs');
@@ -74,7 +75,7 @@ describe('Kinds of work', () => {
       expect(await page.locator('#count').evaluate((el) => el === document.activeElement)).toBe(true);
       await page.goto(new URL(link, `${base()}/`).href); // before any script, the link does the same
       await listReady(page);
-      if (size === 'phone') await page.click('#all-jobs');
+      if (inParts) await page.click('#all-jobs');
       await expect.poll(() => count(page)).toBe(says);
       await clean();
     });

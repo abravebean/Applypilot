@@ -64,6 +64,7 @@ import {
   OLDER_PARTS,
   PART_DAYS,
 } from '../shared.ts';
+import { goesLast } from '../insurance-sales.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
 import { openGuide } from './guide.ts';
@@ -1467,7 +1468,12 @@ function restWaits(have: readonly Job[]) {
 }
 /** Fewer than this from the last weeks: older ones are worth the download. */
 const FEW_RECENT = 20;
-const wantsRest = () => !isDefault() && (current.length < FEW_RECENT || f.posted === '30' || f.region === 'any');
+/** Ads that go last don't count: 25 of them hid the four real data entry jobs from the month before. */
+const fewRecent = () => {
+  let n = 0;
+  return !current.some((j) => !goesLast(j, f.q) && ++n >= FEW_RECENT);
+};
+const wantsRest = () => !isDefault() && (fewRecent() || f.posted === '30' || f.region === 'any');
 
 /** Adds the older jobs to a list that started with only the newest, keeping the visitor's page. The caller shows the newest meanwhile. */
 async function addOlder(have: readonly Job[] = newestJobs, read: () => Promise<Job[] | null> = readOlder) {
