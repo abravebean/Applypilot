@@ -1225,7 +1225,7 @@ async function placeFilters(): Promise<Partial<Filters>> {
   const state = Object.keys(STATE_NAMES).find((c) => STATE_NAMES[c] === stateNamed(p.near ?? ''));
   if (state) return { ...none, states: [state], orRemote: p.remoteOk };
   const zipped = zipIn(p.near ?? '')?.rest === '' ? await zipCity(p.near!) : null;
-  const places = zipped ? [zipped] : placesFor(p.near ?? '', knownPlaces);
+  const places = zipped ? [zipped] : busiest(placesFor(p.near ?? '', knownPlaces));
   if (!places.length || !(await readCitiesOnce())) return none;
   for (const within of MILES.filter((m) => m >= NEARBY)) {
     const around: Filters = { ...f, ...none, places, within };
@@ -1517,6 +1517,8 @@ async function suggestTitles() {
 
 /** Typed cities that are real: ones with jobs, or on the list of US cities. "Dalas, TX" is a slip, not a town with no jobs. */
 const realCities = (found: string[]) => found.filter((p) => knownPlaces.includes(p) || !cities || spotOf(cities, p));
+/** "Memphis" on its own is the one with the most jobs, as in the search box, not every town of that name: Memphis, IN is next to Louisville. `knownPlaces` is busiest first. */
+const busiest = (found: string[]) => (found.length > 1 ? [knownPlaces.find((p) => found.includes(p)) ?? found[0]!] : found);
 
 const notFound = (text: string) => `We couldn’t find “${text}”. Try a city with its state, like “Dallas, TX”, a ZIP code, or a state’s full name.`;
 /** Which city a ZIP code is in: one file, the same for everyone, fetched when a ZIP code is typed, so the code is sent nowhere. */
@@ -1544,7 +1546,7 @@ async function placeIn(text: string): Promise<Partial<Filters> | null> {
   let places = named ? [] : placesFor(text, knownPlaces);
   if (places.length) {
     await readCitiesOnce();
-    places = realCities(places);
+    places = busiest(realCities(places));
   }
   const code = named ?? (!places.length && statesMatching(text).length === 1 ? statesMatching(text)[0] : undefined);
   return code ? { states: [code] } : places.length ? { places, within: NEARBY } : null;
@@ -1753,7 +1755,7 @@ async function addCity() {
   if (state) found = [STATEWIDE(state)];
   if (!state && found.length) {
     await readCitiesOnce();
-    found = realCities(found);
+    found = busiest(realCities(found));
   }
   if (!found.length) {
     cityMsg.textContent = `We couldn’t find “${text}” as a US city. Add the state, like “Plano, Texas”, or type just a state, like “Texas”, for every job there.`;

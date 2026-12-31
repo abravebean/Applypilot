@@ -118,4 +118,27 @@ describe('a city typed with the job', () => {
     expect(new URL(page.url()).searchParams.get('place')).toBeNull();
     await clean();
   });
+
+  for (const [box, first] of [['#state-pick-in', 'warehouse associate'], ['#city-in', '']] as const)
+    it(`a city that several states have is the busiest one, not all of them (${box})`, async () => {
+      const { page, clean } = await open(browser, '/about/', box === '#city-in' ? 'desktop' : 'phone');
+      await page.route('**/data/list.js?*', async (r) => {
+        const list = await (await r.fetch()).json();
+        const jobs = decodeIndex(list);
+        const j = jobs[0]!;
+        await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...like(j, 3, 'Warehouse Associate', 'Memphis, TN'), ...like(j, 1, 'Warehouse Associate', 'Memphis, TX').map((x) => ({ ...x, id: `t${x.id}` })), ...like(j, 1, 'Warehouse Associate', 'Memphis, IN').map((x) => ({ ...x, id: `i${x.id}` })), ...like(j, 2, 'Warehouse Associate', 'Louisville, KY')], list.day)) });
+      });
+      await page.goto(new URL('/', page.url()).href);
+      await listReady(page);
+      if (first) {
+        await page.fill('#q', first);
+        await page.press('#q', 'Enter');
+        await page.waitForSelector(`${box}:visible`);
+      }
+      await page.fill(box, 'Memphis');
+      await page.press(box, 'Enter');
+      await expect.poll(() => new URL(page.url()).searchParams.get('place'), { timeout: 10_000 }).toBe('Memphis, TN');
+      await expect.poll(() => count(page)).toBe(3);
+      await clean();
+    });
 });
