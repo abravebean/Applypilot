@@ -9,6 +9,7 @@ Lists of rows hide what a page says. These checks found most of the mistakes fix
 Actions, because the sandbox reaches neither the live site nor the saved crawl. They only read, and print public postings.
 
 1. Pick a check, and a seed nobody used yet (each seed reads other jobs):
+   - `live-searches`: types the searches in `inputs[find]` (separated by ";") on a phone screen, a first visit each, and prints the count, notes, first ten jobs and megabytes (about 15 seconds a search).
    - `live-pages`: opens 40 live job pages on a phone screen and prints each one whole (about 4 minutes).
      Add `-f 'inputs[find]=federal jobs'` to open only jobs a visitor finds with that search.
    - `said-and-shown`: compares about 100,000 jobs as the site shows them with the lines their own text labels

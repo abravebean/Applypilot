@@ -61,6 +61,30 @@ describe('counting visitors', () => {
     expect(await page.locator('#count').textContent()).toBe('How we count visitors');
   });
 
+  it('counts that somebody searched, opened a job and tapped Apply, once a day each, and never which', async () => {
+    const { page, asked, answers } = await person();
+    const steps = () => asked.filter((x) => !/\/(?:new|day)\.js$/.test(x));
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    for (const q of ['nurse', 'engineer']) {
+      await page.fill('#q', q);
+      await page.press('#q', 'Enter');
+    }
+    await expect.poll(steps).toEqual([`${base()}/count/search.js`]);
+    await page.fill('#q', '');
+    await page.press('#q', 'Enter');
+    const href = await page.locator('#rows a[href*="job/?id="]').first().getAttribute('href');
+    for (let i = 0; i < 2; i++) {
+      await page.goto(new URL(href!, `${base()}/`).href);
+      await page.locator('#apply').waitFor();
+      // The employer's page isn't opened: only the tap counts.
+      await page.evaluate(() => document.querySelector('#apply')!.addEventListener('click', (e) => e.preventDefault()));
+      await page.locator('#apply').click();
+    }
+    await expect.poll(steps).toEqual(['search', 'job', 'apply'].map((x) => `${base()}/count/${x}.js`));
+    await expect.poll(() => answers.every((x) => x === 200)).toBe(true);
+  });
+
   it('says which of our posts brought somebody new, once', async () => {
     const { page, asked, answers } = await person();
     await page.goto(`${base()}/ig/`, { waitUntil: 'networkidle' });
