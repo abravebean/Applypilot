@@ -98,6 +98,7 @@ const WELL_KNOWN: ReadonlyArray<[string, EmployerSite]> = [
   phenom('careers.humana.com', 'Humana', 'us', 'sitemap_index.xml', SLOWER),
   phenom('jobs.thecignagroup.com', 'The Cigna Group', 'us', 'sitemap.xml'),
   phenom('jobs.sutterhealth.org', 'Sutter Health', 'us', 'sitemap_index.xml', SLOWER),
+  phenom('jobs.ascension.org', 'Ascension'),
   phenom('jobs.bswhealth.com', 'Baylor Scott & White Health'),
   phenom('www.jobs.abbott', 'Abbott', 'us', 'sitemap_index.xml', SLOWER),
   phenom('careers.lilly.com', 'Eli Lilly'),
