@@ -53,6 +53,8 @@ GitHub Pages takes a site of 1 GB, and by Dec 30 2026 the job files alone were 7
 `r2` at the top of `jobs-site.yml`, that workflow puts them in the R2 bucket `applypilot-jobs`, bundled 36 to a file, and a small
 Worker (`apps/web/r2/worker.ts`) answers for them at the address they always had, `/d/*`. Free up to 10 GB, a million saves and ten million reads a month, and
 100,000 Worker requests a day. One publish saves at most 1,296 files.
+Cloudflare has no spending limit for R2, so `publish.ts` has ours: it refuses at 5 GB held or 500,000 saves in a month. The bucket stays private, and the account
+stays on the Workers Free plan, which stops at its daily limit and doesn't bill.
 
 Setup: turn on R2 in Cloudflare, then make a token with *Account › Workers R2 Storage*, *Account › Workers Scripts* and
 *Zone › Workers Routes* (kevinvtran.dev), all *Edit*, and save it as the repository secret `CLOUDFLARE_API_TOKEN`.

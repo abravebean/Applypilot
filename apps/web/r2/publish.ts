@@ -7,7 +7,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -62,6 +63,26 @@ export function changed(dir: string, etags: ReadonlyMap<string, string>): string
   return readdirSync(dir).filter((f) => etags.get(`d/${f}`) !== createHash('md5').update(readFileSync(join(dir, f))).digest('hex'));
 }
 
+/** Where this month's saves are counted, in the bucket itself. */
+const COUNT = 'saves.json';
+/** R2 gives 10 GB and a million saves a month away, and Cloudflare has no spending limit for it. Ours stop at half. */
+export const MOST = { bytes: 5e9, saves: 500_000 } as const;
+export interface Saves {
+  month: string;
+  saves: number;
+}
+
+/**
+ * The month's count with this publish in it, or an error when R2 could start to cost money. `size` is what the
+ * bucket would hold afterwards.
+ */
+export function within(before: Saves | null, month: string, saves: number, size: number): Saves {
+  if (!(size <= MOST.bytes)) throw new Error(`R2 would hold ${(size / 1e9).toFixed(1)} GB, over our limit of ${MOST.bytes / 1e9} GB (10 are free). Nothing was sent.`);
+  const total = (before?.month === month ? before.saves : 0) + saves;
+  if (!(total <= MOST.saves)) throw new Error(`R2 would get save number ${total} of ${month}, over our limit of ${MOST.saves} (a million are free). Nothing was sent.`);
+  return { month, saves: total };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (name: string) => {
     const at = process.argv.indexOf(name);
@@ -88,14 +109,22 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     AWS_RESPONSE_CHECKSUM_VALIDATION: 'when_required',
   };
   const aws = (...args: string[]) => execFileSync('aws', [...args, '--endpoint-url', `https://${account}.r2.cloudflarestorage.com`], { env, encoding: 'utf8', maxBuffer: 64e6 });
-  const listed = JSON.parse(aws('s3api', 'list-objects-v2', '--bucket', BUCKET, '--prefix', 'd/', '--output', 'json') || '{}') as { Contents?: Array<{ Key: string; ETag: string }> };
-  const todo = new Set(changed(bundles, new Map((listed.Contents ?? []).map((o) => [o.Key, o.ETag.replaceAll('"', '')]))));
+  const listed = JSON.parse(aws('s3api', 'list-objects-v2', '--bucket', BUCKET, '--output', 'json') || '{}') as { Contents?: Array<{ Key: string; ETag: string; Size: number }> };
+  const held = new Map((listed.Contents ?? []).map((o) => [o.Key, o]));
   const all = readdirSync(bundles);
+  const todo = new Set(changed(bundles, new Map([...held].map(([key, o]) => [key, o.ETag.replaceAll('"', '')]))));
+  const size = [...held.values()].filter((o) => !all.includes(o.Key.replace(/^d\//, ''))).reduce((n, o) => n + o.Size, 0) + all.reduce((n, f) => n + statSync(join(bundles, f)).size, 0);
+  const counted = held.has(COUNT) ? (JSON.parse(aws('s3', 'cp', `s3://${BUCKET}/${COUNT}`, '-')) as Saves) : null;
+  // A few more for the lists and the count itself. Counted before they are sent: a publish that breaks off counts in full.
+  const count = within(counted, new Date().toISOString().slice(0, 7), todo.size + 10, size);
+  const note = join(tmpdir(), COUNT);
+  writeFileSync(note, JSON.stringify(count));
+  aws('s3', 'cp', note, `s3://${BUCKET}/${COUNT}`, '--only-show-errors');
   for (const f of all) if (!todo.has(f)) rmSync(join(bundles, f));
   // One piece each, or the etag is no longer the MD5.
   execFileSync('aws', ['configure', 'set', 'default.s3.multipart_threshold', '1GB'], { env });
   if (todo.size) aws('s3', 'cp', bundles, `s3://${BUCKET}/d/`, '--recursive', '--only-show-errors', '--content-type', 'application/octet-stream');
-  console.log(`R2: ${todo.size} of ${all.length} bundles were new`);
+  console.log(`R2: ${todo.size} of ${all.length} bundles were new; ${(size / 1e9).toFixed(2)} GB held, ${count.saves} saves in ${count.month}`);
 
   await putWorker(api, { account, zone, host, code: readFileSync(arg('--worker'), 'utf8') });
   // The pages without job files may only follow when this address answers from R2.

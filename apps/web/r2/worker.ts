@@ -1,6 +1,7 @@
 /**
  * Answers `/d/*` on the site's own address with job files from Cloudflare R2, so pages, the extension and installed add-ons
- * ask for the same address as before. Anything it can't give comes from GitHub Pages, where the rest of the site is.
+ * ask for the same address as before. On Cloudflare's free plan a Worker answers 100,000 requests a day and then stops: at two
+ * reads each that is 6.2 million a month, under the 10 million R2 gives away, so no crowd can cost money. Anything it can't give comes from GitHub Pages, where the rest of the site is.
  */
 import { HEAD_BYTES, sliceOf, whereIs } from './where.ts';
 
@@ -20,7 +21,7 @@ export async function readFile(env: Env, path: string): Promise<ArrayBuffer | nu
   const where = whereIs(path);
   if (!where) return null;
   // A new version can land between the two reads: then the second gives no bytes, and both are done again.
-  for (let tries = 0; tries < 3; tries++) {
+  for (let tries = 0; tries < 2; tries++) {
     const head = await env.JOBS.get(where.key, { range: { offset: 0, length: HEAD_BYTES } });
     if (!head || !('arrayBuffer' in head)) return null;
     const slice = sliceOf(await head.arrayBuffer(), where.at);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeBundles } from '../r2/bundle.ts';
-import { BUCKET, changed, cloudflare, ensureBucket, putWorker, whose, WORKER } from '../r2/publish.ts';
+import { BUCKET, changed, cloudflare, ensureBucket, MOST, putWorker, whose, within, WORKER } from '../r2/publish.ts';
 import { whereIs } from '../r2/where.ts';
 import worker, { type Env } from '../r2/worker.ts';
 
@@ -138,5 +138,14 @@ describe('putting them there', () => {
     const md5 = (f: string) => createHash('md5').update(readFileSync(join(out, f))).digest('hex');
     expect(changed(out, new Map())).toHaveLength(3);
     expect(changed(out, new Map([['d/00.bin', md5('00.bin')], ['d/zz.bin', 'older']])).sort()).toEqual(['0a.bin', 'zz.bin']);
+  });
+
+  it('refuses before anything could cost money', () => {
+    expect(within(null, '2027-01', 1300, 8e8)).toEqual({ month: '2027-01', saves: 1300 });
+    expect(within({ month: '2027-01', saves: 1300 }, '2027-01', 1300, 8e8).saves).toBe(2600);
+    expect(within({ month: '2026-12', saves: MOST.saves }, '2027-01', 1300, 8e8).saves).toBe(1300);
+    expect(() => within({ month: '2027-01', saves: MOST.saves - 1000 }, '2027-01', 1300, 8e8)).toThrow('Nothing was sent');
+    expect(() => within(null, '2027-01', 1300, MOST.bytes + 1)).toThrow('Nothing was sent');
+    expect(() => within({ month: '2027-01' } as never, '2027-01', 1300, 8e8)).toThrow('Nothing was sent');
   });
 });
