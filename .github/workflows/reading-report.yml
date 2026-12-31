@@ -7,15 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: 'reading-report: how well the rules read. said-and-shown: jobs shown another way than their own text says. live-pages: 40 live job pages, whole. title-and-shown: every live job beside its own title. one-title: every live job beside the others of its title. odd-titles: titles whose words are mostly seen in another kind of work (the seed is the page). text-room: what the job texts take of the site. site-room: builds the site and weighs every part of it (25 minutes). logos: where each job system shows a company logo.'
+        description: 'reading-report: how well the rules read. said-and-shown: jobs shown another way than their own text says. live-pages: 40 live job pages, whole. live-searches: what the searches named below give a phone on a first visit. title-and-shown: every live job beside its own title. one-title: every live job beside the others of its title. odd-titles: titles whose words are mostly seen in another kind of work (the seed is the page). text-room: what the job texts take of the site. site-room: builds the site and weighs every part of it (25 minutes). logos: where each job system shows a company logo.'
         type: choice
-        options: [reading-report, said-and-shown, live-pages, title-and-shown, one-title, odd-titles, text-room, site-room, logos]
+        options: [reading-report, said-and-shown, live-pages, live-searches, title-and-shown, one-title, odd-titles, text-room, site-room, logos]
         default: reading-report
       seed:
         description: Another number reads other jobs.
         default: '1'
       find:
-        description: 'live-pages only: open jobs a visitor finds with this search, such as "federal jobs".'
+        description: 'live-pages: open jobs a visitor finds with this search, such as "federal jobs". live-searches: the searches, separated by ";".'
         default: ''
   pull_request:
     paths: ['apps/crawler/src/classify.ts', 'packages/core/src/discovery/pay.ts', 'packages/core/src/discovery/normalize.ts', 'packages/core/src/ranking/blockers.ts', 'apps/crawler/scripts/reading-report.ts', '.github/workflows/reading-report.yml']
@@ -69,6 +69,10 @@ jobs:
         if: inputs.check == 'live-pages'
         env: { SEED: '${{ inputs.seed }}', FIND: '${{ inputs.find }}' }
         run: node apps/web/scripts/live-pages.ts --seed "$SEED" --find "$FIND"
+      - name: Live searches
+        if: inputs.check == 'live-searches'
+        env: { FIND: '${{ inputs.find }}' }
+        run: node apps/web/scripts/live-searches.ts "$FIND"
       - name: Title and shown
         if: inputs.check == 'title-and-shown'
         env: { SEED: '${{ inputs.seed }}' }
