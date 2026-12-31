@@ -26,7 +26,7 @@ env:
   ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
   STATE: ${{ github.workspace }}/.crawl-state
   # Where the job files live: r2 for Cloudflare R2 (DEPLOY.md), empty for GitHub Pages with everything else.
-  JOB_FILES_HOME: ''
+  JOB_FILES_HOME: r2
 
 jobs:
   # Pushes that waited together: only the newest one builds. A crawl's build always runs.
