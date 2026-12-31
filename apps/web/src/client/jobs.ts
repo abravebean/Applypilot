@@ -1169,10 +1169,10 @@ async function plainIfBetter() {
   if (f.q === q && countOf({ ...f, ...p }) > current.length) return usePlain();
   renderPlain();
 }
-/** A search sent while only the newest jobs were in: read again once the rest are, since its filters may find more only then. */
+/** A search sent before every job was in, or before any was: read again once the rest are, since its filters may find more only then. */
 let sentEarly = '';
 async function readAgain() {
-  if (!sentEarly || f.q !== sentEarly || pageNo) return;
+  if (olderComing || !sentEarly || f.q !== sentEarly || pageNo) return;
   sentEarly = '';
   await plainIfBetter();
 }
@@ -1467,11 +1467,16 @@ async function load() {
   startNear = false;
   apply(!touched && Boolean(resumed));
   // A link with a sentence in it ("?q=warehouse near Dallas") does what Enter does with the same words.
-  if (!touched && !resumed && !current.length) {
+  if (!touched && !resumed && !sentEarly && !current.length) {
     await learnTown(f.q);
     usePlain(false);
   }
-  if (touched) await readAgain();
+  // On a phone the older jobs wait for a search: one sent before the newest were in couldn't ask for them yet.
+  if (sentEarly && bringOlder) {
+    (bringOlder as () => void)();
+    apply(false);
+  }
+  await readAgain();
   renderSearches();
   if (fromReminder && !touched) openReminder();
   if (page || (!touched && startPage)) {

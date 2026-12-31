@@ -115,3 +115,4 @@ Lessons that no longer fit in [CLAUDE.md](../CLAUDE.md). Search here before work
 - Testers called the site "built with AI": pale blue, white cards, pills, emoji, Inter. Before adding a box, pill or emoji, ask if plain words on the page do the same. (#489)
 - "❖ Experience" and "Client: Northwind Bank" lost a resume's jobs and school: our tests used one tidy layout. Try every way headings and jobs are written. (#440)
 - Fill said "Yes" in a license number box, and "No" to "May you work here? We do not sponsor." Try rules on bare labels, and read every No they give on 462 real forms. (#499)
+- 5 of 114 refusals to sponsor a visa were read as nothing said ("will not be sponsored for work authorization"). For a rule that looks for a "no", read the lines it left unread too. (#459)
