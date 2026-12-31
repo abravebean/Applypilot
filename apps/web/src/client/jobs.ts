@@ -58,6 +58,7 @@ import {
   fetchAgain,
   FEDERAL_EMPLOYERS,
   PAY_LISTED,
+  payLabel,
 } from '../shared.ts';
 import { STATE_NAMES } from '@applypilot/core/config/states.ts';
 import { newApplyList } from '../apply-list.ts';
@@ -197,7 +198,14 @@ function syncControls() {
   liveInEl.value = f.liveIn ?? '';
   termsEl.hidden = !f.kinds.includes('intern') && !f.terms.length;
   withinEl().value = String(f.within ?? 0);
-  pay.value = [...pay.options].some((o) => o.value === String(f.payMin)) ? String(f.payMin) : '0';
+  // An amount typed in a search ("$23 an hour") is not one of the choices: it gets its own, or reading the filters back would lose it.
+  pay.querySelector('[data-own]')?.remove();
+  if (f.payMin && ![...pay.options].some((o) => o.value === String(f.payMin))) {
+    const own = new Option(payLabel(f.payMin), String(f.payMin));
+    own.dataset.own = '';
+    pay.options[1]!.after(own);
+  }
+  pay.value = String(f.payMin);
 }
 
 function readControls(): Filters {
@@ -279,7 +287,7 @@ function renderChips() {
   for (const x of f.kinds) chipsEl.append(chip(KIND_LABELS[x], () => (f.kinds = f.kinds.filter((y) => y !== x))));
   for (const x of f.terms) chipsEl.append(chip(`${TERM_LABELS[x]} internships`, () => (f.terms = f.terms.filter((y) => y !== x))));
   if (f.posted) chipsEl.append(chip(POSTED_LABELS[f.posted], () => (f.posted = '')));
-  if (f.payMin) chipsEl.append(chip(f.payMin === PAY_LISTED ? 'Lists pay' : `$${f.payMin / 1000}k+${f.payUnknown ? ' or not listed' : ''}`, () => (f.payMin = 0)));
+  if (f.payMin) chipsEl.append(chip(f.payMin === PAY_LISTED ? 'Lists pay' : `${payLabel(f.payMin)}+${f.payUnknown ? ' or not listed' : ''}`, () => (f.payMin = 0)));
   if (f.visa) chipsEl.append(chip(f.visa === 'ok' ? 'Hide “won’t sponsor”' : 'Sponsors visas', () => (f.visa = '')));
   if (f.noExperience) chipsEl.append(chip('No experience required', () => (f.noExperience = false)));
   if (f.willTrain) chipsEl.append(chip('Will train', () => (f.willTrain = false)));
@@ -588,7 +596,7 @@ const isDefault = () => filtersToQuery({ ...f, sort: 'rel' }) === filtersToQuery
 /** A short name for a saved search, from what it filters on. */
 function searchName(g = f) {
   const f = g;
-  const parts = [f.q && `“${f.q}”`, f.company, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', ...(f.offers ?? []).map((x) => OFFER_LABELS[x]), f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin === PAY_LISTED ? 'Lists pay' : f.payMin ? `$${f.payMin / 1000}k+` : '', ...f.kinds.map((x) => KIND_LABELS[x]), ...f.terms.map((x) => TERM_LABELS[x]), f.posted && POSTED_LABELS[f.posted], f.visa === 'ok' ? 'Hide “won’t sponsor”' : f.visa && 'Sponsors visas', f.degree && DEGREE_LABELS[f.degree], f.orRemote && 'Or remote'].filter(Boolean);
+  const parts = [f.q && `“${f.q}”`, f.company, ...f.roles, ...f.fields.map((x) => FIELD_LABELS[x]), ...f.workplaces.map((x) => WORKPLACE_LABELS[x]), ...f.levels.map((x) => LEVEL_LABELS[x]), f.noExperience && 'No experience', f.noDegree && 'No degree needed', f.willTrain && 'Will train', ...(f.shifts ?? []).map((x) => SHIFT_LABELS[x]), f.hiringNow && 'Hiring right away', ...(f.offers ?? []).map((x) => OFFER_LABELS[x]), f.shortForm && SHORT_LABEL, f.liveIn && `Remote from ${STATE_NAMES[f.liveIn]}`, f.quickApply && 'Quick apply', ...f.states.map((x) => STATE_NAMES[x] ?? x), ...f.places.map((x) => (f.within ? `${x} + ${f.within} mi` : x)), f.payMin === PAY_LISTED ? 'Lists pay' : f.payMin ? `${payLabel(f.payMin)}+` : '', ...f.kinds.map((x) => KIND_LABELS[x]), ...f.terms.map((x) => TERM_LABELS[x]), f.posted && POSTED_LABELS[f.posted], f.visa === 'ok' ? 'Hide “won’t sponsor”' : f.visa && 'Sponsors visas', f.degree && DEGREE_LABELS[f.degree], f.orRemote && 'Or remote'].filter(Boolean);
   return parts.join(' · ').slice(0, 60) || 'My search';
 }
 /** The name for one more saved search: long ones can be cut to the same words, so a second gets a number. */
@@ -1084,7 +1092,7 @@ function renderPlain() {
     ...(p.kinds ?? []).map((x) => KIND_LABELS[x]),
     ...(p.places ?? []).map((x) => (p.within ? `Within ${p.within} miles of ${x}` : x)),
     ...(p.states ?? []).map((x) => STATE_NAMES[x] ?? x),
-    p.payMin && `$${p.payMin / 1000}k+`,
+    p.payMin && (p.payMin === PAY_LISTED ? 'Lists pay' : `${payLabel(p.payMin)}+`),
     p.posted && POSTED_LABELS[p.posted],
     p.visa && 'Sponsors visas',
     p.noDegree && 'No degree needed',
