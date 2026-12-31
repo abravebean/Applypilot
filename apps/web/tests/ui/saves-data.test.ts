@@ -139,6 +139,23 @@ describe('a search the last three weeks answer', () => {
     await clean();
   });
 
+  it.skipIf(engine === 'firefox')('fetches them too when what it found is mostly ads for insurance sales', async () => {
+    const { page, requests, clean } = await open(browser, '/about/', 'phone');
+    await page.route('**/data/list-weeks.js?*', async (r) => {
+      const list = await (await r.fetch()).json();
+      const jobs = decodeIndex(list);
+      const like = Array.from({ length: 30 }, (_, i) => ({ ...jobs[0]!, id: `ad${String(i).padStart(8, '0')}`, title: 'Welder', company: 'Globe Life AO' }));
+      await r.fulfill({ json: packIndex(encodeIndex([...jobs, ...like], list.day)) });
+    });
+    await page.goto(`${base()}/`);
+    await listReady(page);
+    await page.fill('#q', 'welder');
+    await page.press('#q', 'Enter');
+    await expect.poll(() => rest(requests)).toBe(1);
+    await expect.poll(() => page.locator('#count').textContent()).not.toMatch(/weeks|loading/);
+    await clean();
+  });
+
   it.skipIf(engine === 'firefox')('says it when the months before can’t load', async () => {
     const { page, clean } = await open(browser, '/about/', 'phone');
     await page.route('**/data/list-months.js?*', (r) => r.fulfill({ status: 404, body: '' }));
