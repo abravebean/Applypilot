@@ -14,6 +14,7 @@ export type Plain = Partial<Pick<Filters, 'workplaces' | 'levels' | 'kinds' | 's
 const NAMES = Object.entries(STATE_NAMES).sort((a, b) => b[1].length - a[1].length); // West Virginia before Virginia
 const HIRING_NOW = / (?:(?:now|urgently|immediately|currently|actively) hiring|hiring (?:now|immediately|asap|urgently|today)|immediate(?:ly)? (?:start|hire|hiring|openings?)|start(?:ing)? (?:immediately|asap|today))(?= )/i;
 const TEENS = / (?:(?:my |a |your )?(?:very )?first(?:[- ]time)?(?= jobs? )|for (?:teen(?:ager)?s?|high school(?:ers| students?)|(?:a )?(?:14|15|16|17)[- ]years?[- ]olds?)|(?:teen(?:ager)?|high school student|(?:14|15|16|17)[- ]years?[- ]old)(?= jobs?))(?= )/i;
+const OLDER = / (?:for (?:seniors|senior citizens|retirees|retired (?:people|persons?|folks)|older (?:people|adults|workers)|(?:people |adults |workers )?over (?:50|55|60|65))|(?:senior citizen|retiree)(?= jobs?))(?= )/i;
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** "Anything", "any job", "not sure": every job, not a job called that. */
@@ -36,6 +37,20 @@ export function readNearMe(text: string, places: readonly string[]): Plain | nul
   if (!NEAR_ME.test(text)) return null;
   const rest = text.replace(NEAR_ME, ' ');
   return readPlain(rest, places) ?? { q: searchWords(rest) };
+}
+
+/**
+ * "Jobs for 16 year olds", with at most a place: the page of jobs that say they hire under 18, for that age and state.
+ * Null for anything else ("tutor for high school students", "my first job").
+ */
+export function teenPage(text: string, places: readonly string[], isTown?: (town: BareTown) => boolean): { age: number; state: string } | null {
+  const t = ` ${text.replace(/[’]/g, "'").replace(/\s+/g, ' ').trim()} `;
+  const said = TEENS.exec(t)?.[0] ?? '';
+  if (!said || /first/i.test(said)) return null;
+  const rest = t.replace(said, ' ').replace(NEAR_ME, ' ').replace(/ (?:part|full)[- ]time(?= )/i, ' ');
+  const p = readPlain(rest, places, isTown);
+  if (p ? p.q || Object.keys(p).some((k) => !['q', 'places', 'within', 'states'].includes(k)) : searchWords(rest)) return null;
+  return { age: Number(/1[4-7]/.exec(said)?.[0] ?? 0), state: p?.states?.[0] ?? p?.places?.[0]?.slice(-2) ?? '' };
 }
 
 /** "No degree", "without a degree", "that don't need a degree", "a degree not required". */
@@ -76,7 +91,9 @@ export function bareTown(text: string, places: readonly string[]): BareTown | nu
   const last = code(words.at(-1));
   const at = (from: number, to: number, st: string): string | undefined => {
     const name = words.slice(from, to).join(' ').toLowerCase();
-    return name.length < 3 || (!st && isState(name)) ? undefined : known(name, st);
+    // Whoever types "new york" nearly always means the city; the "york" and "mexico" inside a state's name are no towns.
+    if (!st && from > 0 && isState(`${words[from - 1]} ${name}`.toLowerCase())) return undefined;
+    return name.length < 3 || (!st && name !== 'new york' && isState(name)) ? undefined : known(name, st);
   };
   // The longest name first: "West Palm Beach", not "Palm Beach".
   for (let n = 3; n > 0; n--) {
@@ -137,6 +154,8 @@ export function readPlain(text: string, places: readonly string[], isTown?: (tow
   // Teenagers ask for a first job: nothing says a posting takes them, but one that asks for no experience is where to look.
   if (take(/ (?:with )?(?:easy|quick)[- ]apply(?= )/i)) out.quickApply = true;
   if (take(TEENS)) out.noExperience = true;
+  // Older people, not Senior titles. No posting says it is for them: part-time work is what such lists hold, and the page shows it was read so.
+  const forOlder = take(OLDER);
   if (take(/ (?:(?:with |needing |requiring )?no|without(?: any)?) (?:prior |previous |work )?experience(?: needed| required| necessary)?(?= )/i)) out.noExperience = true;
   if (take(/ (?:(?:that |who |we )?will train|with (?:paid |on[- ]the[- ]job )?training|(?:paid|on[- ]the[- ]job) training|training (?:provided|included))(?= )/i)) out.willTrain = true;
   const offers = (
@@ -157,7 +176,7 @@ export function readPlain(text: string, places: readonly string[], isTown?: (tow
   const level: Level | null = take(/ (?:entry[- ]level|junior|new grad(?:uate)?s?)(?= )/i) ? 'entry' : take(/ internships?(?= )/i) ? 'intern' : take(/ senior[- ]level(?= )/i) ? 'senior' : null;
   if (level && level in LEVEL_LABELS) out.levels = [level];
 
-  const kind: Kind | null = take(/ part[- ]time(?= )/i) ? 'part' : take(/ full[- ]time(?= )/i) ? 'full' : take(/ (?:contract|temporary|temp)(?= )/i) ? 'contract' : null;
+  const kind: Kind | null = take(/ part[- ]time(?= )/i) ? 'part' : take(/ full[- ]time(?= )/i) ? 'full' : take(/ (?:contract|temporary|temp)(?= )/i) ? 'contract' : forOlder ? 'part' : null;
   if (kind) out.kinds = [kind];
 
   if (take(/ (?:posted )?(?:today|(?:in )?(?:the )?(?:last|past) (?:24 hours|day))(?= )/i)) out.posted = '1';
@@ -178,7 +197,7 @@ export function readPlain(text: string, places: readonly string[], isTown?: (tow
   // Place: a city the site knows after "in" or "near" (or "City, ST" anywhere), then a state.
   const near = / (in|near|around|(?:within )?\d+ mi(?:les?)? (?:of|from|around)) ([a-z .'-]+?),?(?: ([a-z]{2}))?(?= (?:over|above|for|that|with|paying|posted|or)\b| $)/i.exec(t);
   const cityOf = (name: string, st?: string) => places.find((p) => (st ? p.toLowerCase() === `${name}, ${st}`.toLowerCase() : p.toLowerCase().startsWith(`${name.toLowerCase()}, `)));
-  const typed = near && (near[3] || !NAMES.some(([, n]) => n.toLowerCase() === near[2]!.toLowerCase())) ? near[2]!.replace(/^(?:nyc|new york city)$/i, 'New York') : null;
+  const typed = near && (near[3] || /^new york$/i.test(near[2]!) || !NAMES.some(([, n]) => n.toLowerCase() === near[2]!.toLowerCase())) ? near[2]!.replace(/^(?:nyc|new york city)$/i, 'New York') : null;
   const city = typed ? (cityOf(typed, near![3]) ?? (/^washington,? d\.?c\.?$/i.test(typed) ? undefined : near![3] ? undefined : cityOf(typed))) : undefined;
   const bare = !city && isTown ? bareTown(t, places) : null;
   const town = bare && isTown!(bare) ? bare : null;
@@ -212,6 +231,9 @@ export function readPlain(text: string, places: readonly string[], isTown?: (tow
   return out;
 }
 
+/** "Cashier texas": the state stands last, as a place does. "Texas Roadhouse" starts with one. */
+export const endsInState = (text: string, p: Plain): boolean => (p.states ?? []).some((s) => new RegExp(`\\S ${escRe(STATE_NAMES[s] ?? s)}(?: jobs?)?$`, 'i').test(text.trim()));
+
 /**
  * The filters say what the words said, with no other reading: "part time", "$20 an hour", "near Dallas". Not sure:
  * "contract administrator" and "hybrid technician" are job titles, "Texas Roadhouse" is a company, "remote sensing" is a
@@ -220,7 +242,7 @@ export function readPlain(text: string, places: readonly string[], isTown?: (tow
 export function isSure(text: string, p: Plain): boolean {
   if (p.workplaces?.includes('hybrid') || p.kinds?.includes('contract')) return false;
   if (/\bremote(?:ly)?[- ](?:sens|pilot|patient|site|access|operat|start|control)|\busa today\b/i.test(text)) return false;
-  if (p.q && TEENS.test(` ${text} `)) return false; // "tutor for high school students"
+  if (p.q && (TEENS.test(` ${text} `) || OLDER.test(` ${text} `))) return false; // "tutor for high school students", "caregiver for seniors"
   // "Boston Scientific", "Cleveland Clinic": a city before the other words may be the start of a company's name.
   if (p.q && p.places?.some((x) => text.trim().toLowerCase().startsWith(`${x.slice(0, -4).toLowerCase()} `))) return false;
   // A state's name with no "in" or "near" may be part of a company's or a school's name.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bareTown, isSure, readPlain, isAnyJob, withoutFiller } from '../src/plain-search.ts';
+import { bareTown, endsInState, isSure, readPlain, isAnyJob, teenPage, withoutFiller } from '../src/plain-search.ts';
 
 const PLACES = ['New York, NY', 'Austin, TX', 'Portland, OR', 'Portland, ME', 'San Francisco, CA', 'Kansas City, MO'];
 const read = (t: string) => readPlain(t, PLACES);
@@ -31,7 +31,11 @@ describe('a sentence typed in the search box', () => {
     ['jobs for 16 year olds', { q: '', noExperience: true }],
     ['easy apply warehouse jobs', { q: 'warehouse', quickApply: true }],
     ['teen jobs in Ohio', { q: '', noExperience: true, states: ['OH'] }],
-    ['marketing internships in New York', { q: 'marketing', levels: ['intern'], states: ['NY'] }],
+    // Was the whole state: "warehouse new york" led with Rochester, 330 miles off, and people who mean the state are few.
+    ['marketing internships in New York', { q: 'marketing', levels: ['intern'], places: ['New York, NY'], within: 25 }],
+    ['jobs for seniors', { q: '', kinds: ['part'] }],
+    ['jobs for retirees in Austin', { q: '', kinds: ['part'], places: ['Austin, TX'], within: 25 }],
+    ['senior engineer in Austin', { q: 'senior engineer', places: ['Austin, TX'], within: 25 }],
   ])('%s', (text, want) => expect(read(text)).toEqual(want));
 
   it.each(['registered nurse', 'nurse', 'senior living nurse', 'account manager', 'jobs under $50k', 'Work in or out', '401k specialist', 'python developer', 'teen counselor', 'high school teacher', '', '🚀'])('leaves "%s" as typed', (text) => expect(read(text)).toBeNull());
@@ -111,7 +115,11 @@ describe('a city typed with no "in" or "near"', () => {
   ])('%s', (t, want) => expect(read(t)).toEqual(want));
   it.each(['react native mobile', 'line cook', 'mobile developer', 'University of Phoenix', 'City of Dallas', 'nurse', ''])('leaves "%s" as typed', (t) => expect(read(t)).toBeNull());
   it('a state is not taken for its city, and nothing is read without a way to tell', () => {
-    expect(read('accountant new york')).toEqual({ q: 'accountant', states: ['NY'] });
+    const more = [...places, 'York, PA', 'Mexico, MO'];
+    // The city, and never York, PA: that was offered for "warehouse new york" (Dec 31, 2026).
+    expect(readPlain('accountant new york', more, () => true)).toEqual({ q: 'accountant', places: ['New York, NY'], within: 25 });
+    expect(readPlain('teacher new mexico', more, () => true)).toEqual({ q: 'teacher', states: ['NM'] });
+    expect(readPlain('welder york', more, () => true)).toEqual({ q: 'welder', places: ['York, PA'], within: 25 });
     expect(readPlain('security guard atlanta', places)).toBeNull();
     expect(bareTown('🚀', places)).toBeNull();
   });
@@ -125,4 +133,19 @@ describe('a city typed with no "in" or "near"', () => {
 it('the words of a sentence that say what is wanted', () => {
   const cases = [['jobs that pay weekly', 'pay weekly'], ['jobs where you can bring your dog', 'bring your dog'], ['I want a job with animals', 'animals'], ['nurse', 'nurse'], ['jobs for me', '']];
   for (const [t, want] of cases) expect([t, withoutFiller(t!)]).toEqual([t, want]);
+});
+
+it('a teenager’s search leads to the jobs that say they hire under 18', () => {
+  const at = (t: string) => teenPage(t, PLACES, () => true);
+  expect(at('jobs for 16 year olds')).toEqual({ age: 16, state: '' });
+  expect(at('part time jobs for 15 year olds near me')).toEqual({ age: 15, state: '' });
+  expect(at('jobs for teens in Ohio')).toEqual({ age: 0, state: 'OH' });
+  expect(at('teen jobs austin')).toEqual({ age: 0, state: 'TX' });
+  for (const t of ['tutor for high school students', 'my first job', 'teen counselor', 'cashier jobs for 16 year olds', 'nurse', 'remote jobs for teens', '']) expect(at(t), t).toBeNull();
+});
+
+it('a state typed last is a place', () => {
+  const last = (t: string) => endsInState(t, readPlain(t, PLACES)!);
+  for (const t of ['cashier texas', 'jobs in ohio', 'security guard new jersey']) expect(last(t), t).toBe(true);
+  expect(last('Texas Roadhouse server')).toBe(false);
 });

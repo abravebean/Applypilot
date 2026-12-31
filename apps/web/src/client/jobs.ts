@@ -6,7 +6,7 @@ import { personsDay } from '../follow-up.ts';
 import { askedEarly } from './asked.ts';
 import { fieldsOf, titlesWanted, quickMatch, whyFits, type Match } from '../match.ts';
 import { cityKey, cityOfZip, MILES, NEARBY, readCities, spotOf, zipIn, type CityFile } from '../near.ts';
-import { type BareTown, withoutFiller, isAnyJob, isSure, readNearMe, readPlain } from '../plain-search.ts';
+import { type BareTown, withoutFiller, isAnyJob, isSure, readNearMe, readPlain, endsInState, teenPage } from '../plain-search.ts';
 import { bigEmployer, FEDERAL_GOVERNMENT } from '../elsewhere.ts';
 import { learnWords, respell } from '../spelling.ts';
 import { hiddenRowHtml, moreHtml, rowHtml } from '../render.ts';
@@ -1051,6 +1051,9 @@ function readSearch(): Filters {
 /** So few found may be other people's slips: "nurse practioner" stands in two titles, "practitioner" in thousands. */
 const FEW = 5;
 /** Next to nothing found: perhaps a slip. Offered only when the search put right finds far more here. */
+/** A misspelled search that was put right, and one its person wanted as typed. */
+let slip: { typed: string; q: string } | null = null;
+let asTyped = '';
 async function offerRespell(q: string) {
   const fixed = respell(q, await (titleWords ??= readTitleWords()));
   if (!fixed || f.q !== q || current.length > FEW) return; // searched for something else meanwhile
@@ -1060,6 +1063,14 @@ async function offerRespell(q: string) {
   // "data analist remote": put right, it may still hold a filter, which pressing the offer then uses.
   const p = readPlain(fixed, knownPlaces);
   const n = Math.max(countOf({ ...f, q: fixed }), p ? countOf({ ...f, ...p }) : 0);
+  // Nothing at all under the word as typed: show what was meant at once, with the way back.
+  if (n && !current.length && q !== asTyped && allIn()) {
+    slip = { typed: q, q: fixed };
+    f = { ...f, q: fixed };
+    apply(true);
+    void plainIfBetter();
+    return;
+  }
   if (n > current.length * 20) plainEl.innerHTML = `Did you mean <button type="button" class="linkish" data-respell>${esc(fixed)}</button>? <span class="muted">(${fmt(n)} ${n === 1 ? 'job' : 'jobs'})</span>`;
 }
 /** A search someone asked to keep as its words, after its filters were used. */
@@ -1094,8 +1105,11 @@ async function learnTown(q: string) {
 /** "Warehouse jobs near me", with no place chosen: the words don't say where, and the page never asks the browser. */
 const nearMe = () => (f.q && !f.exact && !f.places.length && !f.states.length ? readNearMe(f.q, knownPlaces) : null);
 function renderPlain() {
-  if (nearMe()) {
-    if (!plainEl.querySelector('#near-me')) plainEl.innerHTML = `<form id="near-me" class="state-pick"><label for="near-me-in">Near where?</label> <input id="near-me-in" type="text" list="city-list" placeholder="City, state or ZIP code" autocomplete="off"> <button type="submit" class="btn solid sm">Show jobs</button> <span id="near-me-msg" class="state-msg small" role="alert"></span></form>`;
+  // "Near me": jobs from all over would only be in the way until the place is known.
+  const asksWhere = Boolean(nearMe());
+  document.body.toggleAttribute('data-asks-where', asksWhere);
+  if (asksWhere) {
+    if (!plainEl.querySelector('#near-me')) plainEl.innerHTML = `<form id="near-me" class="state-pick"><label for="near-me-in">Near where?</label> <input id="near-me-in" type="text" list="city-list" placeholder="City, state or ZIP code" autocomplete="off"> <button type="submit" class="btn solid sm">Show jobs</button> <button type="button" class="linkish" data-everywhere>Show jobs everywhere</button> <span id="near-me-msg" class="state-msg small" role="alert"></span></form>`;
     // The first visit's own "where?" box would ask the same thing twice.
     document.querySelector('#state-pick')?.setAttribute('hidden', '');
     enterSubmits(plainEl.querySelector('form')!, plainEl.querySelector('input')!);
@@ -1105,6 +1119,10 @@ function renderPlain() {
   if (!p) {
     plainEl.replaceChildren();
     const read = readFrom?.list === filtersToQuery(f);
+    if (!read && slip?.q === f.q) {
+      plainEl.innerHTML = `Showing “${esc(slip.q)}”. <button type="button" class="linkish" data-typed>Search “${esc(slip.typed)}” instead</button>`;
+      return;
+    }
     if (read) plainEl.innerHTML = `Reading “${esc(readFrom!.typed)}” as filters. <button type="button" class="linkish" data-words>Search the words instead</button>`;
     if (f.q && current.length <= (read ? 0 : FEW) && !newestIn && !elsewhereEl.firstChild) void offerRespell(f.q);
     return;
@@ -1190,9 +1208,13 @@ async function plainIfBetter() {
     return;
   }
   if (!current.length) return usePlain();
-  if (!isSure(q, p)) return;
+  // "Cashier texas" finds the same jobs either way, but as words it puts "Texas" in a title first.
+  const byState = endsInState(q, p);
+  if (!byState && !isSure(q, p)) return;
   if (p.within && !cities) await readCitiesOnce();
-  if (f.q === q && countOf({ ...f, ...p }) > current.length) return usePlain();
+  if (f.q !== q) return;
+  const n = countOf({ ...f, ...p });
+  if (n > current.length || (p.states?.length && n >= current.length * 0.9)) return usePlain();
   renderPlain();
 }
 /** A search sent before every job was in, or before any was: read again once the rest are, since its filters may find more only then. */
@@ -1224,6 +1246,22 @@ plainEl.addEventListener('click', (e) => {
     f = readFrom.before;
     asWords = f.q;
     readFrom = null;
+    apply(true);
+    renderGroups(true);
+    qEl.focus();
+    return;
+  }
+  if ((e.target as HTMLElement).closest('[data-typed]') && slip) {
+    asTyped = slip.typed;
+    slip = null;
+    f = { ...f, q: asTyped };
+    apply(true);
+    qEl.focus();
+    return;
+  }
+  const near = (e.target as HTMLElement).closest('[data-everywhere]') ? nearMe() : null;
+  if (near) {
+    f = { ...f, ...near };
     apply(true);
     renderGroups(true);
     qEl.focus();
@@ -1688,6 +1726,13 @@ let typing: number | undefined;
 form.addEventListener('submit', (e) => {
   e.preventDefault();
   countStep('search');
+  const teens = document.querySelector<HTMLAnchorElement>('a[href$="/teens/"]');
+  const teen = teens && !qEl.form!.querySelector<HTMLInputElement>('#exact')?.checked && teenPage(qEl.value, knownPlaces, isTown);
+  if (teen) {
+    const p = new URLSearchParams({ ...(teen.age && { age: String(teen.age) }), ...(teen.state && { state: teen.state }) });
+    location.assign(`${teens.href}${p.size ? `?${p}` : ''}`);
+    return;
+  }
   clearTimeout(typing);
   showTools();
   f = readSearch();
