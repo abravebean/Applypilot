@@ -1,3 +1,4 @@
+import { INSURANCE_LABEL, INSURANCE_NOTE, sellsInsurance } from '../insurance-sales.ts';
 import { fitReport, postingChecks, type ResumeFacts } from '../fit.ts';
 import { fullMatch, ownLines, quickMatch } from '../match.ts';
 import { profileAfterEdit } from '../profile-edit.ts';
@@ -421,7 +422,7 @@ function checkHtml(d: Detail): string {
   const sign = scamSign(d.title, d.description);
   const fakes = sign ? null : warnsOfFakes(d.description);
   if (sign) return `<p class="before small check-first" id="check-first"><strong>Worth checking first.</strong> ${esc(sign.says)} ${esc(sign.check)}</p>\n`;
-  if (!fakes) return '';
+  if (!fakes) return sellsInsurance(d) ? `<p class="before small check-first" id="check-first"><strong>${INSURANCE_LABEL}.</strong> ${INSURANCE_NOTE}</p>\n` : '';
   const from = fakes.from.map((x) => `@${x}`).join(' or ');
   return `<p class="before small check-first" id="check-first"><strong>Check who contacts you.</strong> ${esc(d.company)} warns that scammers pretend to be its recruiters.${from ? ` It says its real emails come from ${esc(from)}.` : ''}</p>\n`;
 }

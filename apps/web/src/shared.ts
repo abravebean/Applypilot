@@ -2,6 +2,7 @@
  * The jobs index the site ships to browsers, and everything the jobs page does with it: decode, filter,
  * count, sort and match. Pure functions, shared by the build (server-rendered first page) and the browser.
  */
+import { goesLast } from './insurance-sales.ts';
 import { dataUrl, fetchAgain } from './data-file.ts';
 import { kindAsked } from './broad.ts';
 import { titlesFor, withNames } from './everyday.ts';
@@ -1269,8 +1270,10 @@ export function relevance(j: Job, f: Filters, today: string, match?: number): nu
   // those however new it is and whatever its title (they earn up to 1.55), and so does one that names no employer.
   const everywhere = notOnlyHere(j, f) ? (match === undefined ? -1.6 : -0.6) : 0;
   const nobody = (j.flags ?? 0) & FLAG.unnamed ? -0.4 : 0;
+  // Below everything else that fits (jobs earn up to 1.55), unless the search asks for such work.
+  const selling = !f.company && goesLast(j, f.q) ? -4 : 0;
   const base = fresh + (j.pay ? 0.15 : 0) + titleHit + bySkill + everywhere + nobody;
-  return match === undefined ? base : match / 100 * 3 + base * 0.5;
+  return (match === undefined ? base : match / 100 * 3 + base * 0.5) + selling;
 }
 
 const MANY_PLACES = 9;
@@ -1410,7 +1413,9 @@ export function sortJobs(jobs: Job[], f: Filters, today: string, matchOf?: (j: J
       else steps[step === 0 || (step === 1 && typed.every((w) => inTitle(j, w) > SAID_OTHERWISE)) ? step : step + 1]!.push(j);
     }
     steps.splice(after, 0, wide);
-    return steps.flat();
+    const led = steps.flat();
+    if (f.sort !== 'rel' || f.company) return led;
+    return [...led.filter((j) => !goesLast(j, f.q)), ...led.filter((j) => goesLast(j, f.q))];
   };
   if (f.sort === 'new') out = byScore(out, () => 0).map((x) => x.j);
   else if (f.sort === 'pay') out = byScore(out, (j) => yearlyPay(j.pay)).map((x) => x.j);
