@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { channelOf } from '../src/channels.ts';
 import { openPosts, POSTS, type Post } from '../src/posts.ts';
-import { filtersFromQuery, filtersToQuery, HOUR_STEPS, PAY_STEPS, YEAR_HOURS, SITE_JOB_ID, type Job } from '../src/shared.ts';
+import { filtersFromQuery, filtersToQuery, HOUR_STEPS, PAY_LISTED, PAY_STEPS, YEAR_HOURS, SITE_JOB_ID, type Job } from '../src/shared.ts';
 
 const job = (id: string): Job => ({ id, title: `Job ${id}`, company: 'Acme', location: '', moreLocations: 0, states: [], country: 'us', workplace: 'remote', field: 'other', level: 'entry', pay: null, posted: '2026-12-20', skills: [], yearsMin: null, place: '', otherPlaces: [] });
 const post = (jobs: string[]): Post => ({ title: 'x', day: '2026-12-28', jobs, more: { query: '?train=1', label: 'More' } });
@@ -15,7 +15,7 @@ describe('jobs from our posts', () => {
   });
 
   it('names real job ids, and searches the site reads whole', () => {
-    const pays = [undefined, ...PAY_STEPS.map(String), ...HOUR_STEPS.map((h) => String(h * YEAR_HOURS))]; // the Pay menu's choices
+    const pays = [undefined, String(PAY_LISTED), ...PAY_STEPS.map(String), ...HOUR_STEPS.map((h) => String(h * YEAR_HOURS))]; // the Pay menu's choices
     for (const p of POSTS) {
       expect(pays).toContain(new URLSearchParams(p.more.query).get('pay') ?? undefined);
       for (const id of p.jobs) expect(id).toMatch(SITE_JOB_ID);
