@@ -7,7 +7,7 @@ export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
     day: '2027-01-01',
     things: [
-      { title: 'Ascension hospital jobs', text: 'About 2,900 open jobs at the hospital group, many for nurses.', link: 'companies/ascension/' },
+      { title: 'Ascension hospital jobs', text: 'About 2,900 open jobs at the hospital group, many for nurses.', link: '?q=ascension' },
     ],
   },
   {
