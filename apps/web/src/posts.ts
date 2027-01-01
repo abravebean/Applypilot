@@ -19,6 +19,12 @@ export interface Post {
 
 export const POSTS: readonly Post[] = [
   {
+    title: 'No salary? No application.',
+    day: '2027-01-01',
+    jobs: [],
+    more: { query: '?pay=1', label: 'Only jobs that list the pay' },
+  },
+  {
     title: 'Hate your boss? 5 boring remote jobs',
     day: '2026-12-29',
     jobs: ['0cixrfv0tx52yl', '1lu4qse1gow8ds', '11gzcy6041iz6k', '0pz6zfq1ohn96g', '0oicrli16bd7k8'],
