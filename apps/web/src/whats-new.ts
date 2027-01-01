@@ -5,6 +5,12 @@
 export interface NewThing { title: string; text: string; /** Where to try it, from the site's root ("resume/", "?noexp=1"). */ link?: string }
 export const WHATS_NEW: Array<{ day: string; things: NewThing[] }> = [
   {
+    day: '2027-01-01',
+    things: [
+      { title: 'Ascension hospital jobs', text: 'About 2,900 open jobs at the hospital group, many for nurses.', link: 'companies/ascension/' },
+    ],
+  },
+  {
     day: '2026-12-31',
     things: [
       { title: 'Less data on phones', text: 'A search loads the last three weeks first, and older jobs only when you need them.' },
