@@ -114,7 +114,8 @@ function look(): void {
       if (els.length !== m.els.length || els.some((e) => !m.els.includes(e)) || !m.box.isConnected) moveMark(m, f, els);
       else m.field = f;
     } else if (hasAnswer(f, input.files)) {
-      mark({ label: f.label, field: f, els }, answeredByPerson(f, els) ? 'filled' : 'check', answeredByPerson(f, els) ? 'your answer' : 'filled by the page');
+      // A box with no words of its own (the page's hidden one) is nothing to check.
+      if (f.label.trim()) mark({ label: f.label, field: f, els }, answeredByPerson(f, els) ? 'filled' : 'check', answeredByPerson(f, els) ? 'your answer' : 'filled by the page');
     } else if (f.required || refused(els, false)) mark({ label: f.label, field: f, els }, 'you', f.required ? 'not answered yet' : 'the form asks for this');
     if (!f.required && !(f.type === 'checkbox' && !f.group) && f.label.trim() && !hasAnswer(f, input.files)) blank.push(f.label);
   }

@@ -3,12 +3,11 @@ import { answerField, CERT_GROUP, certificationsOf, type AnswerContext } from '@
 import { deepAll, scanForm, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { LanguageLevel } from '@applypilot/core/onboard/setup.ts';
-import { pastAnswers, pastSchools, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { pastDetail, type PastKind } from '@applypilot/core/apply/past.ts';
 import { comboOptions, fill, hasAnswer, inputsOf, menuOptions, pickFromPrompt, PROMPT, promptChosen, setChecked, shownAnswer, type ToKeep } from './fill-form.ts';
 import { mark } from './marks.ts';
 import { WORK_BLOCK } from './work-history.ts';
-import { STATE_NAMES as STATES, stateCode } from '@applypilot/core/config/states.ts';
+import { STATE_NAMES as STATES } from '@applypilot/core/config/states.ts';
 
 /**
  * "Work experience" and "Education" sections that ask for each job or school in boxes of its own, with a button for
@@ -131,15 +130,14 @@ interface Block {
   parts: Array<{ part: Part | null; field: ScannedField; els: HTMLInputElement[] }>;
 }
 
-const SECTION_HEADS = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
-const heads = () => deepAll<HTMLElement>(SECTION_HEADS).filter(shown);
+const heads = () => deepAll<HTMLElement>(HEADS).filter((h) => h.tagName !== 'LEGEND' && shown(h));
 const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 /** A section heading stands between two boxes. */
 const headBetween = (a: Element, b: Element) => heads().some((h) => follows(a, h) && follows(h, b));
 /** The heading a box stands under is this kind of section's. */
 const lastHead = (el: Element, kind: Kind) => {
   const h = heads().filter((x) => follows(x, el)).at(-1);
-  return !!h && HEADING[kind].test(saysOf(h).replace(/[*:]+$/, '').trim());
+  return !!h && HEADING[kind].test(headSays(h));
 };
 /** A block's boxes are this file's: the general filler leaves them. */
 const claim = (b: Block, kind: Kind) => {
@@ -188,13 +186,13 @@ function blocksOf(kind: Kind): Block[] {
 
 /** The section's "Add another": by its own words, or the nearest one after its blocks or its heading. */
 function addButton(kind: Kind, blocks: Block[]): HTMLElement | null {
-  const from = blocks.at(-1)?.box ?? deepAll<HTMLElement>('h1, h2, h3, h4, h5, h6, legend, [role="heading"]').find((h) => shown(h) && HEADING[kind].test(saysOf(h).replace(/[*:]+$/, '').trim()));
+  const from = blocks.at(-1)?.box ?? deepAll<HTMLElement>(HEADS).find((h) => shown(h) && HEADING[kind].test(headSays(h)));
   const named = addButtons(kind).filter((b) => ADD[kind].test(saysOf(b)) || ADD[kind].test(b.getAttribute('aria-label') ?? ''));
   if (!from) return named.length === 1 ? named[0]! : null;
   for (let box = from.parentElement; box && box !== document.body; box = box.parentElement) {
     // Past its own section: another heading of the same kind of size, or the other section's.
-    const heads = [...box.querySelectorAll('h1, h2, h3, h4, h5, h6, legend, [role="heading"]')];
-    if (heads.some((h) => others(kind).some((o) => HEADING[o].test(headSays(h)))) || (from.matches('h1, h2, h3, h4, h5, h6') && heads.some((h) => h !== from && h.tagName === from.tagName))) break;
+    const heads = [...box.querySelectorAll(HEADS)];
+    if (heads.some((h) => others(kind).some((o) => HEADING[o].test(headSays(h)))) || (/^H\d$/.test(from.tagName) && heads.some((h) => h !== from && h.tagName === from.tagName))) break;
     const after = addButtons(kind, box).filter((b) => from.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     if (after.length) return after[0]!;
   }
@@ -209,7 +207,9 @@ interface Entry {
   end?: string | undefined;
   now: boolean;
   /** Writes what they said about it on an earlier form. False: nothing for this box. */
-  earlier?: ((f: ScannedField) => Promise<boolean>) | undefined;
+  earlier?: (f: ScannedField) => Promise<boolean>;
+  /** The page wrote this box itself, from the resume: true leaves it. */
+  has?: (p: Block['parts'][number], label: string) => boolean;
   give: (part: Part, f: ScannedField) => Promise<boolean>;
 }
 
@@ -224,7 +224,7 @@ async function withOptions(f: ScannedField): Promise<ScannedField> {
   else if (f.combobox) f.options = await comboOptions(el);
   return f;
 }
-async function text(f: ScannedField, value: string | null | undefined, others: string[] = []): Promise<boolean> {
+export async function text(f: ScannedField, value: string | null | undefined, others: string[] = []): Promise<boolean> {
   if (!value) return false;
   const el = inputsOf(f)[0];
   if (el?.closest(PROMPT)) {
@@ -264,7 +264,7 @@ function jobEntries(master: MasterResume, past?: PastOnForms): Entry[] {
     .map((e) => ({
       label: `${e.title}, ${e.company}`,
       names: [e.title, e.company],
-      earlier: past?.about('job', `${e.title}, ${e.company}`),
+      ...past?.about('job', `${e.title}, ${e.company}`),
       start: e.start,
       end: e.end === 'present' ? undefined : e.end,
       now: e.end === 'present',
@@ -293,7 +293,7 @@ function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext, past?: PastOn
     return {
       label: s.degree ? `${s.degree}, ${school}` : school,
       names: [school],
-      earlier: past?.about('school', school),
+      ...past?.about('school', school),
       start: s.start,
       end: s.end,
       now: false,
@@ -517,6 +517,8 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
   for (const entry of entries) {
     blocks = blocksOf(kind);
     const open = blocks.find((b) => isThere(entry, b));
+    // The page wrote it from the resume: what it left empty, and what they said about it before.
+    if (open && entry.has) await fillBlock(kind, open, entry, report);
     // Filled on an earlier press, and not saved yet.
     if (open && askSave(open, entry)) break;
     if (open || saved(entry)) continue;
@@ -555,33 +557,10 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
   }
 }
 
-/** What they said about their past jobs and schools on earlier forms. */
+/** What they said about their past jobs and schools on earlier forms. The phone's bookmark has none (`past-forms.ts`). */
 export interface PastOnForms {
   schools: SchoolEntry[];
-  about: (kind: PastKind, name: string) => (f: ScannedField) => Promise<boolean>;
-}
-export const pastOnForms = (saved: RememberedAnswers | undefined): PastOnForms => ({
-  // A high school they finished: so a list that says "High School Diploma" gets its choice too.
-  schools: pastSchools(saved).map((school) => {
-    const said = pastAnswers(saved, 'school', school);
-    return { school, ...(/^high school/i.test(said.get('degree') ?? '') && !/^no/i.test(said.get('graduated') ?? '') ? { degree: 'High School' } : {}) };
-  }),
-  about: (kind, name) => {
-    const said = pastAnswers(saved, kind, name);
-    return (f) => giveEarlier(kind, said, f);
-  },
-});
-/** One detail of them. A state is "OH" on one form and "Ohio" on the next. */
-async function giveEarlier(kind: PastKind, said: Map<string, string>, f: ScannedField): Promise<boolean> {
-  const detail = said.size ? pastDetail(kind, f.label) : null;
-  const value = detail ? said.get(detail) : undefined;
-  if (!detail || !value) return false;
-  if (detail === 'street' || detail === 'phone') {
-    await fill(f, { kind: 'text', value, key: detail === 'street' ? 'address' : 'phone' }, {});
-    return true;
-  }
-  const code = detail === 'state' ? stateCode(value) : '';
-  return text(f, value, code ? [code, STATES[code]!] : []);
+  about: (kind: PastKind, name: string) => Required<Pick<Entry, 'earlier' | 'has'>>;
 }
 
 async function fillBlock(kind: Kind, block: Block, entry: Entry, report: SectionsReport): Promise<void> {
@@ -603,6 +582,7 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
     // Their own words on an earlier form, for this very job or school.
     const told = await entry.earlier?.(p.field).catch(() => false);
     if (told) return mark({ label: `${p.field.label} (${entry.label})`, field: p.field, els: p.els }, 'filled', 'your answer on an earlier form');
+    if (entry.has?.(p, entry.label)) return;
     if (!p.part) {
       // The employer's phone or street: not on a resume.
       if (p.field.required && !hasAnswer(p.field, {})) {

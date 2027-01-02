@@ -105,7 +105,7 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
-- Two schools were kept as plain "School Name", and the fix left answers kept before it behind. Keep a fact with what it is about, and bring old saved answers along. (#593)
+- Kept job details went unused on real Paylocity: the page fills jobs from the resume first, our practice form didn't. Let practice forms do what the real page does by itself. (#593)
 - Phones now get the older jobs in two parts, and saved searches, the tiles' counts and the state question broke. When a list may be partial, walk every reader of "all jobs are in". (#583)
 - "Security guard atlanta" sent before any job had loaded kept its bare words. Test a search at each stage of loading: before the first jobs, between the two lists, and after. (#572)
 - "Security guard atlanta" found 1 job, with "near" 41; then "Memphis" in the city box gave Louisville's jobs. Try real searches in every box that takes them, and read the first ten towns. (#573)

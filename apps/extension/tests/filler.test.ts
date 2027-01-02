@@ -631,6 +631,21 @@ describe('form filler on mock forms', () => {
     await later.getByText('Ready for your review').waitFor({ timeout: 60_000 });
     expect([await value(later, 'educationHistory.name.1'), ...(await Promise.all(['type', 'didYouGraduate', 'degree'].map((p) => list(later, `educationHistory.${p}.1`))))]).toEqual(['Hill Highschool', 'High School', 'Yes', 'High School']);
     await later.close();
+
+    // A page that reads the resume itself writes the jobs and the school first, and guesses that she graduated.
+    const reads = await open('paylocity-apply.html?reads', { ...payload, remembered });
+    await fillButton(reads).click();
+    await reads.getByText('Ready for your review').waitFor({ timeout: 60_000 });
+    for (const [id, text] of typed.slice(0, -1)) expect(await value(reads, id), `reads ${id}`).toBe(text);
+    expect(await reads.evaluate(() => ['public-site-address', 'public-candidate-work-history-address-1'].map((i) => document.getElementById(`${i}-us-state-select-wrapper`)!.querySelector('.shown')!.textContent))).toEqual(['CO', 'CO']);
+    expect(await reads.evaluate(() => [...document.querySelectorAll('#certs_taglist li span')].map((x) => x.textContent))).toEqual(['Basic Life Support (BLS), 2026', 'Registered Nurse, Colorado', 'BLS', 'ACLS']);
+    const there = async (k: number) => [await value(reads, `educationHistory.name.${k}`), ...(await Promise.all(['type', 'didYouGraduate', 'degree'].map((p) => list(reads, `educationHistory.${p}.${k}`))))];
+    expect([await there(0), await there(1)]).toEqual([['Bright Assembly', 'Specialized', 'No', undefined], ['Hill High School', 'High School', 'Yes', 'High School']]);
+    // What the page copied right needs no second look; the month it got wrong does.
+    const panel = await reads.evaluate(() => document.querySelector('applypilot-filler')!.shadowRoot?.textContent ?? '');
+    expect(panel.match(/filled by the page/g) ?? [], panel).toHaveLength(1);
+    if (process.env['SCREENSHOTS']) await reads.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'paylocity-reads.png'), fullPage: true });
+    await reads.close();
   }, 200_000);
 
   it('reads Hireology, Personio, Gem and Paylocity questions, and never fills a refer-a-friend form', async () => {

@@ -16,10 +16,12 @@ const box = (id, label, must, attrs = 'type="text"') => `<div class="form-group"
 const list = (id, label, options, must) => `<div class="form-group"><label>${label}${must ? req : ''}</label><div><div id="${id}" role="combobox" aria-haspopup="true" aria-expanded="false" tabindex="0" class="rw-dropdownlist rw-widget"><div class="rw-input">--</div><div class="rw-popup hidden"><ul id="${id}__listbox" role="listbox" aria-labelledby="${id}" class="rw-list">${['--', ...options].map((o) => `<li role="option">${o}</li>`).join('')}</ul></div></div></div></div>`;
 const pick = (id, label, options, shown) => `<div type="dropdown-wrapper"><label for="${id}"><span>${label}</span><div><div id="${id}-select-wrapper" aria-haspopup="listbox" class="pcty-input-select-full-container"><span class="shown">${shown}</span><input id="${id}" type="text" aria-autocomplete="list" required size="2" data-options="${options.join('|')}"></div></div></label></div>`;
 const plain = (id, label, must) => `<div><label for="${id}"><span>${label}</span></label><input id="${id}" type="text" autocomplete="off" ${must ? 'required' : ''}></div>`;
+// ?reads: the page copies the resume into its boxes once it is attached, lists states by their letters, and takes certifications as tags.
+const READS = /reads/.test(location.search);
 const STATES = ['Arizona', 'Colorado', 'Kansas', 'Nebraska', 'Utah'];
 const address = (id) => `<div data-automation-id="${id}">${pick(`${id}-country`, 'Country', ['Canada', 'United States'], 'United States')}
   <div><label for="${id}-address-1"><span>Address Line 1</span></label><div id="${id}-address-1-status-a" role="status"></div><input id="${id}-address-1" type="text" role="combobox" aria-autocomplete="list" autocomplete="off" required></div>
-  ${plain(`${id}-address-2`, 'Address Line 2<i>(optional)</i>')}${plain(`${id}-city`, 'City', 1)}${plain(`${id}-county`, 'County', 1)}${pick(`${id}-us-state`, 'State', STATES, 'Select a state')}${plain(`${id}-zip`, 'Zip Code', 1)}</div>`;
+  ${plain(`${id}-address-2`, 'Address Line 2<i>(optional)</i>')}${plain(`${id}-city`, 'City', 1)}${plain(`${id}-county`, 'County', 1)}${pick(`${id}-us-state`, 'State', READS ? ['AZ', 'CO', 'KS', 'MO', 'MT', 'NE', 'UT'] : STATES, 'Select a state')}${plain(`${id}-zip`, 'Zip Code', 1)}</div>`;
 info.innerHTML = box('info.firstName', 'First Name', 1) + box('info.lastName', 'Last Name', 1) + box('info.middleName', 'Middle Name') + box('info.preferredName', 'Preferred First Name') + box('info.email', 'Email Address', 1) + box('info.cellPhone', 'Mobile Number', 1) + box('info.phone', 'Home Phone Number')
   + list('info.haveYouAppliedWithUsBefore', 'Have you applied for a job with us before?', ['Yes', 'No'], 1) + list('info.smsOptedIn', 'We may use SMS during the hiring process. Do you give us permission to text you?', ['Yes', 'No'], 1) + address('public-site-address') + box('info.desiredSalaryDescription', 'Desired Salary') + box('info.referredBy', 'Referred by');
 let nj = 0, ns = 0;
@@ -31,12 +33,24 @@ const job = () => { const k = nj++; add(jobs, box(`workHistory.companyName.${k}`
 const school = () => { const k = ns++; add(schools, box(`educationHistory.name.${k}`, 'School Name', 1) + box(`educationHistory.areaOfStudy.${k}`, 'Area of Study') + list(`educationHistory.type.${k}`, 'School Type', ['High School', 'College', 'Graduate School', 'Specialized'], 1) + list(`educationHistory.didYouGraduate.${k}`, 'Did you Graduate?', ['Yes', 'No'], 1)
   + list(`educationHistory.country.${k}`, 'Country', ['CANADA', 'UNITED STATES']) + box(`educationHistory.city.${k}`, 'City') + list(`educationHistory.state.${k}`, 'State', STATES)); };
 if (!/empty/.test(location.search)) { job(); school(); }
+if (READS) {
+  const group = document.getElementById('educationHistory.certifications').closest('.form-group');
+  // After react-widgets' Multiselect with allowCreate, as its own code draws it.
+  group.querySelector('textarea').outerHTML = '<div id="certs" tabindex="-1" class="rw-multiselect rw-widget"><div class="rw-widget-input rw-widget-picker rw-widget-container"><div><ul id="certs_taglist" role="listbox" class="rw-multiselect-taglist"></ul><input tabindex="0" role="listbox" aria-expanded="false" aria-haspopup="true" size="2" class="rw-input-reset" autocomplete="off"></div></div></div>';
+  const typing = group.querySelector('input');
+  typing.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || !typing.value.trim()) return; const li = document.createElement('li'); li.setAttribute('role', 'option'); li.className = 'rw-multiselect-tag'; li.innerHTML = '<span></span><div><button type="button">×</button></div>'; li.firstChild.textContent = typing.value; document.getElementById('certs_taglist').append(li); typing.value = ''; });
+  document.getElementById('btn-resume').addEventListener('change', () => setTimeout(() => { job();
+    const put = (id, v) => { document.getElementById(id).value = v; }, show = (id, v) => { document.getElementById(id).querySelector('.rw-input').textContent = v; };
+    [['St. Brigid Medical Center', 'Registered Nurse, Telemetry', '06/2023', '', 'Denver'], ['Front Range Community Hospital', 'Registered Nurse, Medical-Surgical', '08/2021', '04/2023', 'Aurora']].forEach(([c, t, s, e, city], k) => { put(`workHistory.companyName.${k}`, c); put(`workHistory.position.${k}`, t); put(`txt-workHistory-startDate-${k}`, s); put(`txt-workHistory-endDate-${k}`, e); put(`public-candidate-work-history-address-${k}-city`, city); document.getElementById(`public-candidate-work-history-address-${k}-us-state-select-wrapper`).querySelector('.shown').textContent = 'CO'; });
+    document.getElementById('workHistory.currentlyWorkingHere.0').checked = true;
+    put('educationHistory.name.0', 'Bright Assembly'); put('educationHistory.areaOfStudy.0', 'Software Development Bootcamp'); show('educationHistory.didYouGraduate.0', 'Yes');
+    document.getElementById('educationHistory.didYouGraduate.0').closest('.form-group').insertAdjacentHTML('afterend', list('educationHistory.degree.0', 'Degree Obtained', ['High School', 'Other'], 1)); show('educationHistory.degree.0', 'Other'); }, 200)); }
 document.querySelector('[data-automation-id="btnAddWorkHistory"]').onclick = () => setTimeout(job, 80);
 document.querySelector('[data-automation-id="btnAddEducationHistory"]').onclick = () => setTimeout(school, 80);
 document.addEventListener('click', (e) => {
   // "Degree Obtained" comes onto the page with a Yes, as on the real form.
   setTimeout(() => { for (const g of document.querySelectorAll('[id^="educationHistory.didYouGraduate."]:not([id$="__listbox"])')) { const k = g.id.split('.').pop(), yes = g.querySelector('.rw-input').textContent === 'Yes', there = document.getElementById(`educationHistory.degree.${k}`);
-    if (yes && !there) g.closest('.form-group').insertAdjacentHTML('afterend', list(`educationHistory.degree.${k}`, 'Degree Obtained', ['High School', 'Associates', 'Bachelors', 'Masters'], 1)); else if (!yes && there) there.closest('.form-group').remove(); } }, 20);
+    if (yes && !there) g.closest('.form-group').insertAdjacentHTML('afterend', list(`educationHistory.degree.${k}`, 'Degree Obtained', ['High School', 'Associates', 'Bachelors', 'Masters', 'Other'], 1)); else if (!yes && there) there.closest('.form-group').remove(); } }, 20);
   const option = e.target.closest('.rw-popup [role="option"]'), dd = e.target.closest('.rw-dropdownlist');
   if (option) { dd.querySelector('.rw-input').textContent = option.textContent; dd.querySelector('.rw-popup').classList.add('hidden'); dd.setAttribute('aria-expanded', 'false'); return; }
   for (const p of document.querySelectorAll('.rw-popup')) if (!dd || !dd.contains(p)) p.classList.add('hidden');
