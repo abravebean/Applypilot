@@ -51,6 +51,7 @@ The store has 0.3.1 (published, unlisted, Dec 13 2026). That version still had i
 > • After Fill, see what is blank or worth a check, and tap to go there. Or press Alt+N to jump to the next one.
 > • Going through your saved jobs from the ApplyPilot website? Press “I submitted it, next job” and the next form opens, filled for you to check.
 > • It learns from you: answer a new question once, or correct an answer, and the next form gets it right.
+> • Type a past employer's phone, address or your reason for leaving once: the next form that asks about that job gets it.
 > • For a similar question, it shows your earlier answer to tap. It never guesses.
 > • “Tell us about a time when…”: stories you wrote on the ApplyPilot website show under the question, for you to tap.
 > • You can change, remove or turn off what it remembers.

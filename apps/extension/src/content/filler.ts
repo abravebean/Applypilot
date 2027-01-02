@@ -7,7 +7,9 @@ import { onlyRealPresses } from '../filler/own-press.ts';
 import { asFile, chooseResume, resumePart, takeOff, type Chosen, type ResumeMsg } from '../filler/resume-part.ts';
 import { sentNow, stopSent, watchSent, type SentMsg } from '../filler/sent-page.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
-import { hasSections } from '../filler/sections.ts';
+import { suggestAnswers } from '@applypilot/core/apply/similar.ts';
+import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
+import { hasSections, pastOnForms, pastToKeep } from '../filler/sections.ts';
 import { autoPart, whenSeen, type AutoMsg, type Opened } from './auto.ts';
 import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
 import type { Following } from '../following.ts';
@@ -28,6 +30,9 @@ const BLOCKED = /(^|\.)(linkedin\.com|indeed\.com)$/i; // never automated, even 
 
 /** Boards whose forms the filler was built and tested on. */
 const KNOWN = /(^|\.)(greenhouse\.io|lever\.co|ashbyhq\.com)$/i.test(location.hostname);
+
+/** Sites whose real forms Fill was checked against: no warning there that it knows them little. */
+const SEEN = /(^|\.)paylocity\.com$/i.test(location.hostname);
 
 type Msg = { type: 'ap-fill'; url: string } | { type: 'ap-applied'; jobId: string } | { type: 'ap-next' } | RememberMsg | { type: 'ap-open-setup'; page?: 'answers' } | { type: 'ap-follow'; url: string; attached: boolean } | { type: 'ap-unfollow' } | PlaceMsg | AutoMsg | ResumeMsg | SentMsg | { type: 'ap-spell'; texts: string[] } | { type: 'ap-following'; url: string };
 const send = <T>(msg: Msg): Promise<T> => chrome.runtime.sendMessage(msg) as Promise<T>;
@@ -471,6 +476,8 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean,
   const input: FillInput = {
     files,
     remembered: payload.remembered,
+    learning: { suggestAnswers, past: pastOnForms(payload.remembered), pastToKeep },
+    toneOf: (text) => toneFindings(text).filter((x) => x.severity === 'hold').map(describeFinding),
     storiesFor: (label) => storyChoices(label, payload.stories ?? []),
     oneForm: !KNOWN,
     onlyEmpty: byItself,
@@ -497,7 +504,7 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean,
     report.notes.push('ApplyPilot did not attach your resume: it found no resume box here. Attach it yourself if the form asks for one.');
   }
   if (instead && resume && report.resumeAttached && instead !== resume.file.name && stillShown(instead)) report.notes.push(`Both resumes may be on the form. Remove ${instead} if you see it.`);
-  if (!KNOWN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
+  if (!KNOWN && !SEEN) report.notes.push('ApplyPilot doesn’t know this site’s forms well. Look for boxes it missed.');
   if (visibleCaptcha()) report.notes.push('This page has a CAPTCHA. Solve it yourself; ApplyPilot never touches it.');
   if (payload.remember !== false) keepAnswers(report.canRemember, send, payload.job?.company, report.stillToKeep);
   startReview(input, tagLayer, () => redraw(), (texts) => send<Typo[][]>({ type: 'ap-spell', texts }));

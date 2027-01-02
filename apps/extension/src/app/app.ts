@@ -1,6 +1,6 @@
 import { redated } from '@applypilot/core/onboard/dates.ts';
 import { cityList, LANGUAGE_LEVELS, type LanguageLevel } from '@applypilot/core/onboard/setup.ts';
-import { keepable, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { keepable, keepablePast, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { educationFrom } from '@applypilot/core/onboard/education.ts';
 import { stateCode } from '@applypilot/core/config/states.ts';
 import { namePartsOf } from '@applypilot/core/onboard/name-parts.ts';
@@ -588,7 +588,7 @@ document.addEventListener('change', async (e) => {
     const saved = (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {};
     const old = saved[key];
     if (!old) return;
-    if (!keepable(old.label, box.value)) {
+    if (!(old.past ? keepablePast(old.past, box.value) : keepable(old.label, box.value))) {
       toast(box.value.trim() ? 'That answer can’t be kept' : 'To delete it, press Remove', true);
       box.value = old.value;
       return;

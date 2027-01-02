@@ -1,5 +1,6 @@
 import { OPTION_SELECTOR } from '@applypilot/core/apply/form-scan.ts';
-import { keepable, questionKey } from '@applypilot/core/apply/remembered.ts';
+import { pastLabel, type Past } from '@applypilot/core/apply/past.ts';
+import { keepable, keepablePast, questionKey } from '@applypilot/core/apply/remembered.ts';
 import { personAnswer, type ToKeep } from '../filler/fill-form.ts';
 
 /**
@@ -7,7 +8,7 @@ import { personAnswer, type ToKeep } from '../filler/fill-form.ts';
  * the same questions on the next form. The answers go to the extension's own storage; the panel lists each one with
  * a way to forget it.
  */
-export type RememberMsg = { type: 'ap-remember'; answers: Array<{ label: string; value: string; instead?: string }> } | { type: 'ap-forget'; label: string };
+export type RememberMsg = { type: 'ap-remember'; answers: Array<{ label: string; value: string; instead?: string; past?: Past }> } | { type: 'ap-forget'; label: string };
 type Send = (msg: RememberMsg) => Promise<{ ok: boolean }>;
 
 let questions: ToKeep[] = [];
@@ -18,6 +19,8 @@ let send: Send | null = null;
 const kept = new Map<string, { label: string; value: string }>();
 /** Questions they pressed Forget on: not kept again from this page. */
 const forgotten = new Set<string>();
+/** What a past job's or school's box was kept as: a name they write again replaces it. */
+const named = new Map<Element, string>();
 let part: HTMLElement | null = null;
 let anyLeft = false;
 /** Fill has run on the page shown now. */
@@ -27,20 +30,32 @@ let failed = false;
 function save(): void {
   if (!send) return;
   if (asking) questions = lookAgain(questions);
-  const fresh = questions.flatMap((q) => {
-    const f = q.field;
+  const fresh = questions.flatMap((q): Extract<RememberMsg, { type: 'ap-remember' }>['answers'] => {
     const value = personAnswer(q);
-    const key = questionKey(f.label);
+    const label = q.past ? pastLabel(q.past) : (q.as ?? q.field.label);
+    const key = questionKey(label);
+    if (q.past) {
+      if (!value || forgotten.has(key) || kept.get(key)?.value === value || !keepablePast(q.past, value)) return [];
+      if (q.els[0]) {
+        const was = named.get(q.els[0]);
+        if (was && was !== label && !questions.some((o) => o.past && pastLabel(o.past) === was)) {
+          kept.delete(questionKey(was));
+          void send!({ type: 'ap-forget', label: was }).then(draw, draw);
+        }
+        named.set(q.els[0], label);
+      }
+      return [{ label, value, past: q.past }];
+    }
     // Back to what setup says: their earlier correction no longer holds.
     if (value && q.setupSays !== undefined && value.toLowerCase() === q.setupSays.toLowerCase()) {
       if ((q.corrected || kept.has(key)) && !forgotten.has(key)) {
         kept.delete(key);
         q.corrected = false;
-        void send!({ type: 'ap-forget', label: f.label }).then(draw, draw);
+        void send!({ type: 'ap-forget', label }).then(draw, draw);
       }
       return [];
     }
-    return value && !forgotten.has(key) && kept.get(key)?.value !== value && keepable(f.label, value, company) ? [{ label: f.label, value, ...(q.setupSays !== undefined ? { instead: q.setupSays } : {}) }] : [];
+    return value && !forgotten.has(key) && kept.get(key)?.value !== value && keepable(label, value, company) ? [{ label, value, ...(q.setupSays !== undefined ? { instead: q.setupSays } : {}) }] : [];
   });
   if (!fresh.length) return;
   for (const a of fresh) kept.set(questionKey(a.label), a);

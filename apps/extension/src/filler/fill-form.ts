@@ -1,14 +1,14 @@
 import { canRemember, correctedAnswer, learnsCorrection, questionKey, rememberedAnswer, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
-import { rewordedAnswer, suggestAnswers, type Choice } from '@applypilot/core/apply/similar.ts';
+import { rewordedAnswer, type Choice } from '@applypilot/core/apply/similar.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm as readForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import { degreeSearch } from '@applypilot/core/onboard/education.ts';
 import { markSplit } from '@applypilot/core/apply/split-boxes.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
-import { aboutSomeoneElse, ENTRY, fillSections, planSections } from './sections.ts';
+import type { Past } from '@applypilot/core/apply/past.ts';
+import { aboutSomeoneElse, ENTRY, fillSections, planSections, type PastOnForms } from './sections.ts';
 import { allMarks, clearMarks, mark, type State } from './marks.ts';
 import { currentStep, stepNow, type Step } from './steps.ts';
-import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
 
 /**
  * Fills the application form on the current page from the person's own answers, in their own browser.
@@ -26,6 +26,15 @@ export interface FillInput {
    * Handed in, so the phone's bookmark, which has no stories, doesn't carry the code that picks them.
    */
   storiesFor?: ((label: string) => Choice[]) | undefined;
+  /** Offering and keeping answers, which the phone's bookmark doesn't do: handed in for the same reason. */
+  learning?: {
+    suggestAnswers: (field: ScannedField, saved: RememberedAnswers | undefined, skills: string[]) => Choice[];
+    /** Details of past jobs and schools typed on the page (sections.ts). */
+    past: PastOnForms;
+    pastToKeep: (ctx: AnswerContext) => ToKeep[];
+  } | undefined;
+  /** What in a written letter sounds machine-made. Without it no letter is filled in (the bookmark has none). */
+  toneOf?: ((text: string) => string[]) | undefined;
   /** On a site whose pages aren't known: fill the application only, not a newsletter or search box beside it. */
   oneForm?: boolean;
   /** A later page of an application they are filling: it may ask no name and only one or two things. */
@@ -44,6 +53,12 @@ export interface ToKeep {
   setupSays?: string;
   /** Filled with an earlier correction. */
   corrected?: boolean;
+  /** About this past job or school only. */
+  past?: Past;
+  /** Filled by the page once they answered this one: then it is their answer too. */
+  withEls?: { field: ScannedField; els: HTMLInputElement[] };
+  /** Kept under these words, whatever the form calls it (HOME). */
+  as?: string;
 }
 
 /** A question left empty, with answers the person can pick from. */
@@ -240,12 +255,13 @@ export function shownAnswer(field: ScannedField, els: HTMLInputElement[]): strin
 }
 
 /** What the person answered to this question on the page, as text. Null when they haven't. */
-export function personAnswer({ field, els }: ToKeep): string | null {
-  if (!answeredByPerson(field, els)) return null;
+export function personAnswer({ field, els, withEls }: ToKeep): string | null {
+  if (!answeredByPerson(field, els)) return withEls && personAnswer(withEls) ? shownAnswer(field, els) || null : null;
   const el = els[0]!;
   let value: string | null | undefined;
   if (field.combobox) {
-    value = el.matches('.location-input') ? el.value : (comboChoice(el) ?? (picked.has(el) ? el.value : null)); // half a search is not an answer
+    // An address box suggests places, but takes what is typed.
+    value = el.matches('.location-input') || (!field.menu && /^\W*(\w+ ){0,2}(address|street)\b/i.test(field.label)) ? el.value : (comboChoice(el) ?? (picked.has(el) ? el.value : null)); // half a search is not an answer
   } else if (field.type === 'radio') {
     const chosen = els.find((e) => (e instanceof HTMLButtonElement ? buttonChosen(e) : e.checked));
     value = chosen && optionText(chosen);
@@ -708,6 +724,9 @@ function relink(fields: ScannedField[], input: FillInput): void {
   fields.forEach((f, i) => (f.id = ids[i]!));
 }
 
+/** How their own street and ZIP are kept when setup has none. */
+const HOME = { address: 'Street address', zip: 'ZIP code' } as const;
+
 /** Answers that are right for most jobs but not surely for this one. */
 function worthACheck(answer: Answer): string | null {
   if (answer.kind === 'unknown' || answer.kind === 'skip') return null;
@@ -799,7 +818,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     markField(field, 'you', reason);
   };
   signToday(report);
-  const sections = planSections(input.ctx);
+  const sections = planSections(input.ctx, input.learning?.past);
   const all = fieldsOf(input);
   const fields = all.filter((f) => {
     if (inputsOf(f)[0]?.closest(SIGNED_ON)) return false;
@@ -834,9 +853,13 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
   // The same words twice on one form ("School name") are two questions: neither answer is kept or reused.
   const labels = [...fields, ...kept].map((f) => questionKey(f.label));
   const reusable = (f: ScannedField) => canRemember(f) && labels.indexOf(questionKey(f.label)) === labels.lastIndexOf(questionKey(f.label));
+  /** Their street or ZIP, when setup has none: one thing, by whatever name the form calls it. */
+  const homeBox = (f: ScannedField, a: Answer) => ((a.kind === 'unknown' || a.kind === 'skip') && (a.key === 'zip' || (a.key === 'address' && ctx.cityBox && !/\b(city|zip|full|complete)\b/i.test(f.label))) ? HOME[a.key] : undefined);
   const uncovered = (a: Answer) => a.kind === 'unknown' || (a.kind === 'skip' && !a.key);
   const toKeep: Array<Omit<ToKeep, 'els'>> = [];
   const keep = (field: ScannedField, a: Answer, corrected = false) => {
+    const home = homeBox(field, a);
+    if (home) return void toKeep.push({ field, as: home });
     if (!reusable(field)) return;
     if (uncovered(a)) toKeep.push({ field });
     else if ((a.kind === 'text' || a.kind === 'option') && learnsCorrection(a.key)) toKeep.push({ field, setupSays: a.value, corrected });
@@ -859,6 +882,12 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     }
     let answer = answerField(field, ctx);
     let from: string | undefined;
+    const home = homeBox(field, answer);
+    if (home) {
+      keep(field, answer);
+      answer = rememberedAnswer({ label: home, type: 'text', required: field.required }, input.remembered) ?? answer;
+      if (answer.key === 'remembered' && answer.kind === 'text') answer = { ...answer, key: home === HOME.address ? 'address' : 'zip' };
+    }
     if (reusable(field)) {
       // They changed what setup says here before: their answer, not setup's.
       const corrected = answer.kind === 'text' || answer.kind === 'option' ? correctedAnswer(field, answer.value, input.remembered) : null;
@@ -872,7 +901,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
         if (before) answer = before;
         else if (near) answer = { kind: field.type === 'select' || field.type === 'radio' ? 'option' : 'text', value: near.value, key: 'reworded' };
         else {
-          const choices = suggestAnswers(field, input.remembered, skills);
+          const choices = input.learning?.suggestAnswers(field, input.remembered, skills) ?? [];
           if (choices.length) suggested.push({ field, choices });
         }
       }
@@ -895,10 +924,9 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     // Generated prose (cover letter, "why us") is checked for machine-sounding wording; never rewritten.
     const prose = answer.key === 'cover_letter' || answer.key === 'why_interested' ? (answer.kind === 'text' ? answer.value : input.ctx.coverLetter?.text) : undefined;
     if (prose) {
-      const findings = toneFindings(prose);
-      const held = findings.filter((x) => x.severity === 'hold');
-      if (held.length) {
-        forPerson(field, `the letter reads machine-written (${held.map(describeFinding).join(', ')}); write this one yourself`);
+      const held = input.toneOf?.(prose);
+      if (!held || held.length) {
+        forPerson(field, held ? `the letter reads machine-written (${held.join(', ')}); write this one yourself` : 'write this one yourself');
         return;
       }
     }
@@ -961,6 +989,8 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     report.fromEarlier = report.fromEarlier.filter((l) => l !== w.field.label);
     forPerson(w.field, 'the page changed what was filled in; check this one');
   }
+  // Adding a job or school numbers the page's boxes anew: each question keeps its own boxes.
+  const own = all.map((field) => ({ field, els: inputsOf(field) }));
   {
     const s = await fillSections(sections, input.ctx);
     report.filled.push(...s.filled);
@@ -968,15 +998,19 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
     report.notes.push(...s.notes);
     report.saves = s.saves;
   }
+  const past = input.learning?.pastToKeep(ctx) ?? [];
+  for (const { field, els } of own) field.id = els.find((e) => e.isConnected)?.dataset['aabId'] ?? field.id;
   // Theirs, as if typed now: Fill never replaces them.
   for (const f of theirs) for (const el of inputsOf(f)) (touched.add(el), f.combobox && picked.add(el));
   report.asked = all.filter((f) => !['file', 'checkbox'].includes(f.type) && !f.group).map((field) => ({ field, els: inputsOf(field), key: names.get(field)! }));
-  report.canRemember = toKeep.map((k) => ({ ...k, els: inputsOf(k.field) }));
+  report.canRemember = [...toKeep.map((k) => ({ ...k, els: inputsOf(k.field) })), ...past];
   const sameAs = (a: ScannedField, b: ScannedField) => a.type === b.type && questionKey(a.label) === questionKey(b.label);
-  report.stillToKeep = (known) => {
+  report.stillToKeep = (all0) => {
+    const past = input.learning?.pastToKeep(ctx) ?? [];
+    const known = all0.filter((k) => !k.past);
     const now = questionsOn(input).map((field) => ({ field, els: inputsOf(field) })).filter(({ els }) => els[0] && !els[0].closest(PAST));
     // None of the questions Fill saw: another page, which is Fill's only once they press it there.
-    if (!now.some(({ field, els }) => all.some((f) => sameAs(f, field)) || known.some((k) => k.els.some((e) => els.includes(e))))) return known;
+    if (!now.some(({ field, els }) => all.some((f) => sameAs(f, field)) || known.some((k) => k.els.some((e) => els.includes(e))))) return [...known, ...past];
     const keys = now.map(({ field }) => questionKey(field.label));
     const found = new Set<ToKeep>();
     const more: ToKeep[] = [];
@@ -989,7 +1023,7 @@ export async function fillForm(input: FillInput): Promise<FillReport> {
         more.push({ field, els });
       }
     }
-    return [...known.filter((k) => !found.has(k)), ...more];
+    return [...known.filter((k) => !found.has(k)), ...more, ...past];
   };
   report.suggested = suggested.map((s) => ({ ...s, els: inputsOf(s.field) })).filter((s) => s.els.length > 0);
   report.marked = allMarks().map((m) => m.label);

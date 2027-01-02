@@ -1,4 +1,5 @@
 import { countryOf } from '../config/places.ts';
+import { isPast, isSchoolFact, pastLabel, stateAsCounty, type Past } from './past.ts';
 import type { Answer, FormField } from './questions.ts';
 
 /**
@@ -14,6 +15,8 @@ export interface Remembered {
   at: string;
   /** A correction: what setup answered when they changed it. Used while setup still says that. */
   instead?: string;
+  /** About one past job or school only. */
+  past?: Past;
 }
 /** By `questionKey`. */
 export type RememberedAnswers = Record<string, Remembered>;
@@ -42,7 +45,10 @@ const NUMBER_SIGN = /\b(licen[cs]e|lic\.?|account|acct|card|permit|visa|dl|passp
 const asWords = (label: string) => label.replace(/\b([a-z])\.(?=[a-z]\b)/gi, '$1').replace(/[-_]/g, ' ');
 /** "Do you have a record?" means a criminal one. */
 const HAS_RECORD = /\b(?:have|has|had|got)\b.{0,20}\brecords?\W*$/i;
-const NEVER = { test: (label: string): boolean => HAS_RECORD.test(label) || NUMBER_SIGN.test(label) || /\bA[- ](Number|No\b|#)/.test(label) || NEVER_WORDS.test(label) || NEVER_WORDS.test(asWords(label)) };
+/** A ZIP code is no secret code. */
+const ZIP = /\b(zip|postal)[ -]?codes?\b/gi;
+const NEVER = { test: (said: string): boolean => never(said.replace(ZIP, 'zip')) };
+const never = (label: string): boolean => HAS_RECORD.test(label) || NUMBER_SIGN.test(label) || /\bA[- ](Number|No\b|#)/.test(label) || NEVER_WORDS.test(label) || NEVER_WORDS.test(asWords(label));
 /** What was typed gives it away: a Social Security or card number, or "I'd rather not say". */
 const PRIVATE_VALUE = /\b\d{3}-\d{2}-\d{4}\b|(\d[ -]?){13,}|\b(prefer not|rather not|decline to|(do not|don['’]t) wish)\b/i;
 /** Written for one employer, whatever the question was. */
@@ -59,7 +65,8 @@ export function canRemember(field: FormField): boolean {
     !field.splitPart &&
     ['text', 'textarea', 'number', 'tel', 'url', 'select', 'radio'].includes(field.type) &&
     field.label.length <= MAX_QUESTION &&
-    (questionKey(field.label).split(' ').length >= 2 || questionKey(field.label) === 'county') &&
+    (questionKey(field.label).split(' ').length >= 2 || /^(county|zip)$/.test(questionKey(field.label))) &&
+    !isSchoolFact(field.label) &&
     !DEPENDS.test(field.label) &&
     !NEVER.test(field.label) &&
     !FOLLOW_UP.test(field.label) &&
@@ -74,16 +81,29 @@ export function keepable(label: string, value: string, company?: string): boolea
     v !== '' &&
     v.length <= MAX_ANSWER &&
     !PRIVATE_VALUE.test(v) &&
+    !stateAsCounty(label, v) &&
     !ONE_JOB.test(v) &&
     !(company && [label, v].some((s) => ` ${questionKey(s)} `.includes(` ${questionKey(company)} `))) &&
     canRemember({ label, type: 'text', required: true })
   );
 }
 
+/** Whether a detail of a past job or school may be kept with it. */
+export const keepablePast = (past: Past, value: string): boolean => {
+  const v = value.trim();
+  return isPast(past) && v !== '' && v.length <= 300 && !PRIVATE_VALUE.test(v) && !stateAsCounty(past.detail, v);
+};
+/** What they said on earlier forms about one past job or school, by detail. */
+export function pastAnswers(saved: RememberedAnswers | undefined, kind: Past['kind'], name: string): Map<string, string> {
+  return new Map(Object.values(saved ?? {}).flatMap((r) => (r.past?.kind === kind && questionKey(r.past.name) === questionKey(name) ? [[r.past.detail, r.value] as const] : [])));
+}
+/** Schools they added to a form that their resume doesn't name, in the order they were added. */
+export const pastSchools = (saved: RememberedAnswers | undefined): string[] => Object.values(saved ?? {}).filter((r) => r.past?.kind === 'school' && r.past.detail === 'school').sort((a, b) => a.at.localeCompare(b.at)).map((r) => r.value);
+
 export function rememberedAnswer(field: FormField, saved: RememberedAnswers | undefined): Answer | null {
   const key = questionKey(field.label);
   const hit = saved && Object.hasOwn(saved, key) ? saved[key] : undefined;
-  if (!hit || !canRemember(field)) return null;
+  if (!hit || hit.past || !canRemember(field) || stateAsCounty(field.label, hit.value)) return null;
   if (field.type === 'select' || field.type === 'radio') {
     const option = field.options?.find((o) => o.trim().toLowerCase() === hit.value.trim().toLowerCase());
     return option ? { kind: 'option', value: option, key: 'remembered' } : null;
@@ -106,9 +126,15 @@ export function correctedAnswer(field: FormField, setupSays: string, saved: Reme
 }
 
 /** Adds new answers. Anything that doesn't qualify is dropped, one kept before a rule learned it is private too; the oldest go when it is full. */
-export function remember(saved: RememberedAnswers, answers: Array<{ label: string; value: string; instead?: string }>, now = new Date()): RememberedAnswers {
-  const out: RememberedAnswers = Object.fromEntries(Object.entries(saved).filter(([, r]) => !tooPrivate(r.label, r.value)));
-  for (const { label, value, instead } of answers) {
+export function remember(saved: RememberedAnswers, answers: Array<{ label: string; value: string; instead?: string; past?: Past }>, now = new Date()): RememberedAnswers {
+  const out: RememberedAnswers = Object.fromEntries(Object.entries(saved).filter(([, r]) => (r.past ? keepablePast(r.past, r.value) : !tooPrivate(r.label, r.value) && !stateAsCounty(r.label, r.value))));
+  for (const { label, value, instead, past } of answers) {
+    if (past) {
+      if (!keepablePast(past, value)) continue;
+      const about: Past = { kind: past.kind, name: past.name.trim(), detail: past.detail };
+      out[questionKey(pastLabel(about))] = { label: pastLabel(about), value: value.trim(), at: now.toISOString(), past: about };
+      continue;
+    }
     if (!keepable(label, value)) continue;
     out[questionKey(label)] = { label: label.trim(), value: value.trim(), at: now.toISOString(), ...(instead !== undefined ? { instead } : {}) };
   }

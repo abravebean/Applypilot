@@ -105,13 +105,13 @@ One line each: what caused it, then the rule, then the pull request. Update a li
 here: move the one least likely to bite again to `decisions/lessons.md`, and search that file before working in an area.
 The same mistake twice becomes a test, and its line goes. This repo is public: nothing about a real person.
 
+- Two schools typed on one form were kept as plain "School Name" and "Degree", so the next form could mix them. Keep a fact with what it is about, and try two of each. (#592)
 - Phones now get the older jobs in two parts, and saved searches, the tiles' counts and the state question broke. When a list may be partial, walk every reader of "all jobs are in". (#583)
 - "Security guard atlanta" sent before any job had loaded kept its bare words. Test a search at each stage of loading: before the first jobs, between the two lists, and after. (#572)
 - "Security guard atlanta" found 1 job, with "near" 41; then "Memphis" in the city box gave Louisville's jobs. Try real searches in every box that takes them, and read the first ten towns. (#573)
 - The Dec 30 crawl died in its first hour: two workers saved one board at once, and that one error ended all the others. Let saves of one thing take turns, and catch errors per item. (#566)
 - "Relatives here? If yes, give their full name" got the person's own name, on a lender's form. Try long questions that hold a familiar word at the end, not only short labels. (#565)
 - The job files outgrew their room three times and words were cut, though 72,000 were copies. Weigh the whole site (`site-room`) and look for doubles before cutting. (#562)
-- The live check failed on a good site: it wanted more than 4 facts on whichever job came first, and that posting said little. A test on live data may only ask what is true of every job. (#561)
 - New tests printed PDFs with Chromium, which the Firefox and Safari runs don't install, and those run only after a merge. Start `site-ui.yml` on the branch when a test opens a browser itself. (#552)
 - 137 of 840 made-up resumes lost a fact, though 24 designs had tests: each design was tried with one person. Mix people, layouts and files (`resume-bank/sweep.ts`), and compare every box. (#550)
 - Around New Year two date rules went wrong: May 2026 graduates read as not done yet, new jobs saying "January 6, 2026" as a year old. Test date rules as if it were December and January. (#519)

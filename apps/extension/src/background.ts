@@ -1,5 +1,6 @@
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { readStories } from '@applypilot/core/tailoring/story.ts';
+import { isPast, type Past } from '@applypilot/core/apply/past.ts';
 import { forget, remember, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import { formUrl } from '@applypilot/core/apply/form-url.ts';
 import { markApplied } from './applications.ts';
@@ -193,7 +194,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: string; url?: string; jobId?
   }
   // What they answered on a form after Fill: only questions and answers as text; core decides which may be kept.
   if (msg.type === 'ap-remember' && Array.isArray(msg.answers)) {
-    const answers = msg.answers.slice(0, 50).filter((a): a is { label: string; value: string; instead?: string } => typeof a?.label === 'string' && typeof a?.value === 'string' && ['string', 'undefined'].includes(typeof a?.instead));
+    const answers = msg.answers.slice(0, 50).filter((a): a is { label: string; value: string; instead?: string; past?: Past } => typeof a?.label === 'string' && typeof a?.value === 'string' && ['string', 'undefined'].includes(typeof a?.instead) && (a.past === undefined || isPast(a.past)));
     changeRemembered(async (saved) => ((await getPrefs(chromeKV)).rememberAnswers ? remember(saved, answers) : saved)).then(
       () => reply({ ok: true }),
       (e: Error) => reply({ ok: false, error: e.message }),
