@@ -1,3 +1,4 @@
+import { withPlainHighSchool, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import type { Employer } from '@applypilot/core/config/schema.ts';
 import type { PersonSetup } from '@applypilot/core/onboard/setup.ts';
 import type { NormalizedJob } from '@applypilot/core/discovery/types.ts';
@@ -151,3 +152,6 @@ export async function getApplications(kv: KV): Promise<Record<string, Applicatio
 export async function getResumes(kv: KV): Promise<Record<string, ResumeResult>> {
   return (await kv.get<Record<string, ResumeResult>>(KEYS.resumes)) ?? {};
 }
+
+/** What they answered on earlier forms. A high school kept before schools had details of their own is read as one. */
+export const getRemembered = async (kv: KV): Promise<RememberedAnswers> => withPlainHighSchool((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {});

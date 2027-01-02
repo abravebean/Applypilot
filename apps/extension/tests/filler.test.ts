@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { findTypos } from '@applypilot/core/apply/spelling.ts';
-import { forget, remember } from '@applypilot/core/apply/remembered.ts';
+import { forget, remember, questionKey, withPlainHighSchool } from '@applypilot/core/apply/remembered.ts';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
 import { fillPayload, type FillPayload } from '../src/fill-context.ts';
@@ -563,6 +563,7 @@ describe('form filler on mock forms', () => {
     const payload = structuredClone(ready);
     payload.config.master.education = [{ line: 'Bright Assembly, Software Development Bootcamp (coursework, full stack projects) Sep 2022 – Mar 2023' }];
     delete (payload.config.answers as { education?: unknown }).education;
+    payload.config.master.certifications = ['Basic Life Support (BLS), 2026', 'Registered Nurse, Colorado'];
     const first = await open('paylocity-apply.html', payload);
     const value = (page: Page, id: string) => page.evaluate((i) => (document.getElementById(i) as HTMLInputElement | null)?.value, id);
     const list = (page: Page, id: string) => page.evaluate((i) => document.getElementById(i)?.querySelector('.rw-input')!.textContent, id);
@@ -575,6 +576,7 @@ describe('form filler on mock forms', () => {
     await first.getByText('Ready for your review').waitFor({ timeout: 60_000 });
     // The bootcamp is read from the resume; whether she graduated is hers to say.
     expect([await value(first, 'educationHistory.name.0'), await value(first, 'educationHistory.areaOfStudy.0'), await list(first, 'educationHistory.type.0'), await list(first, 'educationHistory.didYouGraduate.0')]).toEqual(['Bright Assembly', 'Software Development Bootcamp', 'Specialized', '--']);
+    expect([await value(first, 'educationHistory.certifications'), await value(first, 'educationHistory.coursework')]).toEqual(['Basic Life Support (BLS), 2026; Registered Nurse, Colorado; BLS; ACLS', '']);
     const typed: Array<[string, string]> = [
       ['workHistory.companyPhone.0', '303-555-0101'], ['public-candidate-work-history-address-0-address-1', '1 Main St'], ['public-candidate-work-history-address-0-county', 'Denver'], ['public-candidate-work-history-address-0-zip', '80202'], ['workHistory.reasonForLeaving.0', 'Looking for growth'],
       ['workHistory.companyPhone.1', '303-555-0102'], ['workHistory.reasonForLeaving.1', 'Moved to another unit'],
@@ -619,6 +621,16 @@ describe('form filler on mock forms', () => {
     expect(await next.evaluate(() => document.querySelectorAll('#schools > .panel').length)).toBe(2);
     if (process.env['SCREENSHOTS']) await next.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'paylocity-next.png'), fullPage: true });
     await next.close();
+
+    // Typed on a form before schools were kept with their details, or added on the Fill page.
+    const at = '2026-12-31T00:00:00.000Z';
+    const plain = (label: string, value: string) => ({ [questionKey(label)]: { label, value, at } });
+    const old = withPlainHighSchool({ ...plain('School Name', 'Bright Assembly'), ...plain('Degree Obtained', 'High School'), ...plain('School Name School name is required', 'Hill Highschool') });
+    const later = await open('paylocity-apply.html', { ...payload, remembered: old });
+    await fillButton(later).click();
+    await later.getByText('Ready for your review').waitFor({ timeout: 60_000 });
+    expect([await value(later, 'educationHistory.name.1'), ...(await Promise.all(['type', 'didYouGraduate', 'degree'].map((p) => list(later, `educationHistory.${p}.1`))))]).toEqual(['Hill Highschool', 'High School', 'Yes', 'High School']);
+    await later.close();
   }, 200_000);
 
   it('reads Hireology, Personio, Gem and Paylocity questions, and never fills a refer-a-friend form', async () => {

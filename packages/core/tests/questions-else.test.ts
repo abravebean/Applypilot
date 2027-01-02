@@ -309,3 +309,20 @@ describe('a contact rule never answers a question about something else', () => {
     ['Please list your current city and state', 'Houston, TX'],
   ])('still answered: %s', (label, value) => expect(open(label)).toBe(value));
 });
+
+describe('a box for certifications', () => {
+  const c = contextOf();
+  c.config.master.certifications = ['ISTQB Foundation Level'];
+  c.config.master.skills.push({ category: 'Certification', items: ['ISTQB Foundation Level', 'CompTIA A+'] } as never);
+  it.each(['Certifications & Awards Earned', 'Certifications', 'Licenses and Certifications', 'Please list any relevant certifications', 'Certifications/Licenses (optional)'])('gets the resume’s own, once each: %s', (label) => {
+    expect(answerField({ label, type: 'textarea', required: false }, c)).toMatchObject({ kind: 'text', value: 'ISTQB Foundation Level; CompTIA A+' });
+  });
+  it.each(['License', 'Awards', 'Certification number', 'Certification expiration date', 'Do you have a certification?', 'Certificate of completion', 'Which certifications are you working toward?', 'Nursing license and certification state', 'Coursework'])('a question about something else is theirs: %s', (label) => {
+    expect(answerField({ label, type: 'text', required: true }, c).kind).not.toBe('text');
+  });
+  it('stays empty without any, and is never a choice or a file', () => {
+    expect(answerField(box('Certifications'), ctx).kind).not.toBe('text');
+    expect(answerField({ label: 'Certifications', type: 'select', required: true, options: ['CPR', 'None'] }, c).kind).not.toBe('option');
+    for (const type of ['file', 'checkbox', 'date'] as const) expect(answerField({ label: 'Certificate (Optional)', type, required: true }, c).kind, type).not.toBe('text');
+  });
+});

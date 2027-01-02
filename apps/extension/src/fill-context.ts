@@ -7,7 +7,7 @@ import { coverLetterFileName, writeCoverLetter } from '@applypilot/core/tailorin
 import { writeWhyHere } from '@applypilot/core/tailoring/why-here.ts';
 import { renderCoverLetterPdf } from '@applypilot/core/tailoring/resume-pdf.ts';
 import { getConfig } from './profile.ts';
-import { getApplications, getJobs, getPrefs, KEYS, type KV, type StoredJob } from './store.ts';
+import { getApplications, getJobs, getPrefs, getRemembered, KEYS, type KV, type StoredJob } from './store.ts';
 import { getOwnResume } from './own-resume.ts';
 import { placeFor } from './places.ts';
 import { resumeFileName, tailorJob } from './tailor.ts';
@@ -148,5 +148,5 @@ export async function fillPayload(kv: KV, pageUrl: string, made?: MadeResume): P
   }
   if (!resume && made && formOfPosting(made.url, pageUrl)) resume = { name: made.name, base64: made.base64 };
   const prefs = await getPrefs(kv);
-  return { ...base, appliedAt: null, resume, coverLetter, own: await getOwnResume(kv), attach: prefs.attachResume, saveSent: prefs.saveSent, remembered: (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {}, stories: readStories(await kv.get(KEYS.stories)), remember: prefs.rememberAnswers, place: await placeFor(kv, pageUrl) };
+  return { ...base, appliedAt: null, resume, coverLetter, own: await getOwnResume(kv), attach: prefs.attachResume, saveSent: prefs.saveSent, remembered: await getRemembered(kv), stories: readStories(await kv.get(KEYS.stories)), remember: prefs.rememberAnswers, place: await placeFor(kv, pageUrl) };
 }

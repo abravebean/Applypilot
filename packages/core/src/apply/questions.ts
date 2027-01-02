@@ -87,6 +87,13 @@ interface AnswersShape {
   /** Exactly as the resume states it; unset means education questions go to the person. */
   education?: { school?: string; degree?: string; discipline?: string };
 }
+const CERTIFICATIONS_ASKED = /^((please )?list )?((any|all|your|relevant|professional|current) )*(licen[sc]es?\W+(and |or )?)?certificat(ion|e)s?(\W+(and |or )?(licen[sc]es?|awards?|honors?|trainings?))*( (earned|held))?(\W+optional)?\W*$/i;
+export const CERT_GROUP = /^(licen[sc]es?|certifications?)( (and|&) (licen[sc]es?|certifications?))?$/i;
+/** Every certification the resume names, under its own heading or as a line of the skills, once each. */
+export function certificationsOf(master: BotConfig['master']): string[] {
+  const names = [...master.certifications, ...master.skills.filter((c) => CERT_GROUP.test(c.category.trim())).flatMap((c) => c.items)];
+  return [...new Map(names.map((n) => [n.toLowerCase().replace(/\W/g, ''), n.trim()])).values()];
+}
 const answersOf = (c: BotConfig) => c.answers as unknown as AnswersShape;
 
 /**
@@ -519,6 +526,8 @@ const RULES: Rule[] = [
   { key: 'phone', test: PHONE_ASKED, answer: (f, c) => text(c.config.profile.contact.phone, 'phone', f) },
   { key: 'linkedin', test: /^do you have (?:a|an active) linkedin (?:profile|account|page)\W*$/i, answer: (f, c) => (pickable(f) ? yesNo(f, c.config.profile.contact.linkedin_url ? true : undefined, 'linkedin') : text(c.config.profile.contact.linkedin_url, 'linkedin', f)) },
   { key: 'linkedin', test: /linkedin/i, answer: (f, c) => text(c.config.profile.contact.linkedin_url, 'linkedin', f) },
+  // "Certifications & Awards Earned": the ones on the resume, as it writes them. A number, a date or "which state?" is theirs.
+  { key: 'certifications', test: CERTIFICATIONS_ASKED, answer: (f, c) => text(/^text/.test(f.type) ? certificationsOf(c.config.master).join('; ') : '', 'certifications', f) },
   { key: 'github', test: /github/i, answer: (f, c) => text(c.config.profile.contact.github_url, 'github', f) },
   { key: 'website', test: /portfolio|personal (web)?site|website/i, answer: (f, c) => text(c.config.profile.contact.portfolio_url ?? c.config.profile.contact.github_url, 'website', f) },
   {

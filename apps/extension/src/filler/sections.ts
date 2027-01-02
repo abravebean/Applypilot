@@ -1,5 +1,5 @@
 import { schoolsFrom, type SchoolEntry } from '@applypilot/core/onboard/education.ts';
-import { answerField, type AnswerContext } from '@applypilot/core/apply/questions.ts';
+import { answerField, CERT_GROUP, certificationsOf, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { deepAll, scanForm, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { LanguageLevel } from '@applypilot/core/onboard/setup.ts';
@@ -375,7 +375,7 @@ export function planSections(ctx: AnswerContext, past?: PastOnForms): Plan[] {
   const plans: Plan[] = [];
   const named = schoolsFrom(ctx.config.master.education) ?? [];
   // After the resume's: schools they added to an earlier form themselves (a high school, mostly).
-  const schools = [...named, ...(past?.schools ?? []).filter((s) => !named.some((n) => words(n.school) === words(s))).map((school): SchoolEntry => ({ school }))];
+  const schools = [...named, ...(past?.schools ?? []).filter((s) => !named.some((n) => words(n.school) === words(s.school)))];
   for (const { el } of skillBoxes()) el.closest(PROMPT)!.setAttribute(ENTRY, 'skills');
   for (const kind of KINDS) {
     const entries = kind === 'job' ? jobEntries(ctx.config.master, past) : kind === 'school' ? schoolEntries(schools, ctx, past) : kind === 'cert' ? certEntries(ctx.config.master) : kind === 'site' ? siteEntries(ctx) : languageEntries(ctx);
@@ -417,10 +417,8 @@ function headed(kind: Kind, add: HTMLElement, blocks: Block[]): boolean {
   return blocks.length > 0 || HEADING[kind].test(headBefore(add));
 }
 
-const CERT_GROUP = /^(licen[sc]es?|certifications?|licen[sc]es? (and|&) certifications?|certifications? (and|&) licen[sc]es?)$/i;
 function certEntries(master: MasterResume): Entry[] {
-  const names = [...master.certifications, ...master.skills.filter((c) => CERT_GROUP.test(c.category.trim())).flatMap((c) => c.items)];
-  return [...new Map(names.map((n) => [words(n), n.trim()])).values()].slice(0, MOST).map((name) => ({ label: name, names: [name], now: false, give: (part, f) => (part === 'cert' ? text(f, name) : Promise.resolve(false)) }));
+  return certificationsOf(master).slice(0, MOST).map((name) => ({ label: name, names: [name], now: false, give: (part, f) => (part === 'cert' ? text(f, name) : Promise.resolve(false)) }));
 }
 /** The person's own links. LinkedIn only when the page has no box of its own for it. */
 function siteEntries(ctx: AnswerContext): Entry[] {
@@ -559,11 +557,15 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
 
 /** What they said about their past jobs and schools on earlier forms. */
 export interface PastOnForms {
-  schools: string[];
+  schools: SchoolEntry[];
   about: (kind: PastKind, name: string) => (f: ScannedField) => Promise<boolean>;
 }
 export const pastOnForms = (saved: RememberedAnswers | undefined): PastOnForms => ({
-  schools: pastSchools(saved),
+  // A high school they finished: so a list that says "High School Diploma" gets its choice too.
+  schools: pastSchools(saved).map((school) => {
+    const said = pastAnswers(saved, 'school', school);
+    return { school, ...(/^high school/i.test(said.get('degree') ?? '') && !/^no/i.test(said.get('graduated') ?? '') ? { degree: 'High School' } : {}) };
+  }),
   about: (kind, name) => {
     const said = pastAnswers(saved, kind, name);
     return (f) => giveEarlier(kind, said, f);
