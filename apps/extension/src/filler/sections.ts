@@ -4,7 +4,7 @@ import { deepAll, scanForm, type ScannedField } from '@applypilot/core/apply/for
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { LanguageLevel } from '@applypilot/core/onboard/setup.ts';
 import { pastAnswers, pastSchools, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
-import { pastDetail } from '@applypilot/core/apply/past.ts';
+import { pastDetail, type PastKind } from '@applypilot/core/apply/past.ts';
 import { comboOptions, fill, hasAnswer, inputsOf, menuOptions, pickFromPrompt, PROMPT, promptChosen, setChecked, shownAnswer, type ToKeep } from './fill-form.ts';
 import { mark } from './marks.ts';
 import { WORK_BLOCK } from './work-history.ts';
@@ -208,8 +208,8 @@ interface Entry {
   start?: string | undefined;
   end?: string | undefined;
   now: boolean;
-  /** What they said about it on earlier forms, by detail (past.ts). */
-  earlier?: Map<string, string>;
+  /** Writes what they said about it on an earlier form. False: nothing for this box. */
+  earlier?: ((f: ScannedField) => Promise<boolean>) | undefined;
   give: (part: Part, f: ScannedField) => Promise<boolean>;
 }
 
@@ -257,14 +257,14 @@ async function date(f: ScannedField, value: string | undefined, only: 'month' | 
   return month ? text(f, `${month}/${year}`) : /mm/i.test(shape) ? false : text(f, year);
 }
 
-function jobEntries(master: MasterResume, saved?: RememberedAnswers): Entry[] {
+function jobEntries(master: MasterResume, past?: PastOnForms): Entry[] {
   return master.experience
     .filter((e) => e.title && e.company)
     .slice(0, MOST)
     .map((e) => ({
       label: `${e.title}, ${e.company}`,
       names: [e.title, e.company],
-      earlier: pastAnswers(saved, 'job', `${e.title}, ${e.company}`),
+      earlier: past?.about('job', `${e.title}, ${e.company}`),
       start: e.start,
       end: e.end === 'present' ? undefined : e.end,
       now: e.end === 'present',
@@ -286,14 +286,14 @@ function jobEntries(master: MasterResume, saved?: RememberedAnswers): Entry[] {
     }));
 }
 
-function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext, saved?: RememberedAnswers): Entry[] {
+function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext, past?: PastOnForms): Entry[] {
   return schools.slice(0, MOST).map((s) => {
     const { school, degree, discipline } = s;
     const own = { ...ctx, config: { ...ctx.config, answers: { ...ctx.config.answers, education: { school, ...(degree ? { degree } : {}), ...(discipline ? { discipline } : {}) } } } } as AnswerContext;
     return {
       label: s.degree ? `${s.degree}, ${school}` : school,
       names: [school],
-      earlier: pastAnswers(saved, 'school', school),
+      earlier: past?.about('school', school),
       start: s.start,
       end: s.end,
       now: false,
@@ -371,14 +371,14 @@ interface Plan {
   entries: Entry[];
 }
 /** Which sections this page has that can be copied from the resume. Their boxes are set aside from the general filler. */
-export function planSections(ctx: AnswerContext, saved?: RememberedAnswers): Plan[] {
+export function planSections(ctx: AnswerContext, past?: PastOnForms): Plan[] {
   const plans: Plan[] = [];
   const named = schoolsFrom(ctx.config.master.education) ?? [];
   // After the resume's: schools they added to an earlier form themselves (a high school, mostly).
-  const schools = [...named, ...pastSchools(saved).filter((s) => !named.some((n) => words(n.school) === words(s))).map((school): SchoolEntry => ({ school }))];
+  const schools = [...named, ...(past?.schools ?? []).filter((s) => !named.some((n) => words(n.school) === words(s))).map((school): SchoolEntry => ({ school }))];
   for (const { el } of skillBoxes()) el.closest(PROMPT)!.setAttribute(ENTRY, 'skills');
   for (const kind of KINDS) {
-    const entries = kind === 'job' ? jobEntries(ctx.config.master, saved) : kind === 'school' ? schoolEntries(schools, ctx, saved) : kind === 'cert' ? certEntries(ctx.config.master) : kind === 'site' ? siteEntries(ctx) : languageEntries(ctx);
+    const entries = kind === 'job' ? jobEntries(ctx.config.master, past) : kind === 'school' ? schoolEntries(schools, ctx, past) : kind === 'cert' ? certEntries(ctx.config.master) : kind === 'site' ? siteEntries(ctx) : languageEntries(ctx);
     if (!entries.length) continue;
     const blocks = blocksOf(kind);
     const add = addButton(kind, blocks);
@@ -557,10 +557,22 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
   }
 }
 
-/** A detail of this job or school as they gave it on an earlier form. A state is "OH" on one form and "Ohio" on the next. */
-async function giveEarlier(kind: Kind, entry: Entry, f: ScannedField): Promise<boolean> {
-  const detail = (kind === 'job' || kind === 'school') && entry.earlier?.size ? pastDetail(kind, f.label) : null;
-  const value = detail ? entry.earlier!.get(detail) : undefined;
+/** What they said about their past jobs and schools on earlier forms. */
+export interface PastOnForms {
+  schools: string[];
+  about: (kind: PastKind, name: string) => (f: ScannedField) => Promise<boolean>;
+}
+export const pastOnForms = (saved: RememberedAnswers | undefined): PastOnForms => ({
+  schools: pastSchools(saved),
+  about: (kind, name) => {
+    const said = pastAnswers(saved, kind, name);
+    return (f) => giveEarlier(kind, said, f);
+  },
+});
+/** One detail of them. A state is "OH" on one form and "Ohio" on the next. */
+async function giveEarlier(kind: PastKind, said: Map<string, string>, f: ScannedField): Promise<boolean> {
+  const detail = said.size ? pastDetail(kind, f.label) : null;
+  const value = detail ? said.get(detail) : undefined;
   if (!detail || !value) return false;
   if (detail === 'street' || detail === 'phone') {
     await fill(f, { kind: 'text', value, key: detail === 'street' ? 'address' : 'phone' }, {});
@@ -587,7 +599,7 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
     const el = p.els[0]!;
     if (!el.isConnected || !shown(el)) return;
     // Their own words on an earlier form, for this very job or school.
-    const told = await giveEarlier(kind, entry, p.field).catch(() => false);
+    const told = await entry.earlier?.(p.field).catch(() => false);
     if (told) return mark({ label: `${p.field.label} (${entry.label})`, field: p.field, els: p.els }, 'filled', 'your answer on an earlier form');
     if (!p.part) {
       // The employer's phone or street: not on a resume.

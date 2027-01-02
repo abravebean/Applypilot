@@ -11,3 +11,5 @@ reason for leaving and a school by hand, as on every such form.
 - **Street and ZIP** typed on a form are used next time when setup has none.
 - **A bootcamp line** is read as a school with its course. Whether they graduated is left to them.
 - **"County: MT"** was the browser's autofill, we think: a state's two letters are never kept as a county.
+- **The phone's bookmark has a size limit** (200,000 characters) and was at it. Offering, keeping and checking a letter's
+  tone are handed to `fillForm` by the extension (`learning`, `toneOf`), so the bookmark doesn't carry them.

@@ -7,7 +7,9 @@ import { onlyRealPresses } from '../filler/own-press.ts';
 import { asFile, chooseResume, resumePart, takeOff, type Chosen, type ResumeMsg } from '../filler/resume-part.ts';
 import { sentNow, stopSent, watchSent, type SentMsg } from '../filler/sent-page.ts';
 import { boxesGone, currentStep, isNewStep, nextButton, sameApplication, stepNow, submitButton, type Step } from '../filler/steps.ts';
-import { hasSections } from '../filler/sections.ts';
+import { suggestAnswers } from '@applypilot/core/apply/similar.ts';
+import { describeFinding, toneFindings } from '@applypilot/core/tailoring/tone.ts';
+import { hasSections, pastOnForms, pastToKeep } from '../filler/sections.ts';
 import { autoPart, whenSeen, type AutoMsg, type Opened } from './auto.ts';
 import { keepPlace, leavePlace, type PlaceMsg } from './place.ts';
 import type { Following } from '../following.ts';
@@ -474,6 +476,8 @@ async function fillPage(box: HTMLElement, laterPage: boolean, byItself: boolean,
   const input: FillInput = {
     files,
     remembered: payload.remembered,
+    learning: { suggestAnswers, past: pastOnForms(payload.remembered), pastToKeep },
+    toneOf: (text) => toneFindings(text).filter((x) => x.severity === 'hold').map(describeFinding),
     storiesFor: (label) => storyChoices(label, payload.stories ?? []),
     oneForm: !KNOWN,
     onlyEmpty: byItself,
