@@ -3,10 +3,12 @@ import { answerField, type AnswerContext } from '@applypilot/core/apply/question
 import { deepAll, scanForm, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
 import type { MasterResume } from '@applypilot/core/config/schema.ts';
 import type { LanguageLevel } from '@applypilot/core/onboard/setup.ts';
-import { comboOptions, fill, hasAnswer, inputsOf, menuOptions, pickFromPrompt, PROMPT, promptChosen, setChecked, shownAnswer } from './fill-form.ts';
+import { pastAnswers, pastSchools, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { pastDetail } from '@applypilot/core/apply/past.ts';
+import { comboOptions, fill, hasAnswer, inputsOf, menuOptions, pickFromPrompt, PROMPT, promptChosen, setChecked, shownAnswer, type ToKeep } from './fill-form.ts';
 import { mark } from './marks.ts';
 import { WORK_BLOCK } from './work-history.ts';
-import { STATE_NAMES as STATES } from '@applypilot/core/config/states.ts';
+import { STATE_NAMES as STATES, stateCode } from '@applypilot/core/config/states.ts';
 
 /**
  * "Work experience" and "Education" sections that ask for each job or school in boxes of its own, with a button for
@@ -206,6 +208,8 @@ interface Entry {
   start?: string | undefined;
   end?: string | undefined;
   now: boolean;
+  /** What they said about it on earlier forms, by detail (past.ts). */
+  earlier?: Map<string, string>;
   give: (part: Part, f: ScannedField) => Promise<boolean>;
 }
 
@@ -253,13 +257,14 @@ async function date(f: ScannedField, value: string | undefined, only: 'month' | 
   return month ? text(f, `${month}/${year}`) : /mm/i.test(shape) ? false : text(f, year);
 }
 
-function jobEntries(master: MasterResume): Entry[] {
+function jobEntries(master: MasterResume, saved?: RememberedAnswers): Entry[] {
   return master.experience
     .filter((e) => e.title && e.company)
     .slice(0, MOST)
     .map((e) => ({
       label: `${e.title}, ${e.company}`,
       names: [e.title, e.company],
+      earlier: pastAnswers(saved, 'job', `${e.title}, ${e.company}`),
       start: e.start,
       end: e.end === 'present' ? undefined : e.end,
       now: e.end === 'present',
@@ -281,13 +286,14 @@ function jobEntries(master: MasterResume): Entry[] {
     }));
 }
 
-function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext): Entry[] {
+function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext, saved?: RememberedAnswers): Entry[] {
   return schools.slice(0, MOST).map((s) => {
     const { school, degree, discipline } = s;
     const own = { ...ctx, config: { ...ctx.config, answers: { ...ctx.config.answers, education: { school, ...(degree ? { degree } : {}), ...(discipline ? { discipline } : {}) } } } } as AnswerContext;
     return {
       label: s.degree ? `${s.degree}, ${school}` : school,
       names: [school],
+      earlier: pastAnswers(saved, 'school', school),
       start: s.start,
       end: s.end,
       now: false,
@@ -295,7 +301,8 @@ function schoolEntries(schools: SchoolEntry[], ctx: AnswerContext): Entry[] {
         // The resume names a degree only once it is earned (schoolsFrom).
         if (part === 'graduated') return s.degree ? text(f, 'Yes') : false;
         if (part === 'kind') {
-          const fits = /^(associate|bachelor)/i.test(s.degree ?? '') ? ((await withOptions(f)).options ?? []).filter((o) => /\b(college|university)\b/i.test(o)) : [];
+          const type = s.bootcamp ? /\b(boot ?camp|speciali[sz]ed|trade|vocational|technical)\b/i : /^(associate|bachelor)/i.test(s.degree ?? '') ? /\b(college|university)\b/i : null;
+          const fits = type ? ((await withOptions(f)).options ?? []).filter((o) => type.test(o)) : [];
           return fits.length === 1 ? text(f, fits[0]) : false;
         }
         if (!s[part as 'school' | 'degree' | 'discipline']) return false;
@@ -326,6 +333,31 @@ export const hasSections = (): boolean => (['job', 'school'] as const).some((k) 
 const said = (b: Block, parts: Part[]) => b.parts.filter((p) => p.part && parts.includes(p.part)).map((p) => words(p.els[0] instanceof HTMLSelectElement ? (p.els[0].selectedIndex > 0 ? p.els[0].selectedOptions[0]!.text : '') : p.field.combobox && !p.field.menu && !p.els[0]!.closest(PROMPT) ? (p.els[0]!.closest('[class*="control"], [class*="select"]')?.textContent ?? p.els[0]!.value) : shownAnswer(p.field, p.els)));
 const empty = (b: Block) => !b.parts.some((p) => p.part && p.part !== 'now' && hasAnswer(p.field, {}));
 
+/**
+ * What they typed in a job's or school's boxes that the resume doesn't say, to keep with that job or school. Read from
+ * the page each time, so entries they add themselves count too. A street they picked from a list fills the city and
+ * ZIP beside it: those are theirs as well.
+ */
+export function pastToKeep(ctx: AnswerContext): ToKeep[] {
+  const onResume = (schoolsFrom(ctx.config.master.education) ?? []).map((s) => words(s.school));
+  return (['job', 'school'] as const).flatMap((kind) =>
+    blocksOf(kind).flatMap((b) => {
+      const says = (part: Part) => {
+        const p = b.parts.find((x) => x.part === part);
+        return p ? shownAnswer(p.field, p.els) : '';
+      };
+      const names = kind === 'job' ? [says('title'), says('company')] : [says('school')];
+      if (names.some((n) => !n)) return [];
+      const name = names.join(', ');
+      const details = b.parts.map((p) => ({ ...p, detail: pastDetail(kind, p.field.label) })).filter((p) => p.detail && !(p.detail === 'school' && onResume.includes(words(name))));
+      // The same question twice: two entries read as one, so whose answer it is can't be told.
+      if (new Set(details.map((p) => p.detail)).size < details.length) return [];
+      const street = details.find((p) => p.detail === 'street');
+      return details.map(({ field, els, detail }): ToKeep => ({ field, els, past: { kind, name, detail: detail! }, ...(street && ['city', 'county', 'state', 'zip'].includes(detail!) ? { withEls: street } : {}) }));
+    }),
+  );
+}
+
 export interface SectionsReport {
   filled: Array<{ label: string; value: string }>;
   forYou: Array<{ label: string; reason: string }>;
@@ -339,12 +371,14 @@ interface Plan {
   entries: Entry[];
 }
 /** Which sections this page has that can be copied from the resume. Their boxes are set aside from the general filler. */
-export function planSections(ctx: AnswerContext): Plan[] {
+export function planSections(ctx: AnswerContext, saved?: RememberedAnswers): Plan[] {
   const plans: Plan[] = [];
-  const schools = schoolsFrom(ctx.config.master.education);
+  const named = schoolsFrom(ctx.config.master.education) ?? [];
+  // After the resume's: schools they added to an earlier form themselves (a high school, mostly).
+  const schools = [...named, ...pastSchools(saved).filter((s) => !named.some((n) => words(n.school) === words(s))).map((school): SchoolEntry => ({ school }))];
   for (const { el } of skillBoxes()) el.closest(PROMPT)!.setAttribute(ENTRY, 'skills');
   for (const kind of KINDS) {
-    const entries = kind === 'job' ? jobEntries(ctx.config.master) : kind === 'school' ? (schools ? schoolEntries(schools, ctx) : []) : kind === 'cert' ? certEntries(ctx.config.master) : kind === 'site' ? siteEntries(ctx) : languageEntries(ctx);
+    const entries = kind === 'job' ? jobEntries(ctx.config.master, saved) : kind === 'school' ? schoolEntries(schools, ctx, saved) : kind === 'cert' ? certEntries(ctx.config.master) : kind === 'site' ? siteEntries(ctx) : languageEntries(ctx);
     if (!entries.length) continue;
     const blocks = blocksOf(kind);
     const add = addButton(kind, blocks);
@@ -355,8 +389,10 @@ export function planSections(ctx: AnswerContext): Plan[] {
       plans.push({ kind, entries });
       continue;
     }
-    // One school and no way to add another: the general filler gives the highest degree there.
-    if (!(kind === 'job' ? blocks.length || add : add || blocks.length > 1)) continue;
+    // One school and no way to add another: the general filler gives the highest degree there. Nothing to give, and
+    // one school known from elsewhere: that one.
+    const only = blocks.length === 1 && entries.length === 1 && !(ctx.config.answers as { education?: { school?: string } }).education?.school;
+    if (!(kind === 'job' ? blocks.length || add : add || blocks.length > 1 || only)) continue;
     // Workday's jobs are done already.
     if (kind === 'job' && !blocks.length && document.querySelector(`[${WORK_BLOCK}]`)) continue;
     for (const b of blocks) claim(b, kind);
@@ -521,6 +557,19 @@ async function fillSection({ kind, entries }: Plan, report: SectionsReport): Pro
   }
 }
 
+/** A detail of this job or school as they gave it on an earlier form. A state is "OH" on one form and "Ohio" on the next. */
+async function giveEarlier(kind: Kind, entry: Entry, f: ScannedField): Promise<boolean> {
+  const detail = (kind === 'job' || kind === 'school') && entry.earlier?.size ? pastDetail(kind, f.label) : null;
+  const value = detail ? entry.earlier!.get(detail) : undefined;
+  if (!detail || !value) return false;
+  if (detail === 'street' || detail === 'phone') {
+    await fill(f, { kind: 'text', value, key: detail === 'street' ? 'address' : 'phone' }, {});
+    return true;
+  }
+  const code = detail === 'state' ? stateCode(value) : '';
+  return text(f, value, code ? [code, STATES[code]!] : []);
+}
+
 async function fillBlock(kind: Kind, block: Block, entry: Entry, report: SectionsReport): Promise<void> {
   claim(block, kind);
   const label = `${WHAT[kind]}: ${entry.label}`;
@@ -534,25 +583,28 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
   };
   // "I work here now" first: it often takes the end date away.
   const order = [...block.parts].sort((a, b) => Number(b.part === 'now') - Number(a.part === 'now'));
-  for (const p of order) {
+  const one = async (p: Block['parts'][number]): Promise<void> => {
     const el = p.els[0]!;
-    if (!el.isConnected || !shown(el)) continue;
+    if (!el.isConnected || !shown(el)) return;
+    // Their own words on an earlier form, for this very job or school.
+    const told = await giveEarlier(kind, entry, p.field).catch(() => false);
+    if (told) return mark({ label: `${p.field.label} (${entry.label})`, field: p.field, els: p.els }, 'filled', 'your answer on an earlier form');
     if (!p.part) {
       // The employer's phone or street: not on a resume.
       if (p.field.required && !hasAnswer(p.field, {})) {
         mark({ label: `${p.field.label} (${entry.label})`, field: p.field, els: p.els }, 'you', 'your resume doesn’t say');
         missed.push(p.field.label);
       }
-      continue;
+      return;
     }
     let ok = false;
     let why = kind === 'lang' ? 'pick how well you know it' : 'your resume doesn’t say';
     try {
       if (p.part === 'now') {
-        if (!entry.now) continue;
+        if (!entry.now) return;
         if (el.type !== 'checkbox') {
           const yes = p.els.find((e) => /^yes$/i.test(e.labels?.[0]?.textContent?.trim() ?? ''));
-          if (!yes) continue;
+          if (!yes) return;
           setChecked(yes, true);
         } else setChecked(el, true);
         await sleep(150);
@@ -561,7 +613,7 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
         const which = p.part === 'start' || p.part === 'end' ? p.part : lone(p);
         const only = p.part === 'month' || /\bmonth\b/i.test(p.field.label) ? 'month' : p.part === 'year' || /\byear\b/i.test(p.field.label) ? 'year' : null;
         if (which === 'end' && entry.now) {
-          if (block.parts.some((x) => x.part === 'now')) continue;
+          if (block.parts.some((x) => x.part === 'now')) return;
           why = 'you still work here';
         } else {
           ok = await date(p.field, which === 'start' ? entry.start : entry.end, only);
@@ -577,8 +629,19 @@ async function fillBlock(kind: Kind, block: Block, entry: Entry, report: Section
       mark(mine, 'you', why);
       missed.push(p.field.label);
     }
+  };
+  for (const p of order) await one(p);
+  // An answer can draw one more box ("Degree obtained" once they graduated).
+  const seen = new Set(order.map((p) => p.els[0]!));
+  for (let look = 0; look < 2; look++) {
+    await sleep(150);
+    const fresh = blocksOf(kind).find((b) => b.parts.some((p) => seen.has(p.els[0]!)))?.parts.filter((p) => !seen.has(p.els[0]!)) ?? [];
+    if (!fresh.length) break;
+    for (const p of fresh) {
+      seen.add(p.els[0]!);
+      await one(p);
+    }
   }
-  await sleep(150);
   report.filled.push({ label, value: missed.length ? `${from}, but for: ${missed.join(', ')}` : from });
 }
 

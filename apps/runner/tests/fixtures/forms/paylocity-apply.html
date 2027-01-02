@@ -27,17 +27,22 @@ const job = () => { const k = nj++; add(jobs, box(`workHistory.companyName.${k}`
   + `<div class="form-group"><label>Responsibilities${req}</label><textarea id="workHistory.responsibilities.${k}"></textarea></div>` + address(`public-candidate-work-history-address-${k}`)
   + box(`txt-workHistory-startDate-${k}`, 'Start Date', 1, 'type="text" placeholder="MM/YYYY"') + box(`txt-workHistory-endDate-${k}`, 'End Date', 1, 'type="text" placeholder="MM/YYYY"') + box(`workHistory.reasonForLeaving.${k}`, 'Reason for Leaving')
   + `<div><input id="workHistory.currentlyWorkingHere.${k}" type="checkbox"><label for="workHistory.currentlyWorkingHere.${k}">Currently Working Here</label></div>` + list(`workHistory.mayWeContactSupervisor.${k}`, 'May We Contact for Reference?', ['Yes', 'No'], 1)); };
-const school = () => { const k = ns++; add(schools, box(`educationHistory.name.${k}`, 'School Name', 1) + box(`educationHistory.areaOfStudy.${k}`, 'Area of Study') + list(`educationHistory.type.${k}`, 'School Type', ['High School', 'College', 'Graduate School', 'Trade School'], 1) + list(`educationHistory.didYouGraduate.${k}`, 'Did you Graduate?', ['Yes', 'No'], 1)
+const school = () => { const k = ns++; add(schools, box(`educationHistory.name.${k}`, 'School Name', 1) + box(`educationHistory.areaOfStudy.${k}`, 'Area of Study') + list(`educationHistory.type.${k}`, 'School Type', ['High School', 'College', 'Graduate School', 'Specialized'], 1) + list(`educationHistory.didYouGraduate.${k}`, 'Did you Graduate?', ['Yes', 'No'], 1)
   + list(`educationHistory.country.${k}`, 'Country', ['CANADA', 'UNITED STATES']) + box(`educationHistory.city.${k}`, 'City') + list(`educationHistory.state.${k}`, 'State', STATES)); };
 if (!/empty/.test(location.search)) { job(); school(); }
 document.querySelector('[data-automation-id="btnAddWorkHistory"]').onclick = () => setTimeout(job, 80);
 document.querySelector('[data-automation-id="btnAddEducationHistory"]').onclick = () => setTimeout(school, 80);
 document.addEventListener('click', (e) => {
+  // "Degree Obtained" comes onto the page with a Yes, as on the real form.
+  setTimeout(() => { for (const g of document.querySelectorAll('[id^="educationHistory.didYouGraduate."]:not([id$="__listbox"])')) { const k = g.id.split('.').pop(), yes = g.querySelector('.rw-input').textContent === 'Yes', there = document.getElementById(`educationHistory.degree.${k}`);
+    if (yes && !there) g.closest('.form-group').insertAdjacentHTML('afterend', list(`educationHistory.degree.${k}`, 'Degree Obtained', ['High School', 'Associates', 'Bachelors', 'Masters'], 1)); else if (!yes && there) there.closest('.form-group').remove(); } }, 20);
   const option = e.target.closest('.rw-popup [role="option"]'), dd = e.target.closest('.rw-dropdownlist');
   if (option) { dd.querySelector('.rw-input').textContent = option.textContent; dd.querySelector('.rw-popup').classList.add('hidden'); dd.setAttribute('aria-expanded', 'false'); return; }
   for (const p of document.querySelectorAll('.rw-popup')) if (!dd || !dd.contains(p)) p.classList.add('hidden');
   if (dd) dd.setAttribute('aria-expanded', String(!dd.querySelector('.rw-popup').classList.toggle('hidden')));
 });
+// An empty required box complains under it, in the words of its label, once it is left.
+document.addEventListener('focusout', (e) => { const g = e.target.closest('.form-group'); if (!g || !/educationHistory\.(name|areaOfStudy)/.test(e.target.id)) return; g.querySelector('.complaint')?.remove(); if (!e.target.value.trim()) g.insertAdjacentHTML('beforeend', `<div class="complaint">${g.querySelector('label').firstChild.textContent.trim().toLowerCase().replace(/^./, (c) => c.toUpperCase())} is required</div>`); });
 // Paylocity's own drop-down: type in the box, press a line of the list.
 const menus = () => document.querySelectorAll('.pcty-menu').forEach((m) => m.remove());
 document.addEventListener('input', (e) => { if (!e.target.dataset?.options) return; menus(); const m = document.createElement('ul'); m.className = 'pcty-menu'; m.setAttribute('role', 'listbox');

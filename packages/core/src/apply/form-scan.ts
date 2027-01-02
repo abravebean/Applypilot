@@ -86,7 +86,9 @@ export function scanForm(): ScannedField[] {
   const HINT_ONLY = /^\W*((mm|dd|yyyy)\W.*|(type|enter|write)( your (answer|response))?( here)?|your (answer|response)|select.*|choose.*|start typing.*|type to search.*)?\W*$/i;
   /** The page's complaint under an empty box ("This info is required." on Oracle): it says required, and is no part of the question. */
   const COMPLAINT = /\bthis (?:info|information|field|question|answer) is required\b[.!]?/gi;
-  const clean = (t: string) => t.replace(COMPLAINT, ' ').replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim();
+  /** The same under a box, naming it: "School Name" + "School name is required" (Paylocity). */
+  const SAID_TWICE = /^(.{2,120}?) \1 (?:field )?is (?:a )?required(?: field)?[.!]?$/i;
+  const clean = (t: string) => t.replace(COMPLAINT, ' ').replace(/[*✱]/g, ' ').replace(/\s+/g, ' ').trim().replace(SAID_TWICE, '$1');
   /** The label of this box alone. A label around a whole group of choices (Lever's race question) names the question. */
   const ownLabel = (el: HTMLInputElement): HTMLLabelElement | null => {
     const labels = [...(el.labels ?? [])];

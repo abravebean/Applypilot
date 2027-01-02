@@ -1,3 +1,4 @@
+import { isPast } from '@applypilot/core/apply/past.ts';
 import { remember, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
 import type { PayloadFile } from './fill-context.ts';
 import { getOwnResume, saveOwnResume } from './own-resume.ts';
@@ -37,8 +38,8 @@ export async function loadSetupFile(kv: KV, text: string): Promise<LoadedSetup> 
   toConfig(parsed.data as Setup);
 
   const list = (Array.isArray(data.remembered) ? (data.remembered as unknown[]) : []).flatMap((x) => {
-    const { label, value, instead } = (x ?? {}) as Record<string, unknown>;
-    return typeof label === 'string' && typeof value === 'string' ? [{ label, value, ...(typeof instead === 'string' ? { instead } : {}) }] : [];
+    const { label, value, instead, past } = (x ?? {}) as Record<string, unknown>;
+    return typeof label === 'string' && typeof value === 'string' ? [{ label, value, ...(typeof instead === 'string' ? { instead } : {}), ...(isPast(past) ? { past } : {}) }] : [];
   });
   const file = data.ownResume as Partial<PayloadFile> | undefined;
   const own = file && typeof file.name === 'string' && typeof file.base64 === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(file.base64) ? { name: file.name, base64: file.base64 } : null;

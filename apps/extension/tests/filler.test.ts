@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { findTypos } from '@applypilot/core/apply/spelling.ts';
-import { remember } from '@applypilot/core/apply/remembered.ts';
+import { forget, remember } from '@applypilot/core/apply/remembered.ts';
 import { PoliteHttp } from '@applypilot/core/discovery/http.ts';
 import { markApplied } from '../src/applications.ts';
 import { fillPayload, type FillPayload } from '../src/fill-context.ts';
@@ -558,6 +558,68 @@ describe('form filler on mock forms', () => {
     expect(await page.locator('x-box input').nth(3).inputValue()).toBe('R2-D2!');
     await page.close();
   });
+
+  it('types what she told Paylocity about a job or school once: her next form there gets it, each with its own employer', async () => {
+    const payload = structuredClone(ready);
+    payload.config.master.education = [{ line: 'Bright Assembly, Software Development Bootcamp (coursework, full stack projects) Sep 2022 – Mar 2023' }];
+    delete (payload.config.answers as { education?: unknown }).education;
+    const first = await open('paylocity-apply.html', payload);
+    const value = (page: Page, id: string) => page.evaluate((i) => (document.getElementById(i) as HTMLInputElement | null)?.value, id);
+    const list = (page: Page, id: string) => page.evaluate((i) => document.getElementById(i)?.querySelector('.rw-input')!.textContent, id);
+    const box = (page: Page, id: string) => page.locator(`[id="${id}"]`);
+    const choose = async (page: Page, id: string, option: string) => {
+      await box(page, id).click();
+      await box(page, id).getByRole('option', { name: option, exact: true }).click();
+    };
+    await fillButton(first).click();
+    await first.getByText('Ready for your review').waitFor({ timeout: 60_000 });
+    // The bootcamp is read from the resume; whether she graduated is hers to say.
+    expect([await value(first, 'educationHistory.name.0'), await value(first, 'educationHistory.areaOfStudy.0'), await list(first, 'educationHistory.type.0'), await list(first, 'educationHistory.didYouGraduate.0')]).toEqual(['Bright Assembly', 'Software Development Bootcamp', 'Specialized', '--']);
+    const typed: Array<[string, string]> = [
+      ['workHistory.companyPhone.0', '303-555-0101'], ['public-candidate-work-history-address-0-address-1', '1 Main St'], ['public-candidate-work-history-address-0-county', 'Denver'], ['public-candidate-work-history-address-0-zip', '80202'], ['workHistory.reasonForLeaving.0', 'Looking for growth'],
+      ['workHistory.companyPhone.1', '303-555-0102'], ['workHistory.reasonForLeaving.1', 'Moved to another unit'],
+      ['public-site-address-address-1', '9 Elm Ave'], ['public-site-address-zip', '80203'], ['public-site-address-county', 'CO'],
+    ];
+    for (const [id, text] of typed) await box(first, id).fill(text);
+    await choose(first, 'workHistory.mayWeContactSupervisor.0', 'No');
+    await choose(first, 'educationHistory.didYouGraduate.0', 'No');
+    await first.getByRole('button', { name: 'Add Education' }).click();
+    // Left empty first, so the form complains under the box in its own words.
+    await box(first, 'educationHistory.name.1').focus();
+    await box(first, 'educationHistory.areaOfStudy.1').fill('General');
+    await box(first, 'educationHistory.name.1').fill('Hill High');
+    await first.waitForTimeout(600);
+    await box(first, 'educationHistory.name.1').fill('Hill High School');
+    await choose(first, 'educationHistory.type.1', 'High School');
+    await choose(first, 'educationHistory.didYouGraduate.1', 'Yes');
+    await choose(first, 'educationHistory.degree.1', 'High School');
+    await choose(first, 'educationHistory.state.1', 'Utah');
+    await first.waitForTimeout(600);
+    // As the extension's own storage keeps them, in order.
+    let remembered = {};
+    for (const m of first.sent as Array<{ type: string; label: string; answers: Parameters<typeof remember>[1] }>) remembered = m.type === 'ap-remember' ? remember(remembered, m.answers) : m.type === 'ap-forget' ? forget(remembered, m.label) : remembered;
+    const said = Object.values(remembered as ReturnType<typeof remember>).map((r) => `${r.label}: ${r.value}`);
+    expect(said).toContain('Street address: 9 Elm Ave');
+    expect(said).toContain('ZIP code: 80203');
+    expect(said.filter((x) => /^(County: CO|School: |School Name|Degree: |.*is required)/i.test(x))).toEqual([]);
+    expect(said.filter((x) => /^School \(/.test(x))).toEqual(['School (Hill High School): Hill High School']);
+    expect(said.filter((x) => /Hill High\)/.test(x))).toEqual([]);
+    await first.close();
+
+    const next = await open('paylocity-apply.html', { ...payload, remembered });
+    await fillButton(next).click();
+    await next.getByText('Ready for your review').waitFor({ timeout: 60_000 });
+    for (const [id, text] of typed.slice(0, -1)) expect(await value(next, id), id).toBe(text);
+    expect(await value(next, 'public-site-address-county')).toBe('');
+    expect([await list(next, 'workHistory.mayWeContactSupervisor.0'), await list(next, 'workHistory.mayWeContactSupervisor.1')]).toEqual(['No', '--']);
+    expect(await value(next, 'public-candidate-work-history-address-1-address-1')).toBe('');
+    const school = async (k: number) => [await value(next, `educationHistory.name.${k}`), await value(next, `educationHistory.areaOfStudy.${k}`), ...(await Promise.all(['type', 'didYouGraduate', 'degree', 'state'].map((p) => list(next, `educationHistory.${p}.${k}`))))];
+    expect(await school(0)).toEqual(['Bright Assembly', 'Software Development Bootcamp', 'Specialized', 'No', undefined, '--']);
+    expect(await school(1)).toEqual(['Hill High School', 'General', 'High School', 'Yes', 'High School', 'Utah']);
+    expect(await next.evaluate(() => document.querySelectorAll('#schools > .panel').length)).toBe(2);
+    if (process.env['SCREENSHOTS']) await next.screenshot({ path: resolve(process.env['SCREENSHOTS'], 'paylocity-next.png'), fullPage: true });
+    await next.close();
+  }, 200_000);
 
   it('reads Hireology, Personio, Gem and Paylocity questions, and never fills a refer-a-friend form', async () => {
     const page = await open('more-systems.html', ready);

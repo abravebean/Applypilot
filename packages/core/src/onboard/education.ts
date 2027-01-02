@@ -63,11 +63,26 @@ interface Entry {
   level: number;
   discipline?: string;
   highSchool?: boolean;
+  /** A course at a school that gives no degree: "General Assembly, Software Development Bootcamp". */
+  bootcamp?: boolean;
   /** "State University, MS": the state or the degree? */
   unclear?: boolean;
 }
 
+const BOOTCAMP = /\bboot ?camp\b/i;
+/** The course and who gave it, each a part of the line by itself. Anything else is not split by guessing. */
+function readBootcamp(line: string): Entry | null {
+  const pieces = line.replace(/\([^)]*\)/g, ' ').split(/\t|\s{2,}|\s*[|•·,]\s*|\s+[–—-]\s+/).map((p) => p.replace(DATES, '').trim()).filter((p) => p && !UNFINISHED.test(p) && !isState(p));
+  const at = pieces.findIndex((p) => BOOTCAMP.test(p));
+  if (at < 0 || pieces.filter((p) => BOOTCAMP.test(p)).length > 1 || pieces.some((p) => levelOf(p) >= 0)) return null;
+  // First comes the school, then the course, or the other way round. A city after both is neither.
+  const school = at === 0 ? pieces[1] : at === 1 ? pieces[0] : undefined;
+  return school && /^\p{Lu}[\p{L}\d.'’& -]{1,50}$/u.test(school) && /^\p{Lu}/u.test(pieces[at]!) ? { level: -1, school, discipline: pieces[at]!, bootcamp: true } : null;
+}
+
 function readLine(line: string): Entry {
+  const camp = BOOTCAMP.test(line) ? readBootcamp(line) : null;
+  if (camp) return camp;
   const out: Entry = { level: -1 };
   // "Psychology, minor in Spanish": the major is the answer.
   line = line.replace(/[,;(]?\s*\b(?:with (?:an? )?)?minor(?:ed)?(?: in|:)\s+[^,;|()\t]+\)?/gi, '');
@@ -135,7 +150,7 @@ export function educationFrom(education: MasterResume['education'], now = new Da
   if (best.length > 1) return degree;
   const entry = best[0]!;
   // The school on its own line above or below its degree, only when there is just the one of each.
-  const schools = entries.filter((e) => e.school !== undefined);
+  const schools = entries.filter((e) => e.school !== undefined && !e.bootcamp);
   const school = entry.school ?? (degrees.length === 1 && schools.length === 1 ? schools[0]!.school : undefined);
   return { ...(school ? { school } : {}), ...degree, ...(entry.discipline ? { discipline: entry.discipline } : {}) };
 }
@@ -143,6 +158,7 @@ export function educationFrom(education: MasterResume['education'], now = new Da
 /** One school of the resume, as a form with a box for each asks for it. Dates as "2018-05" or "2018". */
 export interface SchoolEntry extends EducationAnswers {
   school: string;
+  bootcamp?: boolean;
   start?: string;
   end?: string;
 }
@@ -161,7 +177,7 @@ export function schoolsFrom(education: MasterResume['education'], now = new Date
   const rows: typeof read = [];
   for (const r of read) {
     const last = rows.at(-1);
-    const fits = last && ((last.school && last.level < 0 && !r.school && r.level >= 0) || (!last.school && last.level >= 0 && r.school && r.level < 0));
+    const fits = last && !last.bootcamp && !r.bootcamp && ((last.school && last.level < 0 && !r.school && r.level >= 0) || (!last.school && last.level >= 0 && r.school && r.level < 0));
     if (fits) rows[rows.length - 1] = { ...last, ...r, school: (last.school ?? r.school)!, level: Math.max(last.level, r.level), ...((last.discipline ?? r.discipline) ? { discipline: (last.discipline ?? r.discipline)! } : {}), line: `${last.line} | ${r.line}` };
     else rows.push(r);
   }
@@ -179,6 +195,7 @@ export function schoolsFrom(education: MasterResume['education'], now = new Date
       school: r.school!,
       ...(done && r.level > 0 ? { degree: nameOf(r.level) } : {}),
       ...(r.discipline ? { discipline: r.discipline } : {}),
+      ...(r.bootcamp ? { bootcamp: true } : {}),
       ...(start ? { start } : {}),
       ...(end ? { end } : {}),
     };
