@@ -19,7 +19,7 @@ import { fillSite, syncJobSites } from './sites.ts';
 import type { Opened } from './content/auto.ts';
 import { follow, followed, stopFollowing } from './following.ts';
 import type { FillNow } from './content/filler.ts';
-import { chromeKV, getApplications, getPrefs, KEYS, sessionKV, setAutoFill } from './store.ts';
+import { chromeKV, getApplications, getPrefs, getRemembered, KEYS, sessionKV, setAutoFill } from './store.ts';
 import { DEV, watchForNewBuild } from './dev-reload.ts';
 
 /**
@@ -70,7 +70,7 @@ if (DEV) watchForNewBuild();
 /** One change at a time, so two answers given quickly don't overwrite each other. */
 let lastChange: Promise<unknown> = Promise.resolve();
 function changeRemembered(change: (saved: RememberedAnswers) => RememberedAnswers | Promise<RememberedAnswers>): Promise<void> {
-  const run = async () => chromeKV.set(KEYS.remembered, await change((await chromeKV.get<RememberedAnswers>(KEYS.remembered)) ?? {}));
+  const run = async () => chromeKV.set(KEYS.remembered, await change(await getRemembered(chromeKV)));
   const next = lastChange.then(run, run);
   lastChange = next;
   return next;

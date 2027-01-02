@@ -2,6 +2,7 @@ import { canRemember, correctedAnswer, learnsCorrection, questionKey, remembered
 import { rewordedAnswer, type Choice } from '@applypilot/core/apply/similar.ts';
 import { addInSetup, answerField, CITY_BOX, isUs, type Answer, type AnswerContext } from '@applypilot/core/apply/questions.ts';
 import { buttonChosen, cityOptionMatcher, comboChoice, dateFor, deepAll, looksLikeApplication, OPTION_SELECTOR, PLACEHOLDER_OPTION, postedPlaces, READING_RESUME, sameText, scanForm as readForm, textOptionMatcher, type ScannedField } from '@applypilot/core/apply/form-scan.ts';
+import { STATE_NAMES, stateCode } from '@applypilot/core/config/states.ts';
 import { degreeSearch } from '@applypilot/core/onboard/education.ts';
 import { markSplit } from '@applypilot/core/apply/split-boxes.ts';
 import { fillWorkHistory, SIGNED_ON, signToday, WORK_BLOCK } from './work-history.ts';
@@ -662,6 +663,12 @@ export async function fill(field: ScannedField, answer: Answer, files: FillInput
     }
     if (answer.kind === 'text') {
       const loc = answer.key === 'location';
+      const code = /\bstate\b/i.test(field.label) && stateCode(answer.value);
+      // "TX" in one list is "Texas" in the next, and only the one it lists finds it.
+      if (code) {
+        const same = (opts: string[]) => opts.find((o) => o.split(/ [-–(] ?/).some((x) => stateCode(x) === code));
+        return pickFromCombo(el, STATE_NAMES[code]!, same).catch(() => pickFromCombo(el, code, same));
+      }
       return pickFromCombo(el, loc ? answer.value.split(',')[0]!.trim() : answer.value, loc ? cityChoice(field.label, answer.value) : textOptionMatcher(answer.value));
     }
     throw new Error('drop-down needs an option');

@@ -555,6 +555,15 @@ describe('extension, end to end', () => {
     await page.getByText('Removed').waitFor();
     expect(await card.textContent()).not.toContain('Do you own a car?');
     expect(Object.keys(((await page.evaluate(() => chrome.storage.local.get('remembered'))) as { remembered: object }).remembered)).toHaveLength(1);
+    // A high school her resume leaves out: added once, kept as a school of its own.
+    await card.getByLabel('High school name').fill('Hill High School');
+    await card.getByLabel('State (2 letters, optional)').fill('co');
+    await card.getByRole('group', { name: 'Did you graduate?' }).getByLabel('Yes').check();
+    await card.getByRole('button', { name: 'Add high school' }).click();
+    await page.getByText('High school added').waitFor();
+    expect(await card.getByLabel('State (Hill High School)', { exact: true }).inputValue()).toBe('CO');
+    expect(await card.getByLabel('Graduated (Hill High School)', { exact: true }).inputValue()).toBe('Yes');
+    expect(await card.getByRole('button', { name: 'Add high school' }).count()).toBe(0);
     const toggle = card.getByLabel('Remember what I answer on forms');
     expect(await toggle.isChecked()).toBe(true);
     await toggle.uncheck();
@@ -580,7 +589,7 @@ describe('extension, end to end', () => {
     expect(after['ownResume']).toEqual(before['ownResume']);
     const said = (all: Record<string, unknown>) => Object.values(all['remembered'] as Record<string, { label: string; value: string }>).map((r) => [r.label, r.value]);
     expect(said(after)).toEqual(said(before));
-    expect(said(after)).toHaveLength(1);
+    expect(said(after)).toHaveLength(6); // one answer, and the high school's five details
     await shot('setup-loaded');
   });
 

@@ -1,13 +1,13 @@
 import { redated } from '@applypilot/core/onboard/dates.ts';
 import { cityList, LANGUAGE_LEVELS, type LanguageLevel } from '@applypilot/core/onboard/setup.ts';
-import { keepable, keepablePast, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
-import { educationFrom } from '@applypilot/core/onboard/education.ts';
+import { highSchoolAnswers, keepable, keepablePast, knowsHighSchool, remember } from '@applypilot/core/apply/remembered.ts';
+import { educationFrom, schoolsFrom } from '@applypilot/core/onboard/education.ts';
 import { stateCode } from '@applypilot/core/config/states.ts';
 import { namePartsOf } from '@applypilot/core/onboard/name-parts.ts';
 import { parseResume, textLines, type ResumeDraft } from '@applypilot/core/onboard/parse-resume.ts';
 import { getSetup, saveSetup } from '../profile.ts';
 import { resumeFileLines } from '../read-resume.ts';
-import { chromeKV, deleteAllData, getPrefs, KEYS, setAutoFill, setPrefs, type KV, type Setup } from '../store.ts';
+import { chromeKV, deleteAllData, getPrefs, getRemembered, KEYS, setAutoFill, setPrefs, type KV, type Setup } from '../store.ts';
 import { cannotKeep, getOwnResume, OWN_RESUME_ACCEPT, saveOwnResume } from '../own-resume.ts';
 import { toBase64 } from '../fill-context.ts';
 import { loadSetupFile, MOST_FILE_BYTES, setupFile } from '../setup-file.ts';
@@ -337,9 +337,34 @@ function resumeCard(own: string | null, attach: 'made' | 'own'): string {
     <label class="btn btn-ghost">${own === null ? 'Choose my file' : 'Choose another file'}<input type="file" data-own-file accept="${OWN_RESUME_ACCEPT}" class="sr-file"></label>
   </div>`;
 }
+/** A resume often leaves it out, and forms still ask. Kept like a school they typed on a form, so Fill adds it after the resume's. */
+const highSchoolForm = `<form data-high-school>
+      <h3 class="wiz-h">Your high school</h3>
+      <p class="subtle">Not on your resume? Add it once, and Fill adds it on forms that ask for every school.</p>
+      <div class="form-grid">
+        ${field('school', 'High school name', '', 'required maxlength="200"')}
+        ${field('discipline', 'Area of study (optional)', '', 'maxlength="100"')}
+        ${field('city', 'City (optional)', '', 'maxlength="100"')}
+        ${field('state', 'State (2 letters, optional)', '', 'maxlength="2" pattern="[A-Za-z]{2}"')}
+        ${yesNo('graduated', 'Did you graduate?', undefined, true)}
+      </div>
+      <button class="btn btn-ghost" type="submit">Add high school</button>
+    </form>`;
+async function saveHighSchool(form: HTMLFormElement) {
+  const f = new FormData(form);
+  const say = (name: string) => trimmed(f.get(name));
+  const graduated = say('graduated');
+  const answers = highSchoolAnswers(say('school'), {
+    discipline: say('discipline'), city: say('city'), state: say('state').toUpperCase(),
+    ...(graduated === 'yes' ? { graduated: 'Yes', degree: 'High School' } : graduated === 'no' ? { graduated: 'No' } : {}),
+  });
+  await kv.set(KEYS.remembered, remember(await getRemembered(kv), answers));
+  await render();
+  toast('High school added');
+}
 async function viewSettings(): Promise<string> {
   const s = (await getSetup(kv))!;
-  const kept = Object.entries((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {});
+  const kept = Object.entries(await getRemembered(kv));
   const { rememberAnswers: remembering, autoFillSites, attachResume, saveSent } = await getPrefs(kv);
   const [own, sent] = [await getOwnResume(kv), await listSent(kv)];
   const sitesOn = await jobSitesOn();
@@ -402,6 +427,7 @@ async function viewSettings(): Promise<string> {
             .join('')}</ul>${kept.length > 1 ? '<button class="btn btn-ghost" type="button" data-forget-all>Remove all</button>' : ''}`
         : '<p class="subtle">None yet. Press Fill on a form, answer what is left, and your answers show up here.</p>'
     }
+    ${knowsHighSchool(Object.fromEntries(kept)) || (schoolsFrom(s.master.education) ?? []).some((x) => x.degree === 'High School' || /high ?school/i.test(x.school)) ? '' : highSchoolForm}
     <p class="subtle">Never kept: pay, health, race, gender, ID numbers, signatures, or answers about one company.</p>
   </div>
   ${sentCard(sent, saveSent)}`;
@@ -475,7 +501,7 @@ document.addEventListener('click', async (e) => {
       wiz.step = Math.max(1, wiz.step - 1);
       await render();
     } else if (d['forget'] !== undefined) {
-      const { [d['forget']]: _, ...rest } = (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {};
+      const { [d['forget']]: _, ...rest } = await getRemembered(kv);
       await kv.set(KEYS.remembered, rest);
       await render();
       toast('Removed');
@@ -517,10 +543,11 @@ document.addEventListener('click', async (e) => {
 
 document.addEventListener('submit', async (e) => {
   const form = e.target as HTMLFormElement;
-  if (!form.matches('[data-wiz],[data-answers]')) return;
+  if (!form.matches('[data-wiz],[data-answers],[data-high-school]')) return;
   e.preventDefault();
   try {
     if (form.matches('[data-answers]')) return await saveAnswers(form);
+    if (form.matches('[data-high-school]')) return await saveHighSchool(form);
     await wizardSubmit(form);
   } catch (err) {
     toast((err as Error).message, true);
@@ -585,7 +612,7 @@ document.addEventListener('change', async (e) => {
   const key = t.dataset['kept'];
   if (key !== undefined) {
     const box = t as HTMLInputElement;
-    const saved = (await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {};
+    const saved = await getRemembered(kv);
     const old = saved[key];
     if (!old) return;
     if (!(old.past ? keepablePast(old.past, box.value) : keepable(old.label, box.value))) {

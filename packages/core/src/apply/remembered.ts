@@ -1,5 +1,5 @@
 import { countryOf } from '../config/places.ts';
-import { isPast, isSchoolFact, pastLabel, stateAsCounty, type Past } from './past.ts';
+import { isPast, isSchoolFact, pastDetail, pastLabel, stateAsCounty, type Past } from './past.ts';
 import type { Answer, FormField } from './questions.ts';
 
 /**
@@ -96,6 +96,27 @@ export const keepablePast = (past: Past, value: string): boolean => {
 /** What they said on earlier forms about one past job or school, by detail. */
 export function pastAnswers(saved: RememberedAnswers | undefined, kind: Past['kind'], name: string): Map<string, string> {
   return new Map(Object.values(saved ?? {}).flatMap((r) => (r.past?.kind === kind && questionKey(r.past.name) === questionKey(name) ? [[r.past.detail, r.value] as const] : [])));
+}
+const HIGH_SCHOOL = /\S ?high ?school\b/i;
+/** Their high school, kept as `details` by name. An empty one is left out. */
+export const highSchoolAnswers = (name: string, details: Record<string, string>): Array<{ label: string; value: string; past: Past }> =>
+  Object.entries({ school: name, kind: 'High School', ...details }).flatMap(([detail, value]) => (value.trim() ? [{ label: detail, value, past: { kind: 'school' as const, name: name.trim(), detail } }] : []));
+/** Whether a high school is among the schools they added. */
+export const knowsHighSchool = (saved: RememberedAnswers | undefined): boolean =>
+  Object.values(saved ?? {}).some((r) => r.past?.kind === 'school' && ((r.past.detail === 'school' && HIGH_SCHOOL.test(r.value)) || (r.past.detail === 'kind' && /high school/i.test(r.value))));
+/**
+ * Before schools were kept each with its own details, a high school they typed was kept as a plain "School Name". Its name
+ * says what it is, so it becomes a school of its own. Nothing else kept that way says whose it was.
+ */
+export function withPlainHighSchool(saved: RememberedAnswers): RememberedAnswers {
+  const school = (label: string) => pastDetail('school', label.replace(/ [\w ]+ is required$/i, '')) === 'school';
+  const plain = Object.entries(saved).filter(([, r]) => !r.past && school(r.label) && HIGH_SCHOOL.test(r.value));
+  if (plain.length !== 1 || knowsHighSchool(saved)) return saved;
+  const [key, { value, at }] = plain[0]!;
+  // "Degree obtained" is asked only of someone who graduated.
+  const degree = Object.values(saved).find((r) => !r.past && pastDetail('school', r.label) === 'degree' && /^high school/i.test(r.value));
+  const { [key]: _, ...rest } = saved;
+  return { ...rest, ...remember({}, highSchoolAnswers(value, degree ? { degree: degree.value, graduated: 'Yes' } : {}), new Date(at)) };
 }
 /** Schools they added to a form that their resume doesn't name, in the order they were added. */
 export const pastSchools = (saved: RememberedAnswers | undefined): string[] => Object.values(saved ?? {}).filter((r) => r.past?.kind === 'school' && r.past.detail === 'school').sort((a, b) => a.at.localeCompare(b.at)).map((r) => r.value);

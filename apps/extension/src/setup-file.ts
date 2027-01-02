@@ -1,9 +1,9 @@
 import { isPast } from '@applypilot/core/apply/past.ts';
-import { remember, type RememberedAnswers } from '@applypilot/core/apply/remembered.ts';
+import { remember } from '@applypilot/core/apply/remembered.ts';
 import type { PayloadFile } from './fill-context.ts';
 import { getOwnResume, saveOwnResume } from './own-resume.ts';
 import { getSetup, saveSetup, SetupSchema, toConfig } from './profile.ts';
-import { KEYS, oneAtATime, type KV, type Setup } from './store.ts';
+import { getRemembered, KEYS, oneAtATime, type KV, type Setup } from './store.ts';
 
 /**
  * The Fill setup as a file the person keeps: for a new computer, or after "Delete all my data". It holds their resume,
@@ -18,8 +18,8 @@ const BAD = 'That file isn’t a Fill setup file.';
 export async function setupFile(kv: KV): Promise<string> {
   const setup = await getSetup(kv);
   if (!setup) throw new Error('Nothing to save yet.');
-  const [remembered, ownResume] = [await kv.get<RememberedAnswers>(KEYS.remembered), await getOwnResume(kv)];
-  return JSON.stringify({ app: SETUP_FILE, v: 1, setup, remembered: Object.values(remembered ?? {}), ...(ownResume ? { ownResume } : {}) });
+  const [remembered, ownResume] = [await getRemembered(kv), await getOwnResume(kv)];
+  return JSON.stringify({ app: SETUP_FILE, v: 1, setup, remembered: Object.values(remembered), ...(ownResume ? { ownResume } : {}) });
 }
 
 export interface LoadedSetup { name: string; answers: number }
@@ -47,7 +47,7 @@ export async function loadSetupFile(kv: KV, text: string): Promise<LoadedSetup> 
   const setup = await saveSetup(kv, data.setup);
   const answers = await oneAtATime(async () => {
     // The file's answers win: loading it is choosing it. Private questions are dropped here as they are on a form.
-    const next = remember((await kv.get<RememberedAnswers>(KEYS.remembered)) ?? {}, list);
+    const next = remember(await getRemembered(kv), list);
     await kv.set(KEYS.remembered, next);
     return Object.keys(next).length;
   });
